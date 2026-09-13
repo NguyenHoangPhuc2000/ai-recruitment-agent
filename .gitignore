@@ -1,0 +1,19 @@
+# Python / Virtual Environment
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Data & Models (Tránh push dữ liệu nặng hoặc CV thật lên GitHub)
+data/raw/*
+data/processed/*
+*.bin
+*.pt
+*.onnx
+*.pdf
+*.docx
+
+# IDE & OS Logs
+.vscode/
+.idea/
+*.log
