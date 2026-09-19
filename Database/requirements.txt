@@ -1,0 +1,20 @@
+# --- Xu ly du lieu & thong ke token ---
+pandas
+transformers
+torch
+tqdm
+rich
+tabulate
+
+# --- Chunking & pipeline LangChain ---
+langchain
+langchain-community
+langchain-text-splitters
+
+# --- Embedding model (BAAI/bge-m3) ---
+langchain-huggingface
+sentence-transformers
+
+# --- Vector store (Qdrant local) ---
+langchain-qdrant
+qdrant-client
