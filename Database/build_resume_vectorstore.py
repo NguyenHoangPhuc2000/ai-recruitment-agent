@@ -18,11 +18,33 @@ So voi ban truoc, file nay them 2 lop phong thu de tranh "chunk mo coi"
         bao gio gop lon sang CV khac.
       - Chunk nho dang "tieu de/nhan muc" (vi du "SKILLS", khong co dau
         cham cuoi, ngan) -> gop VE PHIA SAU (noi vao chunk theo sau no,
-        vi tieu de luon gioi thieu cho phan tiep theo).
+        vi tieu de luon gioi thieu cho phan tiep theo). "Ngan" duoc do
+        bang SO TOKEN thuc te (HEADING_LIKE_MAX_TOKENS, dung tokenizer
+        bge-m3), khong con do bang so ky tu nhu ban truoc - tranh lech
+        don vi so voi MIN_CHUNK_TOKENS/MAX_MERGED_CHUNK_TOKENS.
+      - Nhieu heading nho lien tiep (vi du "SKILLS" roi "TECHNICAL
+        SKILLS") duoc gom vao 1 HANG DOI cho gop (pending_prefixes),
+        khong chi giu 1 heading gan nhat - neu heading dau khong ghep
+        duoc voi text ke tiep (vuot max_merged_tokens), no se duoc BOT
+        DAN tu dau hang doi va thu ghep lai phan con lai, thay vi bi
+        "chot cung" thanh 1 chunk mo coi ngay lap tuc.
       - Chunk nho la doan cuoi bi cat le (khong phai tieu de) -> gop VE
         PHIA TRUOC (noi vao chunk ngay truoc no).
       - Co gioi han max_merged_tokens: khong gop qua ngan de tranh tao ra
         1 chunk qua lon, tap nham nhieu y.
+
+Ve STOPWORD REMOVAL (dung y muon, ghi ro de tranh hieu nham la thieu
+sot): pipeline nay CO CHU DICH KHONG loai bo stopword ("the", "and",
+"a", "is"...) truoc khi chunk/embed. BGE-M3 la mo hinh dense embedding
+dua tren kien truc transformer + subword tokenizer, hoc bieu dien tu
+TOAN BO ngu canh cau (attention), khac voi cac phuong phap tan so
+tu (TF-IDF/BM25) - noi stopword thuc su gay nhieu vi khong mang tin
+hieu thong ke. Voi BGE-M3, loai stopword truoc khi embed co the LAM
+GIAM chat luong vi pha vo cau truc ngu phap ma model dua vao de hieu
+ngu nghia. Stopword CHI duoc loai bo o nhanh full-text/keyword search
+rieng biet (xem src/embeddings/search.py::weighted_hybrid_search_top_k,
+khong thuoc file nay) - do la ngu canh khac (ts_rank_cd/Postgres FTS),
+khong ap dung cho buoc embed dense o day.
 
 Pipeline:
     1. Doc Resume.csv bang pandas (Resume_str la noi dung CV tho)
@@ -43,7 +65,7 @@ from __future__ import annotations
 import logging
 from itertools import groupby
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable
 
 import pandas as pd
 from langchain_core.documents import Document
@@ -80,8 +102,9 @@ MIN_CHUNK_TOKENS = 50
 # lon, tap nham nhieu y khac nhau).
 MAX_MERGED_CHUNK_TOKENS = 300
 # Chunk duoc coi la "tieu de/nhan muc" (heading-like) neu ngan hon nguong
-# ky tu nay VA khong ket thuc bang dau cau ket cau (. ! ?).
-HEADING_LIKE_MAX_CHARS = 60
+# SO TOKEN nay (dem bang tokenizer bge-m3, khong phai so ky tu) VA khong
+# ket thuc bang dau cau ket cau (. ! ?).
+HEADING_LIKE_MAX_TOKENS = 12
 
 
 # --------------------------------------------------------------------------- #
@@ -175,17 +198,43 @@ def _count_tokens(text: str, tokenizer) -> int:
     return len(tokenizer.encode(text, add_special_tokens=True))
 
 
-def _is_heading_like(text: str) -> bool:
-    """
-    Heuristic don gian: chunk duoc coi la "tieu de/nhan muc" (vi du
-    "SKILLS", "WORK EXPERIENCE") neu no ngan VA khong ket thuc bang dau
-    cau ket cau (. ! ?) - dac trung cua 1 nhan muc/dong tieu de, khac voi
-    1 cau van hoan chinh.
-    """
+def _is_heading_like(text: str, tokenizer) -> bool:
     stripped = text.strip()
     if not stripped:
         return False
-    return len(stripped) <= HEADING_LIKE_MAX_CHARS and not stripped.endswith((".", "!", "?"))
+    if stripped.endswith((".", "!", "?")):
+        return False
+    token_count = len(tokenizer.encode(stripped, add_special_tokens=False))
+    return token_count <= HEADING_LIKE_MAX_TOKENS
+
+def _flush_pending(
+    pending: list[Document],
+    next_text: str,
+    next_metadata: dict,
+    tokenizer,
+    max_merged_tokens: int,
+) -> tuple[str, dict, list[Document]]:
+    """
+    Thu ghep TOAN BO hang doi heading dang cho (pending, tu cu nhat den
+    moi nhat) vao truoc next_text. Neu vuot max_merged_tokens, BOT DAN
+    heading CU NHAT (dau hang doi) va thu lai - thay vi bo cuoc ngay o
+    lan thu dau tien nhu ban truoc (chi giu 1 pending_prefix duy nhat).
+
+    Tra ve (text_da_ghep, metadata_dung, phan_con_lai_khong_ghep_duoc).
+    phan_con_lai_khong_ghep_duoc thuong la [] (ghep het); chi khac [] khi
+    ngay ca heading gan next_text nhat cung khong ghep noi - luc do cac
+    heading bi bot ra se duoc day thang vao result nhu chunk mo coi rieng
+    (van an toan, chi la khong con gop duoc nua).
+    """
+    remaining = list(pending)
+    while remaining:
+        candidate_text = "\n".join(p.page_content for p in remaining) + "\n" + next_text
+        if _count_tokens(candidate_text, tokenizer) <= max_merged_tokens:
+            return candidate_text, remaining[0].metadata, []
+        # Heading cu nhat (dau hang doi) khong ghep noi cung phan con lai
+        # -> tach no ra, giu lai trong remaining[1:] de thu tiep vong sau.
+        remaining = remaining[1:]
+    return next_text, next_metadata, []
 
 
 def _merge_group(
@@ -197,28 +246,32 @@ def _merge_group(
     """
     Gop cac chunk qua nho TRONG CUNG 1 CV (group da duoc loc san theo id
     o ben ngoai). Logic:
-      - Chunk nho + giong tieu de -> giu lai, cho GOP VE PHIA SAU (noi vao
-        chunk ke tiep), vi tieu de luon gioi thieu cho noi dung theo sau.
+      - Chunk nho + giong tieu de -> day vao HANG DOI pending_prefixes,
+        cho GOP VE PHIA SAU (noi vao chunk ke tiep), vi tieu de luon
+        gioi thieu cho noi dung theo sau. Nhieu heading nho lien tiep se
+        duoc tich luy chung trong hang doi thay vi ghi de len nhau.
       - Chunk nho + khong giong tieu de (doan cuoi bi cat le) -> GOP VE
         PHIA TRUOC (noi vao chunk vua duoc them vao ket qua truoc do).
-      - Luon kiem tra max_merged_tokens truoc khi gop, khong bao gio tao
-        ra 1 chunk vuot nguong nay.
+      - Luon kiem tra max_merged_tokens truoc khi gop; neu hang doi qua
+        dai khong ghep het noi, heading CU NHAT bi bot ra truoc (xem
+        _flush_pending) thay vi huy toan bo hang doi.
     """
     result: list[Document] = []
-    pending_prefix: Optional[Document] = None  # tieu de nho dang cho gop vao chunk ke tiep
+    pending_prefixes: list[Document] = []  # hang doi tieu de nho dang cho gop
 
     for chunk in group:
         text = chunk.page_content
         metadata = chunk.metadata
 
-        if pending_prefix is not None:
-            candidate_text = pending_prefix.page_content + "\n" + text
-            if _count_tokens(candidate_text, tokenizer) <= max_merged_tokens:
-                text = candidate_text
-                metadata = pending_prefix.metadata
-            else:
-                result.append(pending_prefix)
-            pending_prefix = None
+        if pending_prefixes:
+            text, metadata, leftover = _flush_pending(
+                pending_prefixes, text, metadata, tokenizer, max_merged_tokens
+            )
+            # Heading nao khong ghep duoc (leftover) bi day thang vao
+            # result nhu chunk rieng - hiem gap, chi khi ca hang doi dai
+            # van vuot nguong ke ca sau khi bot het.
+            result.extend(leftover)
+            pending_prefixes = []
 
         token_count = _count_tokens(text, tokenizer)
 
@@ -226,8 +279,8 @@ def _merge_group(
             result.append(Document(page_content=text, metadata=metadata))
             continue
 
-        if _is_heading_like(text):
-            pending_prefix = Document(page_content=text, metadata=metadata)
+        if _is_heading_like(text, tokenizer):
+            pending_prefixes.append(Document(page_content=text, metadata=metadata))
             continue
 
         if result:
@@ -240,16 +293,26 @@ def _merge_group(
         else:
             result.append(Document(page_content=text, metadata=metadata))
 
-    if pending_prefix is not None:
+    if pending_prefixes:
+        # Hang doi heading con sot lai o CUOI group (khong con chunk nao
+        # theo sau de gop VE PHIA SAU nhu binh thuong) -> danh cach duy
+        # nhat con lai la noi VAO SAU chunk cuoi cung da co trong result
+        # (nguoc huong voi truong hop giua group, vi o day khong co
+        # "chunk ke tiep" nao de lam diem tua).
         if result:
             prev = result[-1]
-            candidate_text = prev.page_content + "\n" + pending_prefix.page_content
-            if _count_tokens(candidate_text, tokenizer) <= max_merged_tokens:
-                result[-1] = Document(page_content=candidate_text, metadata=prev.metadata)
+            combined_text = prev.page_content + "\n" + "\n".join(
+                p.page_content for p in pending_prefixes
+            )
+            if _count_tokens(combined_text, tokenizer) <= max_merged_tokens:
+                result[-1] = Document(page_content=combined_text, metadata=prev.metadata)
             else:
-                result.append(pending_prefix)
+                # Khong ghep noi toan bo hang doi vao prev -> giu rieng
+                # tung heading con lai nhu chunk mo coi (an toan, khong
+                # mat du lieu, chi khong con gop duoc nua).
+                result.extend(pending_prefixes)
         else:
-            result.append(pending_prefix)
+            result.extend(pending_prefixes)
 
     return result
 
