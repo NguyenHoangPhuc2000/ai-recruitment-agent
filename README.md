@@ -11,3 +11,7 @@ Hệ thống hỗ trợ tuyển dụng thông minh sử dụng RAG, Local LLM (Q
 1. Không commit trực tiếp vào nhánh `main`.
 2. Tạo nhánh riêng theo định dạng: `feature/<tên-thành-viên>-<tên-tính-năng>`.
 3. Tạo Pull Request (PR) để Leader (Phúc) review trước khi merge vào `main`.
+docker run --rm -d --name postgres-vector-temp -p 5432:5432 --volumes-from postgres-vector pgvector/pgvector:pg16
+$env:CUDA_VISIBLE_DEVICES = "-1"
+cd src
+python -m agent.workflow

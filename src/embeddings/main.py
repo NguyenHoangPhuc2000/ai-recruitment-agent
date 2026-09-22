@@ -18,15 +18,26 @@ Cách dùng:
     python main.py search "python developer" --mode rrf
     python main.py search "python developer" --mode compare   # so sánh cả 3 cách
     python main.py count             # đếm số bản ghi hiện có
+
+GHI CHU VE LAZY IMPORT (quan trong, tranh sua nham):
+    Cac module "nang" — search.py (keo theo embedding.py -> torch +
+    sentence_transformers), data_loader.py, ingestion.py,
+    preprocessing.py — KHONG duoc import o dau file nua, ma import
+    BEN TRONG tung ham cmd_* tuong ung. Ly do: import torch/
+    sentence_transformers lan dau co the mat vai chuc giay tren CPU,
+    va truoc day main.py import CA 4 module nay NGAY LAP TUC cho MOI
+    subcommand — nghia la chi chay `python main.py build-index` hay
+    `python main.py count` (khong lien quan gi den model embedding)
+    van phai cho torch import xong, wa trong nhu treo (khong co dong
+    log nao trong luc cho). Debug bang cach them print truoc/sau moi
+    import da xac nhan dung diem treo la dong `import search as
+    search_module`. Gio moi cmd_* tu import dung thu no can, "count"
+    va "build-index" (chi can `db`) se chay gan nhu ngay lap tuc.
 """
 
 import argparse
 
 import db
-import search as search_module
-from data_loader import load_raw_job_postings
-from ingestion import insert_jobs_into_postgres_batches
-from preprocessing import add_combined_text_column, clean_job_postings
 
 
 def cmd_setup_db(_args: argparse.Namespace) -> None:
@@ -35,6 +46,12 @@ def cmd_setup_db(_args: argparse.Namespace) -> None:
 
 
 def cmd_ingest(args: argparse.Namespace) -> None:
+    # Lazy import: chi ingest moi can data_loader/ingestion/preprocessing
+    # (va gian tiep torch qua preprocessing/embedding neu co dung).
+    from data_loader import load_raw_job_postings
+    from ingestion import insert_jobs_into_postgres_batches
+    from preprocessing import add_combined_text_column, clean_job_postings
+
     raw_df = load_raw_job_postings()
     processed_df = clean_job_postings(raw_df)
     processed_df = add_combined_text_column(processed_df)
@@ -46,10 +63,12 @@ def cmd_ingest(args: argparse.Namespace) -> None:
 
 
 def cmd_build_index(_args: argparse.Namespace) -> None:
+    # KHONG can search/torch o day - chi can db.py (thuan psycopg2/SQL).
     db.build_ivfflat_index_optimized()
 
 
 def cmd_count(_args: argparse.Namespace) -> None:
+    # KHONG can search/torch o day.
     db.count_job_postings()
 
 
@@ -85,6 +104,11 @@ def _print_weighted_results(results: list[dict]) -> None:
 
 
 def cmd_search(args: argparse.Namespace) -> None:
+    # Lazy import: day la subcommand DUY NHAT thuc su can search.py
+    # (va gian tiep torch/sentence_transformers qua embedding.py) -
+    # cho cho vao dung day, khong bat cac subcommand khac cho lay.
+    import search as search_module
+
     if args.mode == "dense":
         results = search_module.semantic_search_top_k(args.query, k=args.top_k)
         _print_dense_results(results)

@@ -35,3 +35,7 @@ torch>=2.1.0
 tqdm>=4.65.0
 transformers>=4.40.0
 accelerate>=0.30.0
+
+# NLP preprocessing (stopword list day du cho hybrid search, xem
+# search.py::_load_stop_words())
+nltk>=3.8.1

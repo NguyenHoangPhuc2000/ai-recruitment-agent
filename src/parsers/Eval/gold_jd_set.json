@@ -1,0 +1,72 @@
+[
+  {
+    "id": "jd_001",
+    "text": "Tuyen lap trinh vien Python 2 nam kinh nghiem, biet Docker va PyTorch. Yeu cau bang Cu nhan.",
+    "gold_skills": ["Python", "Docker", "PyTorch"],
+    "gold_min_experience": 2,
+    "gold_education": "Bachelor"
+  },
+  {
+    "id": "jd_002",
+    "text": "We are hiring a Backend Engineer with 3+ years of experience in Java, PostgreSQL and AWS. Master degree preferred.",
+    "gold_skills": ["Java", "PostgreSQL", "AWS"],
+    "gold_min_experience": 3,
+    "gold_education": "Master"
+  },
+  {
+    "id": "jd_003",
+    "text": "Can tim Data Scientist thanh thao Python, Scikit-learn, SQL. Khong yeu cau kinh nghiem, sinh vien moi ra truong duoc chao don. Bang Cu nhan tro len.",
+    "gold_skills": ["Python", "Scikit-learn", "SQL"],
+    "gold_min_experience": 0,
+    "gold_education": "Bachelor"
+  },
+  {
+    "id": "jd_004",
+    "text": "Senior DevOps Engineer, 5 years experience with Kubernetes, Docker, GCP and Terraform. PhD not required, Bachelor is enough.",
+    "gold_skills": ["Kubernetes", "Docker", "GCP"],
+    "gold_min_experience": 5,
+    "gold_education": "Bachelor"
+  },
+  {
+    "id": "jd_005",
+    "text": "Tuyen Frontend Developer thanh thao React, TypeScript, tu 1 nam kinh nghiem. Trinh do hoc van khong yeu cau.",
+    "gold_skills": ["React", "TypeScript"],
+    "gold_min_experience": 1,
+    "gold_education": "Not specified"
+  },
+  {
+    "id": "jd_006",
+    "text": "Looking for an NLP Research Engineer, PhD in Computer Science, hands-on with PyTorch, TensorFlow and LangChain. 4 years experience minimum.",
+    "gold_skills": ["PyTorch", "TensorFlow", "LangChain"],
+    "gold_min_experience": 4,
+    "gold_education": "PhD"
+  },
+  {
+    "id": "jd_007",
+    "text": "Can tuyen Full-stack Developer: Node.js, MongoDB, React. Tot nghiep Dai hoc chuyen nganh CNTT, 2 nam kinh nghiem tro len.",
+    "gold_skills": ["Node.js", "MongoDB", "React"],
+    "gold_min_experience": 2,
+    "gold_education": "Bachelor"
+  },
+  {
+    "id": "jd_008",
+    "text": "Junior QA Engineer, no experience required, familiar with SQL and basic scripting. Bachelor degree.",
+    "gold_skills": ["SQL"],
+    "gold_min_experience": 0,
+    "gold_education": "Bachelor"
+  },
+  {
+    "id": "jd_009",
+    "text": "Tuyen Machine Learning Engineer 3 nam kinh nghiem: Python, TensorFlow, AWS, Docker. Uu tien Thac si.",
+    "gold_skills": ["Python", "TensorFlow", "AWS", "Docker"],
+    "gold_min_experience": 3,
+    "gold_education": "Master"
+  },
+  {
+    "id": "jd_010",
+    "text": "Hiring a Site Reliability Engineer with Kubernetes, AWS, and Redis experience. 6+ years required, no specific degree needed.",
+    "gold_skills": ["Kubernetes", "AWS", "Redis"],
+    "gold_min_experience": 6,
+    "gold_education": "Not specified"
+  }
+]

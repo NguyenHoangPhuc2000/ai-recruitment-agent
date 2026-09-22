@@ -6,6 +6,9 @@ quản lý bảng `job_postings` (pgvector). Tách riêng khỏi phần xử lý
 liệu và phần embedding để mỗi module chỉ có một trách nhiệm.
 """
 
+import threading
+import time
+
 import psycopg2
 from psycopg2 import sql
 from sqlalchemy import create_engine, text
@@ -145,6 +148,96 @@ def create_job_postings_table() -> None:
         print(f"Lỗi khi cấu hình bảng: {e}")
 
 
+# Cac phase ma pg_stat_progress_create_index co the tra ve, dich sang
+# tieng Viet de log de doc hon. Danh sach nay lay tu tai lieu chinh
+# thuc cua PostgreSQL (khong day du 100% moi phien ban, nhung du cho
+# cac phase pho bien khi build ivfflat).
+_PHASE_LABELS = {
+    "initializing": "Khởi tạo",
+    "waiting for writers before build": "Chờ các writer khác",
+    "building index": "Đang xây dựng index (quét + phân cụm vector)",
+    "waiting for parallel workers": "Chờ worker song song",
+    "loading tuples in tree": "Đang nạp tuple vào cây index",
+}
+
+
+def _watch_index_progress(stop_event: threading.Event, poll_interval: float = 1.5) -> None:
+    """Chạy trong 1 thread riêng SONG SONG với thread đang thực thi
+    CREATE INDEX: mở một connection RIÊNG (bắt buộc, vì connection đang
+    chạy CREATE INDEX bị block, không thể tự poll chính nó), rồi định kỳ
+    đọc view hệ thống pg_stat_progress_create_index để in tiến độ dạng
+    "phase hiện tại + số tuple đã xử lý / tổng số".
+
+    View này chỉ có dữ liệu trong lúc CREATE INDEX đang chạy trên CÙNG
+    session/backend tạo ra nó — nên ta lọc theo tương quan với bảng
+    'job_postings' qua JOIN pg_class, không cần biết chính xác PID.
+
+    Nếu phiên bản PostgreSQL quá cũ (không có view này, cần PG >= 12),
+    hàm tự bắt lỗi và im lặng dừng poll — không làm crash quá trình
+    build index chính.
+    """
+    progress_conn = None
+    try:
+        progress_conn = get_db_connection()
+        if not progress_conn:
+            print("[build-index] Không mở được connection riêng để theo dõi tiến độ — bỏ qua phần progress bar.")
+            return
+
+        progress_conn.autocommit = True
+        pcur = progress_conn.cursor()
+        last_line_len = 0
+
+        while not stop_event.is_set():
+            try:
+                pcur.execute(
+                    """
+                    SELECT phase, blocks_done, blocks_total, tuples_done, tuples_total
+                    FROM pg_stat_progress_create_index p
+                    JOIN pg_class c ON c.oid = p.index_relid OR c.oid = p.relid
+                    WHERE c.relname IN ('job_postings', 'job_postings_embedding_idx')
+                    LIMIT 1;
+                    """
+                )
+                row = pcur.fetchone()
+            except Exception:
+                # View co the chua san sang ngay khi CREATE INDEX moi
+                # bat dau, hoac PG version qua cu khong co view nay.
+                row = None
+
+            if row:
+                phase, blocks_done, blocks_total, tuples_done, tuples_total = row
+                phase_label = _PHASE_LABELS.get(phase, phase or "?")
+
+                # Uu tien hien thi theo tuple (dung nhat voi buoc phan
+                # cum vector cua ivfflat), fallback ve block neu tuple
+                # chua co so lieu (VD dang o phase khoi tao).
+                if tuples_total and tuples_total > 0:
+                    pct = 100.0 * tuples_done / tuples_total
+                    detail = f"{tuples_done}/{tuples_total} tuples ({pct:.1f}%)"
+                elif blocks_total and blocks_total > 0:
+                    pct = 100.0 * blocks_done / blocks_total
+                    detail = f"{blocks_done}/{blocks_total} blocks ({pct:.1f}%)"
+                else:
+                    detail = "đang khởi tạo..."
+
+                line = f"[build-index] {phase_label} — {detail}"
+                # Ghi de dong hien tai (giong progress bar 1 dong) thay
+                # vi in nhieu dong lien tiep gay roi log.
+                padding = max(0, last_line_len - len(line))
+                print("\r" + line + (" " * padding), end="", flush=True)
+                last_line_len = len(line)
+
+            time.sleep(poll_interval)
+    except Exception as e:
+        print(f"\n[build-index] Dừng theo dõi tiến độ do lỗi: {e}")
+    finally:
+        if progress_conn:
+            try:
+                progress_conn.close()
+            except Exception:
+                pass
+
+
 def build_ivfflat_index_optimized() -> None:
     """Tương đương hàm build_ivfflat_index_optimized() ở cell 20 của
     notebook gốc: tạo index ivfflat trên cột embedding để tăng tốc độ
@@ -161,6 +254,14 @@ def build_ivfflat_index_optimized() -> None:
     Nên gọi hàm này SAU KHI đã nạp phần lớn dữ liệu (ivfflat cần dữ
     liệu mẫu để chia cluster hợp lý); gọi lại được nhiều lần an toàn
     (tự DROP INDEX cũ trước khi tạo lại).
+
+    TIẾN ĐỘ: bước CREATE INDEX (thường là bước lâu nhất, có thể mất
+    vài phút với dataset lớn) chạy trong 1 thread, song song một thread
+    khác định kỳ poll view pg_stat_progress_create_index (PostgreSQL
+    >= 12) qua MỘT connection riêng và in tiến độ dạng 1 dòng cập nhật
+    liên tục (phase hiện tại + số tuple đã xử lý/tổng số + %). Nếu
+    server không hỗ trợ view này, phần progress tự tắt mà không ảnh
+    hưởng tới việc build index chính.
     """
     conn = get_db_connection()
     if not conn:
@@ -190,15 +291,34 @@ def build_ivfflat_index_optimized() -> None:
         cur.execute("CHECKPOINT;")
 
         print(f"Đang tạo index IVFFlat với lists = {lists_param}...")
-        query = sql.SQL(
-            """
-            CREATE INDEX job_postings_embedding_idx
-            ON job_postings
-            USING ivfflat (embedding vector_cosine_ops)
-            WITH (lists = {});
-            """
-        ).format(sql.Literal(lists_param))
-        cur.execute(query)
+
+        # Khoi dong thread theo doi tien do TRUOC khi goi CREATE INDEX,
+        # vi CREATE INDEX se block thread chinh cho toi khi xong.
+        stop_event = threading.Event()
+        progress_thread = threading.Thread(
+            target=_watch_index_progress,
+            args=(stop_event,),
+            daemon=True,
+        )
+        progress_thread.start()
+
+        try:
+            query = sql.SQL(
+                """
+                CREATE INDEX job_postings_embedding_idx
+                ON job_postings
+                USING ivfflat (embedding vector_cosine_ops)
+                WITH (lists = {});
+                """
+            ).format(sql.Literal(lists_param))
+            cur.execute(query)
+        finally:
+            # Dung thread theo doi ngay khi CREATE INDEX xong (thanh
+            # cong hay loi deu can dung), roi xoa dong progress cuoi
+            # cung de in thong bao ket qua tren dong sach.
+            stop_event.set()
+            progress_thread.join(timeout=5)
+            print()  # xuong dong sau dong progress dang ghi de
 
         print("Tạo chỉ mục 'job_postings_embedding_idx' thành công!")
     except Exception as e:
@@ -209,9 +329,17 @@ def build_ivfflat_index_optimized() -> None:
 
 
 def get_db_connection():
-    """Tương đương hàm get_db_connection() trong notebook gốc (cell 13)."""
+    """Tương đương hàm get_db_connection() trong notebook gốc (cell 13).
+
+    THÊM connect_timeout=10: bản gốc không set timeout nào, nên khi
+    Postgres đi qua ngrok tunnel bị nghẽn/rớt ngầm (không reject, chỉ
+    im lặng), psycopg2.connect() sẽ treo VÔ HẠN mà không báo lỗi — đây
+    rất có thể là nguyên nhân "treo 15 phút không rõ lý do" quan sát
+    được (mỗi vòng lặp mở 1 connection MỚI hoàn toàn, không pooling).
+    Với connect_timeout=10, nếu tunnel có vấn đề, sẽ thấy exception rõ
+    ràng sau tối đa 10s thay vì treo vô thời hạn."""
     try:
-        conn = psycopg2.connect(settings.database_url)
+        conn = psycopg2.connect(settings.database_url, connect_timeout=10)
         return conn
     except Exception as e:
         print("Lỗi kết nối db:", e)
