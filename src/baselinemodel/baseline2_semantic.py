@@ -54,6 +54,31 @@ class SemanticBaseline:
         if config.SEMANTIC_MAX_SEQ_LENGTH:
             self.model.max_seq_length = config.SEMANTIC_MAX_SEQ_LENGTH
         self.batch_size = batch_size
+        # Cache embedding candidate theo id(list) của candidate_texts — khi
+        # nhiều query dùng CHUNG 1 pool JD (như real_data_loader.py: mọi CV
+        # dùng chung candidate_texts), ta chỉ cần encode pool đó MỘT LẦN thay
+        # vì encode lại cho từng CV (trước đây: N CV x pool size lượt encode
+        # JD, rất chậm trên CPU — ví dụ 10 CV x 50 JD = 500 lượt thay vì 50).
+        self._candidate_emb_cache: dict = {}
+
+    def _encode_candidates_cached(self, candidate_texts: list) -> np.ndarray:
+        """Encode candidate_texts, dùng cache nếu đã encode chính list này
+        (so sánh theo id() — an toàn với cách dùng hiện tại vì
+        real_data_loader.py truyền CÙNG 1 object candidate_texts cho mọi
+        group/CV, không tạo list mới mỗi lần).
+        """
+        cache_key = id(candidate_texts)
+        cached = self._candidate_emb_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        embs = self.model.encode(
+            candidate_texts, batch_size=self.batch_size, convert_to_numpy=True,
+            show_progress_bar=False,
+        )
+        # Chỉ giữ 1 entry cache gần nhất để tránh lạm dụng RAM nếu có nhiều
+        # pool khác nhau được dùng tuần tự trong cùng 1 tiến trình.
+        self._candidate_emb_cache = {cache_key: embs}
+        return embs
 
     @staticmethod
     def _cosine_similarity_matrix(query_vec: np.ndarray, candidate_matrix: np.ndarray) -> np.ndarray:
@@ -65,19 +90,44 @@ class SemanticBaseline:
         return cand_norms @ query_norm
 
     def rank_group(self, group: RetrievalGroup) -> List[int]:
-        """Encode query + tất cả candidate của 1 group, xếp hạng theo cosine similarity."""
+        """Encode query (và candidate nếu chưa có trong cache), xếp hạng theo cosine similarity."""
         query_emb = self.model.encode(
-            [group.query_text], batch_size=self.batch_size, convert_to_numpy=True
+            [group.query_text], batch_size=self.batch_size, convert_to_numpy=True,
+            show_progress_bar=False,
         )[0]
-        candidate_embs = self.model.encode(
-            group.candidate_texts, batch_size=self.batch_size, convert_to_numpy=True
-        )
+        candidate_embs = self._encode_candidates_cached(group.candidate_texts)
         scores = self._cosine_similarity_matrix(query_emb, candidate_embs)
         order = np.argsort(-scores)
         return [group.relevance[i] for i in order]
 
     def rank_all(self, groups: List[RetrievalGroup]) -> List[List[int]]:
         return [self.rank_group(g) for g in groups]
+
+    def rank_group_with_scores(self, query_text: str, jds: list):
+        """Debug helper: xếp hạng list RealJD (từ real_data_loader.py) trực tiếp
+        theo query_text, trả về [(RealJD, cosine_score), ...] đã sắp giảm dần
+        — dùng để in ra job_id/title cụ thể. Chỉ phục vụ debug_real_groups.py.
+        Dùng chung cache với rank_group() — cache theo id(jds) (KHÔNG phải
+        id(candidate_texts), vì candidate_texts được tạo mới mỗi lần gọi
+        nên id() luôn khác nhau — sẽ làm cache không bao giờ hit). Truyền
+        đúng 1 object `jds` cho mọi CV để tận dụng cache.
+        """
+        cache_key = id(jds)
+        candidate_embs = self._candidate_emb_cache.get(cache_key)
+        if candidate_embs is None:
+            candidate_texts = [jd.text for jd in jds]
+            candidate_embs = self.model.encode(
+                candidate_texts, batch_size=self.batch_size, convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+            self._candidate_emb_cache = {cache_key: candidate_embs}
+        query_emb = self.model.encode(
+            [query_text], batch_size=self.batch_size, convert_to_numpy=True,
+            show_progress_bar=False,
+        )[0]
+        scores = self._cosine_similarity_matrix(query_emb, candidate_embs)
+        order = np.argsort(-scores)
+        return [(jds[i], float(scores[i])) for i in order]
 
 
 if __name__ == "__main__":

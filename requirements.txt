@@ -4,9 +4,15 @@ langchain>=0.2.0
 langchain-community>=0.2.0
 
 # LLM & Embeddings
-sentence-transformers>=3.0.0
+# GHIM CHET version thay vi >= : BGE-M3 tung load LOI (ValueError:
+# Unrecognized processing class) tren sentence-transformers 6.1.0 +
+# transformers 5.17.0 (xac nhan qua check_embedding_compat.py ngay
+# 2026-09-23). Combo 3.0.1 / 4.44.2 la version da xac nhan load duoc
+# BAAI/bge-m3 on dinh. KHONG doi 2 dong nay sang >= tro lai neu chua
+# tu kiem tra lai bang check_embedding_compat.py.
+sentence-transformers==3.0.1
+transformers==4.44.2
 torch>=2.2.0
-transformers>=4.40.0
 
 # Vector DB & SQL Database
 qdrant-client>=1.9.0
@@ -23,17 +29,12 @@ fastapi>=0.111.0
 uvicorn>=0.30.0
 pydantic>=2.7.0
 
-sentence-transformers>=2.7.0
 beautifulsoup4>=4.12.0
 kagglehub>=0.2.0
-psycopg2-binary>=2.9.9
-sqlalchemy>=2.0.0
 python-dotenv>=1.0.0
 pandas>=2.0.0
 numpy>=1.24.0
-torch>=2.1.0
 tqdm>=4.65.0
-transformers>=4.40.0
 accelerate>=0.30.0
 
 # NLP preprocessing (stopword list day du cho hybrid search, xem
