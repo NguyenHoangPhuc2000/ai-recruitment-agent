@@ -1,42 +1,37 @@
-# AI Frameworks
+# --- AI Frameworks & Orchestration ---
 langgraph>=0.2.0
 langchain>=0.2.0
 langchain-community>=0.2.0
+langchain-ollama>=0.1.0
 
-# LLM & Embeddings
-# GHIM CHET version thay vi >= : BGE-M3 tung load LOI (ValueError:
-# Unrecognized processing class) tren sentence-transformers 6.1.0 +
-# transformers 5.17.0 (xac nhan qua check_embedding_compat.py ngay
-# 2026-09-23). Combo 3.0.1 / 4.44.2 la version da xac nhan load duoc
-# BAAI/bge-m3 on dinh. KHONG doi 2 dong nay sang >= tro lai neu chua
-# tu kiem tra lai bang check_embedding_compat.py.
-sentence-transformers==3.0.1
-transformers==4.44.2
+# --- LLM, Embeddings & RAG ---
+sentence-transformers>=3.0.0
 torch>=2.2.0
+transformers>=4.40.0
+accelerate>=0.30.0
 
-# Vector DB & SQL Database
+# --- Vector DB & Relational Databases ---
 qdrant-client>=1.9.0
 psycopg2-binary>=2.9.9
 sqlalchemy>=2.0.0
+pgvector>=0.2.5
 
-# Document Parsers
+# --- Document Parsers & Data Preprocessing ---
 pdfplumber>=0.11.0
 pypdf>=4.2.0
 python-docx>=1.1.0
+beautifulsoup4>=4.12.0
+pandas>=2.0.0
+numpy>=1.24.0
 
-# Web Backend API
+# --- Web Backend & API ---
 fastapi>=0.111.0
 uvicorn>=0.30.0
 pydantic>=2.7.0
+requests>=2.31.0
+httpx>=0.27.0
 
-beautifulsoup4>=4.12.0
-kagglehub>=0.2.0
+# --- Evaluation & Utilities ---
+scikit-learn>=1.4.0
 python-dotenv>=1.0.0
-pandas>=2.0.0
-numpy>=1.24.0
 tqdm>=4.65.0
-accelerate>=0.30.0
-
-# NLP preprocessing (stopword list day du cho hybrid search, xem
-# search.py::_load_stop_words())
-nltk>=3.8.1

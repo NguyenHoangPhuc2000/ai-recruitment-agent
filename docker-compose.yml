@@ -1,21 +1,52 @@
+version: '3.8'
+
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: cv_matching_postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME:-cv_matching}
+  # 1. Ứng dụng chính (AI Recruitment Agent)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai_recruitment_agent
+    restart: always
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres_pass@db:5432/recruitment_db
+      - VECTOR_DB_HOST=vector-db
+      - VECTOR_DB_PORT=6333
+    env_file:
+      - .env
     volumes:
-      - pg_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-cv_matching}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - ./data:/app/data
+    depends_on:
+      - db
+      - vector-db
+
+  # 2. Cơ sở dữ liệu quan hệ (PostgreSQL)
+  db:
+    image: postgres:15-alpine
+    container_name: recruitment_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_pass
+      POSTGRES_DB: recruitment_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 3. Vector Database (Ví dụ dùng Qdrant cho Embeddings & Vector Search)
+  vector-db:
+    image: qdrant/qdrant:latest
+    container_name: recruitment_qdrant
+    restart: always
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
 
 volumes:
-  pg_data:
+  postgres_data:
+  qdrant_data:
