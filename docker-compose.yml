@@ -1,7 +1,4 @@
-version: '3.8'
-
 services:
-  # 1. Ứng dụng chính (AI Recruitment Agent)
   app:
     build:
       context: .
@@ -10,10 +7,8 @@ services:
     restart: always
     ports:
       - "8000:8000"
-    environment:
-      - DATABASE_URL=postgresql://postgres:postgres_pass@db:5432/recruitment_db
-      - VECTOR_DB_HOST=vector-db
-      - VECTOR_DB_PORT=6333
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Cho phép container gọi Ollama ở localhost máy thật
     env_file:
       - .env
     volumes:
@@ -22,7 +17,6 @@ services:
       - db
       - vector-db
 
-  # 2. Cơ sở dữ liệu quan hệ (PostgreSQL)
   db:
     image: postgres:15-alpine
     container_name: recruitment_postgres
@@ -36,7 +30,6 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  # 3. Vector Database (Ví dụ dùng Qdrant cho Embeddings & Vector Search)
   vector-db:
     image: qdrant/qdrant:latest
     container_name: recruitment_qdrant
