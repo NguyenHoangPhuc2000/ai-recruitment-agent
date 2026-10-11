@@ -11,10 +11,24 @@ class Candidate(TypedDict, total=False):
     reason: str
 
 class AgentState(TypedDict, total=False):
-    # Đầu vào
+    # Dùng chung cho 2 agent: cv_to_job (gợi ý việc cho ứng viên — đúng đề) và jd_to_cv (tìm ứng viên cho JD)
+    mode: str                        # "cv_to_job" | "jd_to_cv"
+
+    # Đầu vào cv_to_job
+    cv_file: str                     # CV upload: PDF / DOCX / ảnh
+    cv_raw_text: str                 # hoặc CV đã ở dạng text
+    # Trung gian cv_to_job
+    parsed_cv: Dict[str, Any]        # cv_parser: name, email, phone, title, years_experience, education, skills
+    cv_clean_text: str               # text CV đã lọc chữ ẩn / OCR
+    retrieved_jobs: List[Dict]       # search.py trên job_postings
+    ranked_jobs: List[Dict]
+
+    # Tuỳ chọn chung
+    top_k: int                       # số kết quả trả về, mặc định 5
+    persist: bool                    # False = không ghi agent_runs (vd khi eval)
+
+    # Đầu vào jd_to_cv
     raw_jd_text: str
-    top_k: int                       # (tuỳ chọn) số CV trả về, mặc định 5
-    persist: bool                    # (tuỳ chọn) False = không ghi agent_runs (vd khi eval)
     cv_files: List[str]              # (tuỳ chọn) đường dẫn CV PDF/DOCX cần kiểm tra
     cv_texts: Dict[str, str]         # CV dạng text: id -> text (Node 2 điền cho các CV tìm được)
 

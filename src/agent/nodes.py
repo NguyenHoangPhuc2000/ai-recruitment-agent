@@ -208,11 +208,14 @@ CREATE TABLE IF NOT EXISTS agent_runs (
     token_usage     JSONB,
     execution_logs  JSONB
 );
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS mode TEXT;        -- jd_to_cv | cv_to_job
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS parsed_cv JSONB;
 """
 
 
 def _run_record(state: AgentState, logs: List[str]) -> Dict[str, Any]:
-    return {"raw_jd_text": state.get("raw_jd_text", ""), "parsed_jd": state.get("parsed_jd") or {},
+    return {"mode": state.get("mode", "jd_to_cv"), "parsed_cv": state.get("parsed_cv") or {},
+            "raw_jd_text": state.get("raw_jd_text", ""), "parsed_jd": state.get("parsed_jd") or {},
             "final_report": state.get("final_ranking_report") or [],
             "cv_integrity": state.get("cv_integrity") or {}, "token_usage": state.get("token_usage") or {},
             "execution_logs": logs}
@@ -230,9 +233,9 @@ def _insert_run(rec: Dict[str, Any]) -> int:
         with conn, conn.cursor() as cur:
             cur.execute(_CREATE_AGENT_RUNS)
             cur.execute(
-                "INSERT INTO agent_runs (raw_jd_text, parsed_jd, final_report, cv_integrity, token_usage, "
-                "execution_logs) VALUES (%s, %s, %s, %s, %s, %s) RETURNING run_id;",
-                (rec["raw_jd_text"], Json(rec["parsed_jd"]), Json(rec["final_report"]),
+                "INSERT INTO agent_runs (mode, parsed_cv, raw_jd_text, parsed_jd, final_report, cv_integrity, "
+                "token_usage, execution_logs) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING run_id;",
+                (rec["mode"], Json(rec["parsed_cv"]), rec["raw_jd_text"], Json(rec["parsed_jd"]), Json(rec["final_report"]),
                  Json(rec["cv_integrity"]), Json(rec["token_usage"]), Json(rec["execution_logs"])))
             return cur.fetchone()[0]
     finally:
@@ -240,7 +243,8 @@ def _insert_run(rec: Dict[str, Any]) -> int:
 
 
 def db_logging_node(state: AgentState) -> Dict:
-    """Lưu JD, kết quả, cv_guard, token và log vào Postgres (bảng agent_runs, tự tạo nếu chưa có).
+    """Lưu đầu vào (JD hoặc CV đã parse), kết quả, cv_guard, token và log vào Postgres (bảng agent_runs,
+    tự tạo/thêm cột nếu chưa có). Dùng cho cả 2 chế độ jd_to_cv và cv_to_job.
     Lỗi DB -> ghi logs/agent_runs.jsonl. state['persist'] = False để bỏ qua (vd khi eval hàng loạt)."""
     print("[Agent Node 6] Saving run...")
     if state.get("persist") is False:
