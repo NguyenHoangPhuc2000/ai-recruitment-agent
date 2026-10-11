@@ -1,62 +1,40 @@
 """
-nodes.py — BASELINE #2
-------------------------
-Thay thế mock trong 2/5 node của LangGraph Agent bằng code thật, theo
-đúng kế hoạch trong vault (00-Overview/MOC-Lien-ket-Module.md, mục
-"Các điểm đứt gãy"):
+nodes.py
+---------
+Các node của LangGraph Agent (JD -> CV), luồng chạy thật end-to-end:
 
-  1. jd_parsing_node   → gọi src/parsers/jd_parser.py (baseline #1)
-  2. candidate_retrieval_node → gọi src/embeddings/search.py::weighted_hybrid_search_top_k()
+  1. jd_parsing_node          → src/parsers/jd_parser.py (Local LLM + fallback rule-based)
+  2. candidate_retrieval_node → src/embeddings/cv_search.py: tìm CV thật trong Resume.csv
+                                (bge-m3 + hybrid BM25, cấu hình đã chốt ở Eval/results/vector_db_best_config.json)
+  3. cv_integrity_node        → src/security/cv_guard.py (gắn cờ chữ ẩn / prompt injection / nhồi keyword)
+  4. reranking_node           → xếp theo điểm hybrid, hạ CV bị cv_guard gắn cờ nặng.
+                                KHÔNG dùng cross-encoder: đã thử bge-reranker-v2-m3, kết quả kém hơn
+                                (xem vault 03-Data-Pipeline/Vector-DB-tuning-va-danh-gia.md mục 5).
+  5. explainable_reasoning_node → giải thích theo kỹ năng: đối chiếu required_skills của JD với nội dung CV.
+                                Chưa gọi LLM (xem TODO cuối file).
+  6. db_logging_node          → INSERT thật vào bảng agent_runs (Postgres); DB không kết nối được thì ghi
+                                logs/agent_runs.jsonl để không mất vết.
 
-3 node còn lại (reranking_node, explainable_reasoning_node, db_logging_node)
-VẪN GIỮ MOCK — nằm ngoài phạm vi 2 baseline này, xem TODO ở cuối file.
-
---- GIỚI HẠN QUAN TRỌNG CẦN BIẾT KHI ĐỌC BASELINE NÀY ---
-Vault đã ghi rõ: hệ thống hiện có 2 vector store SONG SONG, KHÔNG LIÊN
-THÔNG —
-  - job_postings (PostgreSQL + pgvector, src/embeddings/) chứa TIN TUYỂN
-    DỤNG (job), có search.py sẵn sàng dùng được.
-  - resume_corpus_cv (Qdrant, Database/) chứa CV THẬT, nhưng KHÔNG có
-    hàm search nào đọc từ đây, và cv_parser.py vẫn trống 100%.
-
-Vì vậy, candidate_retrieval_node baseline này BẮT BUỘC phải gọi vào
-job_postings (nguồn dữ liệu thật DUY NHẤT có sẵn hàm search) — nó KHÔNG
-trả về CV ứng viên thật, mà trả về danh sách JOB POSTING liên quan nhất
-tới JD đầu vào, được ánh xạ tạm sang shape `Candidate` để pipeline sau
-(rerank/explain) không bị vỡ.
-
-Đây LÀ MỘT GIỚI HẠN CÓ CHỦ Ý của baseline, không phải lỗi — nó phơi bày
-đúng lỗ hổng kiến trúc thật của dự án (điểm đứt gãy #3 và #4 trong vault)
-thay vì che giấu bằng mock. Việc nối vào Qdrant/resume_corpus_cv cần:
-  a) cv_parser.py được implement (Khánh)
-  b) một hàm search cho Qdrant tương đương search.py (chưa tồn tại)
-→ để lại cho baseline tiếp theo, xem TODO cuối file.
+Không còn dữ liệu mock: node nào lỗi sẽ trả kết quả rỗng và ghi rõ lý do vào execution_logs.
 """
 
 from __future__ import annotations
 
-import os
+import json
+import re
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
 from agent.state import AgentState
 
-# ---------------------------------------------------------------------------
-# Xử lý import path: search.py/config.py nằm trong src/embeddings/ và tự
-# import lẫn nhau bằng "from config import settings" / "from db import
-# get_db_connection" (tức là coi src/embeddings/ là root), trong khi
-# nodes.py này được chạy với src/ là root (import "agent.state").
-# Thêm src/embeddings/ và src/parsers/ vào sys.path để cả 2 kiểu import
-# cùng hoạt động mà KHÔNG cần sửa lại search.py/config.py/jd_parser.py.
-# ---------------------------------------------------------------------------
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))  # src/agent/
-_SRC_DIR = os.path.dirname(_THIS_DIR)  # src/
-_EMBEDDINGS_DIR = os.path.join(_SRC_DIR, "embeddings")
-_PARSERS_DIR = os.path.join(_SRC_DIR, "parsers")
-
-for _p in (_EMBEDDINGS_DIR, _PARSERS_DIR):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+# search/cv_search/jd_parser coi src/embeddings/ và src/parsers/ là root khi import
+# ("from config import settings"...), còn file này chạy với src/ là root.
+_SRC_DIR = Path(__file__).resolve().parent.parent
+for _p in (_SRC_DIR, _SRC_DIR / "parsers", _SRC_DIR / "embeddings"):  # embeddings đứng đầu: "db" phải là embeddings/db.py, không phải thư mục src/db/
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 try:
     from jd_parser import parse_jd as _parse_jd_impl
@@ -64,257 +42,228 @@ except Exception as e:  # pragma: no cover
     _parse_jd_impl = None
     print(f"[nodes] Không import được jd_parser.py: {e}")
 
-try:
-    from search import weighted_hybrid_search_top_k as _search_impl
-except Exception as e:  # pragma: no cover
-    _search_impl = None
-    print(f"[nodes] Không import được search.py: {e}")
+from security.cv_guard import cv_integrity_node  # noqa: E402,F401  (đăng ký làm node trong workflow.py)
+
+DEFAULT_TOP_K = 5
+_LOG_DIR = _SRC_DIR.parent / "logs"
+# Mức cv_guard bị đẩy xuống cuối danh sách (giữ trong báo cáo để người duyệt thấy, không loại hẳn).
+_DEMOTE_LEVELS = {"high", "critical"}
 
 
-# API endpoint đến Local LLM (Chạy Qwen2.5 / Llama 3.1 via Ollama/vLLM)
-LOCAL_LLM_URL = "http://localhost:11434/api/generate"
+def _log(state: AgentState, msg: str) -> List[str]:
+    return (state.get("execution_logs") or []) + [msg]
 
 
+# --------------------------------------------------------------------------
+# Node 1: JD parsing
+# --------------------------------------------------------------------------
 def jd_parsing_node(state: AgentState) -> Dict:
-    """Node 1: Phân tích JD thành định dạng cấu trúc JSON.
-
-    BASELINE: gọi thật src/parsers/jd_parser.py::parse_jd() (Local LLM +
-    fallback rule-based). Nếu module import lỗi hoàn toàn (không nên xảy
-    ra trong môi trường đã cài đủ requirements.txt), fallback về mock cũ
-    để không chặn toàn bộ pipeline khi demo.
-    """
+    """Phân tích JD thành JSON {required_skills, min_experience, education}."""
     print("[Agent Node 1] Parsing Job Description...")
-    raw_jd = state["raw_jd_text"]
-
-    if _parse_jd_impl is not None:
-        parsed_jd = _parse_jd_impl(raw_jd)
-        log_msg = "Parsed JD via jd_parser.py (LLM/fallback)"
-    else:
-        parsed_jd = {
-            "required_skills": ["Python", "Docker", "PyTorch"],
-            "min_experience": 2,
-            "education": "Bachelor",
-        }
-        log_msg = "jd_parser.py unavailable — used hardcoded mock"
-
-    return {
-        "parsed_jd": parsed_jd,
-        "execution_logs": state.get("execution_logs", []) + [log_msg],
-    }
+    if _parse_jd_impl is None:
+        return {"parsed_jd": {"required_skills": [], "min_experience": 0, "education": "Not specified"},
+                "execution_logs": _log(state, "jd_parser.py không import được — parsed_jd rỗng")}
+    return {"parsed_jd": _parse_jd_impl(state["raw_jd_text"]),
+            "execution_logs": _log(state, "Parsed JD via jd_parser.py (LLM/fallback)")}
 
 
-def candidate_retrieval_node(state: AgentState) -> Dict:
-    """Node 2: Truy vấn Top-K từ Vector DB.
-
-    BASELINE: gọi thật src/embeddings/search.py::weighted_hybrid_search_top_k(),
-    dùng bảng job_postings (PostgreSQL + pgvector) — KHÔNG PHẢI CV thật,
-    xem cảnh báo ở đầu file. Query text được ghép từ parsed_jd để tận
-    dụng cả kênh keyword lẫn semantic của hybrid search.
-
-    Nếu DB không kết nối được (Postgres chưa chạy, .env sai), search.py
-    tự trả về [] — baseline giữ nguyên hành vi đó và fallback về 2 mock
-    candidate cũ để pipeline phía sau (rerank/explain) vẫn có dữ liệu để
-    chạy demo end-to-end.
-    """
-    print("[Agent Node 2] Retrieving Candidates from Vector DB...")
-    parsed_jd = state["parsed_jd"]
-    raw_jd_text = state.get("raw_jd_text", "")
-
-    query_text = _build_query_from_parsed_jd(parsed_jd, raw_jd_text)
-
-    candidates: List[Dict[str, Any]] = []
-    log_msg = ""
-
-    if _search_impl is not None:
-        try:
-            raw_results = _search_impl(query_text, k=5)
-        except Exception as e:
-            print(f"[Agent Node 2] search.py lỗi khi gọi: {e}")
-            raw_results = []
-
-        if raw_results:
-            candidates = [_map_job_posting_to_candidate(r) for r in raw_results]
-            log_msg = (
-                f"Retrieved {len(candidates)} candidates via weighted_hybrid_search_top_k() "
-                "(source: job_postings — NOT real CV data, see module docstring)"
-            )
-        else:
-            log_msg = "search.py trả về rỗng (DB có thể chưa kết nối) — dùng mock fallback"
-    else:
-        log_msg = "search.py unavailable — used hardcoded mock"
-
-    if not candidates:
-        candidates = [
-            {"id": "CV01", "name": "Nguyen Van A", "skills": ["Python", "FastAPI"], "exp": 3},
-            {"id": "CV02", "name": "Tran Thi B", "skills": ["Python", "Docker", "PyTorch"], "exp": 2},
-        ]
-
-    return {
-        "retrieved_candidates": candidates,
-        "execution_logs": state["execution_logs"] + [log_msg],
-    }
-
-
-# Gioi han do dai raw JD text truoc khi dua vao embedding/hybrid search.
-# BGE-M3 co max_seq_length = 1024 TOKEN (xem settings.max_seq_length trong
-# embeddings/config.py), khong phai ky tu - nhung de an toan va nhanh hon
-# (tranh encode/tokenize JD qua dai gay cham), cat bot truoc o muc KY TU.
-# ~4000 ky tu la muc an toan du de giu du ngu canh chinh cua hau het JD
-# (kinh nghiem cho thay JD that hiem khi can hon 4000 ky tu dau de nam
-# duoc noi dung chinh) ma khong lam qua tai model/chuoi tokenize.
+# --------------------------------------------------------------------------
+# Node 2: Candidate retrieval (CV thật)
+# --------------------------------------------------------------------------
+# Giới hạn độ dài raw JD (ký tự) trước khi encode: bge-m3 trong cv_search cắt ở 512 token,
+# cắt sớm theo ranh giới từ để tránh tokenize JD cực dài một cách vô ích.
 _MAX_JD_CHARS_FOR_EMBEDDING = 4000
 
 
 def _truncate_for_embedding(text: str, max_chars: int = _MAX_JD_CHARS_FOR_EMBEDDING) -> str:
-    """Cat bot raw JD text neu qua dai truoc khi dung lam query cho
-    embedding/hybrid search - tranh JD cuc dai lam encode cham bat
-    thuong hoac vuot qua max_seq_length cua BGE-M3 (dan den model tu
-    cat/warning ngam, kho debug).
-
-    Cat theo RANH GIOI TU (khong cat giua tu) de tranh tao ra tu vo
-    nghia o cuoi chuoi, co the anh huong nhe den chat luong embedding.
-    """
     text = text.strip()
     if len(text) <= max_chars:
         return text
     truncated = text[:max_chars]
-    # Cat lui ve khoang trang gan nhat de khong cat dut giua 1 tu
     last_space = truncated.rfind(" ")
-    if last_space > 0:
-        truncated = truncated[:last_space]
-    return truncated.strip()
+    return (truncated[:last_space] if last_space > 0 else truncated).strip()
 
 
 def _build_query_from_parsed_jd(parsed_jd: Dict[str, Any], raw_jd_text: str = "") -> str:
-    """Dung RAW JD TEXT GOC lam query cho hybrid search (khong ghep them
-    parsed_jd/skills nua).
-
-    LICH SU SUA (2 vong):
-    1) Ban dau: chi dung parsed_jd (skills/education/min_experience da
-       qua LLM trich xuat) de ghep query -> Recall@5 = 0.0000 toan bo.
-       Nguyen nhan: parsed_jd bi LLM tom tat qua gon (VD JD "Desktop
-       Support Technician" -> required_skills chi con ['Windows', 'Mac',
-       'Linux', 'iOS', 'Android'], mat het ngu canh nghe nghiep cu the),
-       khien query qua ngan/qua khac biet ve embedding so voi description
-       goc, lam semantic search lac huong. debug_search.py da chung minh
-       raw description goc tim lai DUNG chinh no o rank 1-2/5.
-    2) Thu ghep CA HAI (raw_jd_text + parsed summary) -> dung nhung QUA
-       CHAM (query dai hon dang ke lam encode + to_tsquery cham hon ro
-       ret, khong dang voi loi ich them duoc vi raw JD da du tin hieu).
-    3) (HIEN TAI) Quay ve CHI dung raw_jd_text - vua nhanh vua dung, dung
-       dung cach da duoc debug_search.py xac nhan hoat dong tot. parsed_jd
-       van duoc tra ve rieng trong state["parsed_jd"] (Node 1) de cac node
-       sau/nguoi dung xem, chi khong dung no de ghep query o Node 2 nua.
-    """
+    """Dùng RAW JD làm query (parsed_jd do LLM tóm tắt quá gọn làm semantic search lạc hướng —
+    debug_search.py đã chứng minh). Chỉ khi không có raw JD mới ghép tạm từ parsed_jd."""
     raw_jd_text = (raw_jd_text or "").strip()
     if raw_jd_text:
         return _truncate_for_embedding(raw_jd_text)
-
-    # Fallback: khong co raw_jd_text (VD goi ham nay tu noi khac khong co
-    # state day du, hoac raw_jd_text rong) -> dung tam summary tu parsed_jd.
-    skills = parsed_jd.get("required_skills", [])
-    education = parsed_jd.get("education", "")
-    min_exp = parsed_jd.get("min_experience", "")
-
     parts = []
-    if skills:
-        parts.append(", ".join(skills))
-    if education and education != "Not specified":
-        parts.append(f"{education} degree")
-    if min_exp:
-        parts.append(f"{min_exp} years experience")
-
-    return " ".join(parts) if parts else "software engineer"
-
-
-def _map_job_posting_to_candidate(job_posting: Dict[str, Any]) -> Dict[str, Any]:
-    """Ánh xạ tạm 1 row job_posting (title/company/description/hybrid_score)
-    sang shape gần với Candidate (id/name/skills/exp) để reranking_node/
-    explainable_reasoning_node phía sau không bị KeyError.
-
-    Đây là ánh xạ TẠM THỜI/CÓ CHỦ Ý SAI VỀ NGỮ NGHĨA (job posting không
-    phải là candidate) — chỉ để giữ interface ổn định cho tới khi luồng
-    CV thật (cv_parser.py + Qdrant search) được nối, xem TODO cuối file.
-    """
-    return {
-        "id": job_posting.get("job_id", "UNKNOWN"),
-        "name": job_posting.get("title", "Unknown position"),
-        "skills": [],  # job_postings không có cột skills có cấu trúc
-        "exp": job_posting.get("experience", ""),
-        "_source": "job_postings",
-        "_company": job_posting.get("company"),
-        "_hybrid_score": job_posting.get("hybrid_score"),
-    }
+    if parsed_jd.get("required_skills"):
+        parts.append(", ".join(parsed_jd["required_skills"]))
+    if parsed_jd.get("education") not in (None, "", "Not specified"):
+        parts.append(f"{parsed_jd['education']} degree")
+    if parsed_jd.get("min_experience"):
+        parts.append(f"{parsed_jd['min_experience']} years experience")
+    return " ".join(parts)
 
 
+def candidate_retrieval_node(state: AgentState) -> Dict:
+    """Top-K CV cho JD qua cv_search.search_cvs(). k lấy từ state['top_k'] (mặc định 5).
+    Text CV được đưa vào state['cv_texts'] để cv_guard và node giải thích dùng."""
+    print("[Agent Node 2] Retrieving candidate CVs...")
+    k = int(state.get("top_k") or DEFAULT_TOP_K)
+    query = _build_query_from_parsed_jd(state.get("parsed_jd") or {}, state.get("raw_jd_text", ""))
+    if not query:
+        return {"retrieved_candidates": [], "cv_texts": {},
+                "execution_logs": _log(state, "JD rỗng — bỏ qua truy xuất")}
+    try:
+        from cv_search import search_cvs
+
+        hits = search_cvs(query, k=k)
+    except Exception as e:
+        print(f"[Agent Node 2] cv_search lỗi: {e}")
+        return {"retrieved_candidates": [], "cv_texts": {},
+                "execution_logs": _log(state, f"cv_search lỗi: {type(e).__name__}: {e}")}
+
+    candidates = [{"id": h["cv_id"], "name": f"CV {h['cv_id']}", "category": h["category"],
+                   "retrieval_score": h["score"], "dense_score": h["dense_score"]} for h in hits]
+    return {"retrieved_candidates": candidates,
+            "cv_texts": {h["cv_id"]: h["text"] for h in hits},
+            "execution_logs": _log(state, f"Retrieved {len(candidates)} CV via cv_search (bge-m3 + BM25 hybrid)")}
+
+
+# --------------------------------------------------------------------------
+# Node 4: Ranking (sau cv_guard)
+# --------------------------------------------------------------------------
 def reranking_node(state: AgentState) -> Dict:
-    """Node 3: Dùng Cross-Encoder Reranker để chấm điểm lại.
+    """Giữ thứ tự hybrid, nhưng CV bị cv_guard đánh giá high/critical bị đẩy xuống cuối."""
+    print("[Agent Node 4] Ranking candidates (hybrid score + cv_guard)...")
+    integrity = state.get("cv_integrity") or {}
+    ranked = []
+    for c in state.get("retrieved_candidates") or []:
+        rep = integrity.get(c["id"], {})
+        ranked.append({**c, "integrity_level": rep.get("level", "unchecked"),
+                       "integrity_action": rep.get("action", "score_normally")})
+    ranked.sort(key=lambda c: (c["integrity_level"] in _DEMOTE_LEVELS, -c["retrieval_score"]))
+    demoted = sum(c["integrity_level"] in _DEMOTE_LEVELS for c in ranked)
+    return {"reranked_candidates": ranked,
+            "execution_logs": _log(state, f"Ranked {len(ranked)} CV by hybrid score; {demoted} demoted by cv_guard")}
 
-    VẪN MOCK — nằm ngoài phạm vi 2 baseline này (chưa rõ model
-    Cross-Encoder sẽ dùng, xem TODO trong vault
-    01-Architecture/LangGraph-Agent-Architecture.md mục 3).
-    """
-    print("[Agent Node 3] Reranking Candidates using Cross-Encoder...")
-    candidates = state["retrieved_candidates"]
 
-    for c in candidates:
-        c["rerank_score"] = 0.85  # Mock score từ Cross-Encoder
+# --------------------------------------------------------------------------
+# Node 5: Giải thích
+# --------------------------------------------------------------------------
+# Từ không mang nội dung kỹ năng — LLM hay trả cả cụm như "2+ years of acute care experience".
+_SKILL_FILLER = {"and", "or", "of", "the", "for", "with", "in", "on", "to", "a", "an", "year", "years",
+                 "experience", "experienced", "required", "preferred", "strong", "knowledge", "ability", "skills"}
 
-    sorted_candidates = sorted(candidates, key=lambda x: x["rerank_score"], reverse=True)
 
-    return {
-        "reranked_candidates": sorted_candidates,
-        "execution_logs": state["execution_logs"] + ["Reranked top candidates (MOCK score)"],
-    }
+def _skill_in_text(skill: str, text: str) -> bool:
+    """Khớp nguyên cụm; nếu không, khớp khi MỌI từ nội dung của cụm đều xuất hiện trong CV."""
+    def has(term: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, flags=re.IGNORECASE) is not None
+
+    if has(skill):
+        return True
+    words = [w for w in re.findall(r"[^\W_]+(?:[+#]+)?", skill.lower()) if w not in _SKILL_FILLER and not w.isdigit()]
+    return bool(words) and all(has(w) for w in words)
 
 
 def explainable_reasoning_node(state: AgentState) -> Dict:
-    """Node 4: Dùng Local LLM suy luận & giải thích lý do xếp hạng.
+    """Lý do xếp hạng dựa trên bằng chứng: kỹ năng JD yêu cầu có/không xuất hiện trong CV
+    (dùng text đã lọc chữ ẩn của cv_guard nếu có), cộng ngành và cảnh báo cv_guard."""
+    print("[Agent Node 5] Generating explanations...")
+    skills = (state.get("parsed_jd") or {}).get("required_skills") or []
+    clean = state.get("cv_clean_texts") or {}
+    raw = state.get("cv_texts") or {}
 
-    VẪN MOCK (ghép chuỗi string) — nằm ngoài phạm vi 2 baseline này.
-    """
-    print("[Agent Node 4] Generating Explainable Recommendations via Local LLM...")
-    candidates = state["reranked_candidates"]
+    report = []
+    for c in state.get("reranked_candidates") or []:
+        text = (clean.get(c["id"]) or {}).get("text") or raw.get(c["id"], "")
+        matched = [s for s in skills if _skill_in_text(s, text)]
+        missing = [s for s in skills if s not in matched]
+        parts = [f"Ngành CV: {c['category']}.", f"Điểm hybrid {c['retrieval_score']:.3f} (cosine {c['dense_score']:.3f})."]
+        if skills:
+            parts.append(f"Khớp {len(matched)}/{len(skills)} kỹ năng JD"
+                         + (f": {', '.join(matched)}." if matched else ".")
+                         + (f" Thiếu: {', '.join(missing)}." if missing else ""))
+        else:
+            parts.append("JD không trích được kỹ năng cụ thể — xếp hạng chỉ theo độ tương đồng nội dung.")
+        if c["integrity_level"] not in ("clean", "unchecked"):
+            parts.append(f"CẢNH BÁO cv_guard: {c['integrity_level']} ({c['integrity_action']}).")
+        report.append({"id": c["id"], "name": c["name"], "category": c["category"],
+                       "score": round(c["retrieval_score"], 4), "matched_skills": matched,
+                       "missing_skills": missing, "integrity_level": c["integrity_level"],
+                       "reason": " ".join(parts)})
+    return {"final_ranking_report": report,
+            # Node này không gọi LLM; jd_parser chưa trả số token nên chưa đo được phần LLM của Node 1.
+            "token_usage": {"prompt_tokens": 0, "completion_tokens": 0},
+            "execution_logs": _log(state, f"Explained {len(report)} CV (skill-evidence, no LLM)")}
 
-    final_report = []
-    for c in candidates:
-        skills = c.get("skills") or []
-        skills_text = ", ".join(skills) if skills else "(không có dữ liệu skills có cấu trúc)"
-        final_report.append(
-            {
-                "id": c["id"],
-                "name": c["name"],
-                "score": c["rerank_score"],
-                "reason": f"Khớp các kỹ năng: {skills_text}. Kinh nghiệm: {c.get('exp', 'N/A')}.",
-            }
-        )
 
-    return {
-        "final_ranking_report": final_report,
-        "token_usage": {"prompt_tokens": 450, "completion_tokens": 200},
-        "execution_logs": state["execution_logs"] + ["Generated final explainable report (MOCK reasoning)"],
-    }
+# --------------------------------------------------------------------------
+# Node 6: Ghi log
+# --------------------------------------------------------------------------
+_CREATE_AGENT_RUNS = """
+CREATE TABLE IF NOT EXISTS agent_runs (
+    run_id          SERIAL PRIMARY KEY,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    raw_jd_text     TEXT,
+    parsed_jd       JSONB,
+    final_report    JSONB,
+    cv_integrity    JSONB,
+    token_usage     JSONB,
+    execution_logs  JSONB
+);
+"""
+
+
+def _run_record(state: AgentState, logs: List[str]) -> Dict[str, Any]:
+    return {"raw_jd_text": state.get("raw_jd_text", ""), "parsed_jd": state.get("parsed_jd") or {},
+            "final_report": state.get("final_ranking_report") or [],
+            "cv_integrity": state.get("cv_integrity") or {}, "token_usage": state.get("token_usage") or {},
+            "execution_logs": logs}
+
+
+def _insert_run(rec: Dict[str, Any]) -> int:
+    from psycopg2.extras import Json
+
+    from db import get_db_connection
+
+    conn = get_db_connection()
+    if conn is None:
+        raise ConnectionError("get_db_connection() trả None")
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(_CREATE_AGENT_RUNS)
+            cur.execute(
+                "INSERT INTO agent_runs (raw_jd_text, parsed_jd, final_report, cv_integrity, token_usage, "
+                "execution_logs) VALUES (%s, %s, %s, %s, %s, %s) RETURNING run_id;",
+                (rec["raw_jd_text"], Json(rec["parsed_jd"]), Json(rec["final_report"]),
+                 Json(rec["cv_integrity"]), Json(rec["token_usage"]), Json(rec["execution_logs"])))
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
 
 
 def db_logging_node(state: AgentState) -> Dict:
-    """Node 5: Lưu vết Log, Token và Kết quả vào Database PostgreSQL.
-
-    VẪN MOCK (chưa có INSERT thật) — nằm ngoài phạm vi 2 baseline này.
-    """
-    print("[Agent Node 5] Saving logs & results to Database...")
-
-    return {
-        "execution_logs": state["execution_logs"] + ["Saved execution state to Postgres DB (MOCK — no real INSERT)"]
-    }
+    """Lưu JD, kết quả, cv_guard, token và log vào Postgres (bảng agent_runs, tự tạo nếu chưa có).
+    Lỗi DB -> ghi logs/agent_runs.jsonl. state['persist'] = False để bỏ qua (vd khi eval hàng loạt)."""
+    print("[Agent Node 6] Saving run...")
+    if state.get("persist") is False:
+        return {"execution_logs": _log(state, "persist=False — không ghi log run")}
+    rec = _run_record(state, _log(state, "db_logging_node"))
+    try:
+        run_id = _insert_run(rec)
+        msg = f"Saved run to Postgres agent_runs (run_id={run_id})"
+    except Exception as e:
+        _LOG_DIR.mkdir(parents=True, exist_ok=True)
+        path = _LOG_DIR / "agent_runs.jsonl"
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"created_at": datetime.now(timezone.utc).isoformat(), **rec},
+                               ensure_ascii=False, default=str) + "\n")
+        msg = f"Postgres lỗi ({type(e).__name__}: {e}) — đã ghi {path.name}"
+    return {"execution_logs": _log(state, msg)}
 
 
 # ---------------------------------------------------------------------------
-# TODO cho baseline tiếp theo (không thuộc phạm vi 2 baseline hiện tại):
-#   1. cv_parser.py (Khánh) — parse CV thật (PDF/DOCX) → structured data
-#   2. Viết hàm search cho Qdrant/resume_corpus_cv tương đương search.py,
-#      rồi đổi candidate_retrieval_node sang gọi hàm đó thay vì job_postings
-#   3. reranking_node → Cross-Encoder thật (chưa chọn model)
-#   4. explainable_reasoning_node → gọi thật LOCAL_LLM_URL qua requests.post
-#      (khác với jd_parsing_node — node này vẫn ghép chuỗi string)
-#   5. db_logging_node → viết INSERT thật vào bảng log riêng (chưa có schema)
+# TODO:
+#   1. explainable_reasoning_node: gọi Local LLM (Ollama) để viết lý do, đưa CV qua
+#      cv_guard.wrap_untrusted() + UNTRUSTED_NOTICE để chống prompt injection; ghi token thật.
+#   2. jd_parser trả về số token để token_usage phản ánh cả Node 1.
+#   3. CV upload (PDF/DOCX): cv_parser.py + đưa vào index của cv_search (hiện chỉ có Resume.csv).
+#   4. Khi corpus CV lớn: chuyển cv_search sang Qdrant (HNSW m=16, ef_construct=128, hnsw_ef=100).
 # ---------------------------------------------------------------------------

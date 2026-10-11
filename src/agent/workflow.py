@@ -1,7 +1,23 @@
+"""
+workflow.py
+------------
+LangGraph Agent JD -> CV:  parse_jd -> retrieve_candidates -> check_cv_integrity -> rank_candidates
+                           -> generate_explanation -> log_to_db
+
+CHẠY (từ src/)
+  python -m agent.workflow --demo                                   # 1 JD mẫu, in báo cáo
+  python -m agent.workflow --demo --jd-file jd.txt --k 10           # JD của bạn
+  python -m agent.workflow                                          # eval end-to-end, JD từ Postgres
+  python -m agent.workflow --jd-source csv --jd-csv jds.csv         # eval với JD từ CSV (job_id,title,description)
+
+EVAL: chạy app.invoke() thật cho N JD (persist=False), chấm top-K CV trả về bằng WEAK LABEL theo ngành
+(CV relevant nếu Category thuộc ngành suy từ title JD — cùng quy ước với Eval/embedding_benchmark.py).
+Khác benchmark ở chỗ đi qua toàn bộ graph (JD parser, cv_guard, xếp hạng), nên đo đúng thứ người dùng nhận.
+"""
+
 import argparse
 import json
 import os
-import random
 import sys
 import time
 from datetime import datetime, timezone
@@ -12,244 +28,160 @@ from agent.state import AgentState
 from agent.nodes import (
     jd_parsing_node,
     candidate_retrieval_node,
+    cv_integrity_node,
     reranking_node,
     explainable_reasoning_node,
-    db_logging_node
+    db_logging_node,
 )
 
-# ---------------------------------------------------------------------------
-# sys.path cho phần EVAL bên dưới: metrics.py va get_db_connection() nam o
-# src/embeddings/ (nodes.py da tu them thu muc nay khi import search.py/
-# jd_parser.py, nhung eval can them de import truc tiep metrics/db o day).
-# ---------------------------------------------------------------------------
-_SRC_DIR = os.path.dirname(os.path.abspath(__file__))  # src/agent/ -> can len 1 cap
-_SRC_DIR = os.path.dirname(_SRC_DIR)  # src/
-_EMBEDDINGS_DIR = os.path.join(_SRC_DIR, "embeddings")
-if _EMBEDDINGS_DIR not in sys.path:
-    sys.path.insert(0, _EMBEDDINGS_DIR)
-
-_REPO_ROOT = Path(_SRC_DIR).parent
+_SRC_DIR = Path(os.path.abspath(__file__)).parent.parent
+_REPO_ROOT = _SRC_DIR.parent
 _LOG_DIR = _REPO_ROOT / "logs"
 
 DEFAULT_EVAL_K = 5
 DEFAULT_EVAL_N_SAMPLES = 30
+DEMO_JD = ("Registered Nurse for ICU. BSN required, 2+ years of acute care experience, "
+           "patient assessment, medication administration, BLS/ACLS certification.")
 
 
 def build_recruitment_agent():
-    # Khởi tạo Graph với State
     workflow = StateGraph(AgentState)
-    
-    # Thêm các Node vào Đồ thị
+
     workflow.add_node("parse_jd", jd_parsing_node)
     workflow.add_node("retrieve_candidates", candidate_retrieval_node)
-    workflow.add_node("rerank_candidates", reranking_node)
+    workflow.add_node("check_cv_integrity", cv_integrity_node)
+    workflow.add_node("rank_candidates", reranking_node)
     workflow.add_node("generate_explanation", explainable_reasoning_node)
     workflow.add_node("log_to_db", db_logging_node)
-    
-    # Thiết lập Luồng thực thi (Edges)
+
     workflow.set_entry_point("parse_jd")
     workflow.add_edge("parse_jd", "retrieve_candidates")
-    workflow.add_edge("retrieve_candidates", "rerank_candidates")
-    workflow.add_edge("rerank_candidates", "generate_explanation")
+    workflow.add_edge("retrieve_candidates", "check_cv_integrity")
+    workflow.add_edge("check_cv_integrity", "rank_candidates")
+    workflow.add_edge("rank_candidates", "generate_explanation")
     workflow.add_edge("generate_explanation", "log_to_db")
     workflow.add_edge("log_to_db", END)
-    
-    # Compile graph
-    app = workflow.compile()
-    return app
+
+    return workflow.compile()
 
 
 # ---------------------------------------------------------------------------
-# EVAL — do Precision@K/Recall@K/MRR/nDCG@K/Hit Rate@K (dung theo slide 9
-# cua deck Capstone Review 1) cho 2 baseline that (JD Parser + Candidate
-# Retrieval) BANG CACH GOI DUNG app.invoke() nhu tren, khong tu ghep lai
-# node/glue code o cho khac. Day la hanh vi MAC DINH khi chay
-# `python -m agent.workflow` — dung entry point production de eval, thay
-# vi viet script rieng goi vong qua workflow nay.
-#
-# VE GOLD LABELS: chua co CV that ket noi (candidate_retrieval_node tra ve
-# JOB POSTING, khong phai CV — xem canh bao dau file nodes.py) nen chua co
-# tap nhan CV-JD that. Proxy dung o day: lay ngau nhien N job posting that
-# tu job_postings, dung chinh description cua no lam "raw_jd_text" dau vao,
-# roi hoi he thong co tim lai duoc chinh job_id do khong (self-retrieval
-# qua DUNG graph production, ke ca nhieu do JD Parser trich sai/thieu
-# field). Day la chan duoi end-to-end, KHONG thay eval CV-JD that o Phase 2.
+# EVAL end-to-end
 # ---------------------------------------------------------------------------
+def run_evaluation(k: int = DEFAULT_EVAL_K, n_samples: int = DEFAULT_EVAL_N_SAMPLES, seed: int = 42,
+                   jd_source: str = "pg", jd_csv: str = None) -> dict:
+    sys.path.insert(0, str(_SRC_DIR / "embeddings" / "Eval"))
+    import embedding_benchmark as eb  # noqa: E402
+    from category_labels import CATEGORY_KEYWORDS  # noqa: E402
+    from cv_search import get_index  # noqa: E402  (nodes.py đã thêm src/embeddings vào sys.path)
+    from metrics import average_metrics, evaluate_single_query  # noqa: E402
 
+    # Cân bằng ngành giống benchmark: lấy dư (~2 x n/24 JD mỗi ngành, thứ tự đã xáo) rồi giữ n_samples JD đầu.
+    per_cat = 2 * -(-n_samples // len(CATEGORY_KEYWORDS))
+    jd = eb.load_jds(jd_source, Path(jd_csv) if jd_csv else None, per_category=per_cat, seed=seed)
+    rel = eb.relevant_sets(jd, get_index().cv)
+    keep = [i for i, r in enumerate(rel) if r][:n_samples]
+    if not keep:
+        raise RuntimeError("Không có JD nào gán được ngành — kiểm tra nguồn JD (Postgres/CSV).")
 
-def _sample_jobs(n_samples: int) -> list[dict]:
-    """Lay ngau nhien n_samples job posting that (job_id, title,
-    description) tu job_postings — description dong vai tro 'raw JD
-    text' dau vao cho app.invoke()."""
-    from db import get_db_connection  # sys.path da co embeddings/ o tren
-
-    conn = get_db_connection()
-    if not conn:
-        return []
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            """
-            SELECT job_id, title, description
-            FROM job_postings
-            WHERE description IS NOT NULL AND description <> ''
-            ORDER BY random()
-            LIMIT %s;
-            """,
-            (n_samples,),
-        )
-        rows = cur.fetchall()
-        return [{"job_id": r[0], "title": r[1], "description": r[2]} for r in rows]
-    finally:
-        cur.close()
-        conn.close()
-
-
-def run_evaluation(k: int = DEFAULT_EVAL_K, n_samples: int = DEFAULT_EVAL_N_SAMPLES, seed: int | None = 42) -> dict:
-    """Chay eval end-to-end bang cach goi build_recruitment_agent().invoke()
-    nhieu lan — CHINH LA nhung gi `python -m agent.workflow` thuc thi that,
-    khong phai mot pipeline duoc ghep lai rieng."""
-    from metrics import average_metrics, evaluate_single_query  # sys.path da co embeddings/
-
-    if seed is not None:
-        random.seed(seed)
-
-    sampled_jobs = _sample_jobs(n_samples)
-    if not sampled_jobs:
-        raise RuntimeError(
-            "Khong lay duoc job posting nao tu job_postings — kiem tra "
-            "ket noi DB va da chay `python main.py ingest` chua."
-        )
-
-    app = build_recruitment_agent()  # build 1 lan, invoke nhieu lan
-
-    if k > 5:
-        print(
-            f"[eval] CANH BAO: candidate_retrieval_node dang hardcode k=5 "
-            f"khi goi search (xem nodes.py), nen voi --k={k} cac rank 6..{k} "
-            f"se luon thieu du lieu. Sua candidate_retrieval_node de nhan k "
-            f"tu ben ngoai neu can eval @{k} chinh xac."
-        )
-
+    app = build_recruitment_agent()
     per_query_log = []
     start = time.perf_counter()
-
-    for job in sampled_jobs:
-        gold_job_id = job["job_id"]
-        raw_jd_text = job["description"]
-
+    for i in keep:
+        row = jd.iloc[i]
         try:
-            result_state = app.invoke({"raw_jd_text": raw_jd_text})
-            parsed_jd = result_state.get("parsed_jd", {})
-            retrieved_candidates = result_state.get("retrieved_candidates", [])
-            execution_logs = result_state.get("execution_logs", [])
-            ranked_job_ids = [c.get("id") for c in retrieved_candidates]
+            st = app.invoke({"raw_jd_text": row["text"], "top_k": k, "persist": False})
+            ranked = [c["id"] for c in st.get("final_ranking_report", [])]
+            logs = st.get("execution_logs", [])
         except Exception as e:
-            parsed_jd, ranked_job_ids, execution_logs = {}, [], []
-            print(f"[eval] Loi khi chay app.invoke() cho job_id={gold_job_id}: {e}")
+            ranked, logs = [], [f"app.invoke() lỗi: {type(e).__name__}: {e}"]
+            print(f"[eval] Lỗi với job_id={row['job_id']}: {e}")
+        per_query_log.append({"job_id": row["job_id"], "title": row["title"], "categories": sorted(row["cats"]),
+                              "n_relevant": len(rel[i]), "retrieved_top_k": ranked, "execution_logs": logs,
+                              **evaluate_single_query(ranked, rel[i], k)})
 
-        metrics_for_query = evaluate_single_query(ranked_job_ids, {gold_job_id}, k)
-        per_query_log.append(
-            {
-                "source_job_id": gold_job_id,
-                "source_title": job["title"],
-                "parsed_jd": parsed_jd,
-                "retrieved_top_k": ranked_job_ids,
-                "found_self": gold_job_id in ranked_job_ids,
-                "execution_logs": execution_logs,
-                **metrics_for_query,
-            }
-        )
-
-    elapsed = time.perf_counter() - start
-    averaged = average_metrics(
-        [
-            {kk: vv for kk, vv in row.items() if kk in (
-                "precision_at_k", "recall_at_k", "mrr", "ndcg_at_k", "hit_rate_at_k"
-            )}
-            for row in per_query_log
-        ]
-    )
-
+    metric_keys = ("precision_at_k", "recall_at_k", "mrr", "ndcg_at_k", "hit_rate_at_k")
     return {
-        "pipeline": "python -m agent.workflow (build_recruitment_agent().invoke(), entry point production)",
-        "method_note": (
-            "Self-retrieval qua DUNG graph production: input = description that cua "
-            "chinh job posting, chay qua app.invoke({'raw_jd_text': ...}). Chi lay "
-            "state['parsed_jd'] va state['retrieved_candidates'] (2 baseline that: "
-            "JD Parser + Candidate Retrieval) de tinh metric, bo qua output 3 node "
-            "MOCK phia sau (rerank/explain/log). Relevant = chinh job_id do. CHUA "
-            "phai eval CV-JD that (CV-side pipeline chua noi, xem agent/nodes.py)."
-        ),
+        "pipeline": "build_recruitment_agent().invoke() — JD -> CV (cv_search + cv_guard)",
+        "method_note": ("Weak label theo ngành: CV relevant nếu Category thuộc ngành suy từ title JD. "
+                        "Mỗi JD có ~100 CV relevant nên recall@K thô thấp; đọc MRR / Hit@K / P@K."),
         "k": k,
-        "n_samples": len(sampled_jobs),
-        "elapsed_seconds": round(elapsed, 2),
+        "n_samples": len(per_query_log),
+        "elapsed_seconds": round(time.perf_counter() - start, 2),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "averaged_metrics": averaged,
+        "averaged_metrics": average_metrics([{m: r[m] for m in metric_keys} for r in per_query_log]),
         "per_query": per_query_log,
     }
 
 
 def _format_eval_report(result: dict) -> str:
-    m = result["averaged_metrics"]
+    m, k = result["averaged_metrics"], result["k"]
     lines = [
         "=" * 72,
-        "EVAL — python -m agent.workflow (JD Parser -> Candidate Retrieval)",
+        "EVAL — python -m agent.workflow (JD -> CV, end-to-end)",
         "=" * 72,
         f"Timestamp (UTC): {result['timestamp_utc']}",
-        f"K = {result['k']} | N queries = {result['n_samples']} | "
-        f"Thoi gian chay = {result['elapsed_seconds']}s",
+        f"K = {k} | N JD = {result['n_samples']} | Thời gian chạy = {result['elapsed_seconds']}s",
         f"Method note: {result['method_note']}",
         "-" * 72,
-        f"Precision@{result['k']} : {m['precision_at_k']:.4f}",
-        f"Recall@{result['k']}    : {m['recall_at_k']:.4f}",
-        f"MRR              : {m['mrr']:.4f}",
-        f"nDCG@{result['k']}      : {m['ndcg_at_k']:.4f}",
-        f"Hit Rate@{result['k']}  : {m['hit_rate_at_k']:.4f}",
+        f"Precision@{k} : {m['precision_at_k']:.4f}",
+        f"Recall@{k}    : {m['recall_at_k']:.4f}",
+        f"MRR          : {m['mrr']:.4f}",
+        f"nDCG@{k}      : {m['ndcg_at_k']:.4f}",
+        f"Hit Rate@{k}  : {m['hit_rate_at_k']:.4f}",
         "-" * 72,
-        "Vi du 3 query dau tien:",
+        "Ví dụ 3 JD đầu tiên:",
     ]
     for row in result["per_query"][:3]:
-        lines.append(f"  - source_job_id={row['source_job_id']} | title={row['source_title']!r}")
-        lines.append(f"      parsed_jd -> {row['parsed_jd']}")
-        lines.append(f"      top-{result['k']} retrieved -> {row['retrieved_top_k']}")
-        lines.append(f"      found_self={row['found_self']}")
-        lines.append(f"      execution_logs (that) -> {row['execution_logs']}")
+        lines.append(f"  - job_id={row['job_id']} | title={row['title']!r} | ngành={row['categories']}")
+        lines.append(f"      top-{k} CV -> {row['retrieved_top_k']}")
     lines.append("=" * 72)
     return "\n".join(lines)
 
 
-def _write_eval_logs(result: dict) -> tuple[Path, Path]:
+def _write_eval_logs(result: dict):
     _LOG_DIR.mkdir(parents=True, exist_ok=True)
     ts_tag = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
     json_path = _LOG_DIR / f"eval_workflow_{ts_tag}.json"
     log_path = _LOG_DIR / f"eval_workflow_{ts_tag}.log"
-    latest_json_path = _LOG_DIR / "eval_workflow_latest.json"
-
-    json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
-    latest_json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    payload = json.dumps(result, ensure_ascii=False, indent=2)
+    json_path.write_text(payload, encoding="utf-8")
+    (_LOG_DIR / "eval_workflow_latest.json").write_text(payload, encoding="utf-8")
     log_path.write_text(_format_eval_report(result) + "\n", encoding="utf-8")
-
     return log_path, json_path
 
 
-if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description="AI Recruitment Agent — mac dinh chay EVAL 2 baseline that")
-    cli.add_argument("--k", type=int, default=DEFAULT_EVAL_K, help="Top-K de tinh metric (mac dinh 5, khop k hardcode trong nodes.py)")
-    cli.add_argument("--n-samples", type=int, default=DEFAULT_EVAL_N_SAMPLES, help="So job posting lay mau de eval (mac dinh 30)")
-    cli.add_argument("--seed", type=int, default=42, help="Seed random sampling (tai lap ket qua)")
-    cli.add_argument("--demo", action="store_true", help="Bo qua eval, chay 1 lan demo don gian nhu truoc (1 JD hardcode, in final_ranking_report)")
-    cli_args = cli.parse_args()
+def _print_report(result: dict) -> None:
+    print("\n--- KẾT QUẢ AGENT ---")
+    print("parsed_jd:", result.get("parsed_jd"))
+    for i, c in enumerate(result.get("final_ranking_report", []), 1):
+        print(f"{i}. {c['name']} [{c['category']}] score={c['score']}  cv_guard={c['integrity_level']}")
+        print(f"   {c['reason']}")
+    print("\nexecution_logs:")
+    for line in result.get("execution_logs", []):
+        print("  -", line)
 
-    if cli_args.demo:
-        agent = build_recruitment_agent()
-        initial_state = {"raw_jd_text": "Tuyển lập trình viên Python kinh nghiệm 2 năm, biết Docker."}
-        result = agent.invoke(initial_state)
-        print("\n--- KẾT QUẢ AGENT THỰC THI (demo) ---")
-        print(result["final_ranking_report"])
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description="AI Recruitment Agent (JD -> CV) — mặc định chạy eval end-to-end")
+    cli.add_argument("--demo", action="store_true", help="Chạy 1 JD và in báo cáo thay vì eval")
+    cli.add_argument("--jd-file", help="(demo) file .txt chứa JD; bỏ trống = JD mẫu")
+    cli.add_argument("--k", type=int, default=DEFAULT_EVAL_K, help="Số CV trả về / K của metric")
+    cli.add_argument("--no-persist", action="store_true", help="(demo) không ghi agent_runs")
+    cli.add_argument("--n-samples", type=int, default=DEFAULT_EVAL_N_SAMPLES)
+    cli.add_argument("--seed", type=int, default=42)
+    cli.add_argument("--jd-source", choices=["pg", "csv"], default="pg")
+    cli.add_argument("--jd-csv", default=None, help="CSV job_id,title,description (khi --jd-source csv)")
+    a = cli.parse_args()
+
+    if a.demo:
+        jd_text = Path(a.jd_file).read_text(encoding="utf-8") if a.jd_file else DEMO_JD
+        _print_report(build_recruitment_agent().invoke(
+            {"raw_jd_text": jd_text, "top_k": a.k, "persist": not a.no_persist}))
     else:
-        eval_result = run_evaluation(k=cli_args.k, n_samples=cli_args.n_samples, seed=cli_args.seed)
-        print(_format_eval_report(eval_result))
-        log_path, json_path = _write_eval_logs(eval_result)
-        print(f"\nDa ghi log:\n  {log_path}\n  {json_path}")
+        if a.jd_source == "csv" and not a.jd_csv:
+            cli.error("--jd-source csv cần --jd-csv")
+        res = run_evaluation(a.k, a.n_samples, a.seed, a.jd_source, a.jd_csv)
+        print(_format_eval_report(res))
+        log_path, json_path = _write_eval_logs(res)
+        print(f"\nĐã ghi log:\n  {log_path}\n  {json_path}")
