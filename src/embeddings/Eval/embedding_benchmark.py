@@ -38,7 +38,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -224,6 +224,24 @@ def load_jds(source: str, csv_path: Optional[Path], per_category: int, seed: int
     return out
 
 
+def relevant_sets(jd: pd.DataFrame, cv: pd.DataFrame) -> List[set]:
+    by_cat: Dict[str, set] = {}
+    for cid, cat in zip(cv["ID"], cv["Category"]):
+        by_cat.setdefault(cat, set()).add(cid)
+    return [set().union(*(by_cat.get(c, set()) for c in cats)) for cats in jd["cats"]]
+
+
+def load_dataset(args, max_cvs: Optional[int] = None):
+    """CV + JD + tập relevant, đã bỏ JD không có CV relevant. Dùng chung cho mọi script Eval
+    để cùng (seed, nguồn JD) luôn cho ra cùng bộ JD và cùng split dev/test."""
+    cv = load_cvs(Path(args.cv_csv), max_cvs, args.seed)
+    jd = load_jds(args.jd_source, Path(args.jd_csv) if args.jd_csv else None,
+                  args.max_jds_per_category, args.seed)
+    rel = relevant_sets(jd, cv)
+    keep = [i for i, r in enumerate(rel) if r]
+    return cv, jd.iloc[keep].reset_index(drop=True), [rel[i] for i in keep]
+
+
 def chunk_words(text: str, size: int, stride: int) -> List[str]:
     words = text.split()
     if len(words) <= size:
@@ -243,6 +261,12 @@ def _key(*parts) -> str:
     return hashlib.md5("|".join(map(str, parts)).encode()).hexdigest()[:16]
 
 
+def _timed(fn, *a):
+    t0 = time.perf_counter()
+    out = fn(*a)
+    return out, time.perf_counter() - t0
+
+
 def embed_corpus(encoder: Encoder, name: str, cv: pd.DataFrame, doc_mode: str, chunk_size: int,
                  stride: int, cache_dir: Path, use_cache: bool):
     """Trả (matrix [n_passages, d], doc_index [n_passages] -> vị trí CV)."""
@@ -251,20 +275,22 @@ def embed_corpus(encoder: Encoder, name: str, cv: pd.DataFrame, doc_mode: str, c
         parts = chunk_words(t, chunk_size, stride) if doc_mode == "chunks" else [t]
         texts.extend(parts)
         doc_idx.extend([i] * len(parts))
+    doc_idx = np.asarray(doc_idx)
     spec = MODEL_REGISTRY[name]
+    # LSA fit trên chính corpus nên luôn tính lại (nhanh, và query cần vectorizer đã fit)
+    if not use_cache or spec.hf_id == "lsa":
+        return encoder.encode_passages(texts), doc_idx
     # Các biến thể chỉ khác query_prefix (vd bge-m3 và bge-m3-instr) encode CV giống hệt nhau -> dùng chung
     # một file cache, đặt theo tên model đầu tiên trong registry có cùng cấu hình passage.
     canon = next(k for k, v in MODEL_REGISTRY.items()
                  if (v.hf_id, v.passage_prefix, v.max_seq_length) == (spec.hf_id, spec.passage_prefix, spec.max_seq_length))
     fp = cache_dir / f"{canon}_{_key(spec.hf_id, spec.passage_prefix, spec.max_seq_length, doc_mode, chunk_size, stride, len(cv), cv['ID'].iloc[0], cv['ID'].iloc[-1])}.npy"
-    # LSA fit trên chính corpus nên luôn tính lại (nhanh, và query cần vectorizer đã fit)
-    if use_cache and fp.exists() and spec.hf_id != "lsa":
-        return np.load(fp), np.asarray(doc_idx)
+    if fp.exists():
+        return np.load(fp), doc_idx
     mat = encoder.encode_passages(texts)
-    if use_cache and spec.hf_id != "lsa":
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        np.save(fp, mat)
-    return mat, np.asarray(doc_idx)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    np.save(fp, mat)
+    return mat, doc_idx
 
 
 def embed_queries(encoder: Encoder, name: str, jd: pd.DataFrame, cache_dir: Path, use_cache: bool):
@@ -275,19 +301,30 @@ def embed_queries(encoder: Encoder, name: str, jd: pd.DataFrame, cache_dir: Path
     texts = jd["text"].tolist()
     spec = MODEL_REGISTRY[name]
     if not use_cache or spec.hf_id == "lsa":  # LSA phụ thuộc vectorizer vừa fit -> luôn tính lại
-        t0 = time.perf_counter()
-        return encoder.encode_queries(texts), time.perf_counter() - t0
+        return _timed(encoder.encode_queries, texts)
     h = hashlib.md5("\x1f".join(texts).encode("utf-8")).hexdigest()[:16]
     fp = cache_dir / f"{name}_q_{_key(spec.hf_id, spec.query_prefix, spec.max_seq_length, len(texts), h)}.npz"
     if fp.exists():
         d = np.load(fp)
         return d["q"], float(d["sec"])
-    t0 = time.perf_counter()
-    q = encoder.encode_queries(texts)
-    sec = time.perf_counter() - t0
+    q, sec = _timed(encoder.encode_queries, texts)
     cache_dir.mkdir(parents=True, exist_ok=True)
     np.savez(fp, q=q, sec=np.float64(sec))
     return q, sec
+
+
+def encode_all(args, name: str, cv: pd.DataFrame, jd: pd.DataFrame, doc_modes: Sequence[str] = ("full",)):
+    """Tạo encoder, embed corpus theo từng doc_mode rồi mới embed query (LSA phải fit corpus trước).
+    Trả ({doc_mode: (P, doc_idx)}, Q, giây tạo encoder + encode corpus, giây encode query).
+    Encoder là biến cục bộ nên được giải phóng khi hàm trả về (cần trước khi nạp cross-encoder)."""
+    cache_dir, use_cache = Path(args.cache_dir), not args.no_cache
+    t0 = time.perf_counter()
+    enc = build_encoder(name, args.device, args.batch_size)
+    corpora = {m: embed_corpus(enc, name, cv, m, args.chunk_words, args.chunk_stride, cache_dir, use_cache)
+               for m in doc_modes}
+    t_corpus = time.perf_counter() - t0
+    Q, t_query = embed_queries(enc, name, jd, cache_dir, use_cache)
+    return corpora, Q, t_corpus, t_query
 
 
 def doc_scores_from_matrix(s: np.ndarray, doc_idx: np.ndarray, n_docs: int) -> np.ndarray:
@@ -299,18 +336,12 @@ def doc_scores_from_matrix(s: np.ndarray, doc_idx: np.ndarray, n_docs: int) -> n
     return np.maximum.reduceat(s, starts, axis=1)
 
 
-def doc_scores(q: np.ndarray, p: np.ndarray, doc_idx: np.ndarray, n_docs: int) -> np.ndarray:
-    return doc_scores_from_matrix(q @ p.T, doc_idx, n_docs)
-
-
 # --------------------------------------------------------------------------
 # 5. Đánh giá
 # --------------------------------------------------------------------------
-def relevant_sets(jd: pd.DataFrame, cv: pd.DataFrame) -> List[set]:
-    by_cat: Dict[str, set] = {}
-    for cid, cat in zip(cv["ID"], cv["Category"]):
-        by_cat.setdefault(cat, set()).add(cid)
-    return [set().union(*(by_cat.get(c, set()) for c in cats)) for cats in jd["cats"]]
+def top_k(scores: np.ndarray, k: int) -> np.ndarray:
+    """Chỉ số top-k theo điểm giảm dần (theo trục cuối nếu là ma trận)."""
+    return np.argsort(-scores, axis=-1)[..., :k]
 
 
 def evaluate_scores(scores: np.ndarray, cv_ids: Sequence[str], rel: List[set], ks: Sequence[int]) -> Dict:
@@ -343,47 +374,67 @@ def per_category_mrr(scores, cv_ids, rel, jd) -> Dict[str, float]:
     for i in range(scores.shape[0]):
         if not rel[i]:
             continue
-        order = np.argsort(-scores[i])[:200]
-        rr = reciprocal_rank([cv_ids[j] for j in order], rel[i])
+        rr = reciprocal_rank([cv_ids[j] for j in top_k(scores[i], 200)], rel[i])
         for c in jd["cats"].iloc[i]:
             acc.setdefault(c, []).append(rr)
     return {c: float(np.mean(v)) for c, v in sorted(acc.items())}
 
 
 # --------------------------------------------------------------------------
-# 6. Main
+# 6. CLI dùng chung + xuất file
+# --------------------------------------------------------------------------
+def add_common_args(ap: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Tham số dữ liệu/encoder dùng chung cho embedding_benchmark, vector_db_tuning, make_label_sheet."""
+    ap.add_argument("--cv-csv", default=str(DEFAULT_CV_CSV))
+    ap.add_argument("--jd-source", choices=["pg", "csv"], default="pg")
+    ap.add_argument("--jd-csv", default=None, help="CSV có cột job_id,title,description (khi --jd-source csv)")
+    ap.add_argument("--max-jds-per-category", type=int, default=20)
+    ap.add_argument("--chunk-words", type=int, default=200)
+    ap.add_argument("--chunk-stride", type=int, default=150)
+    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
+    ap.add_argument("--no-cache", action="store_true")
+    return ap
+
+
+def parse_common_args(ap: argparse.ArgumentParser):
+    args = ap.parse_args()
+    if args.jd_source == "csv" and not args.jd_csv:
+        ap.error("--jd-source csv cần --jd-csv")
+    return args
+
+
+def write_json(path: Path, obj, indent: int = 2, **kw) -> None:
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=indent, **kw), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------
+# 7. Main
 # --------------------------------------------------------------------------
 def run(args) -> Dict:
-    cv = load_cvs(Path(args.cv_csv), args.max_cvs, args.seed)
-    jd = load_jds(args.jd_source, Path(args.jd_csv) if args.jd_csv else None,
-                  args.max_jds_per_category, args.seed)
-    rel = relevant_sets(jd, cv)
-    keep = [i for i, r in enumerate(rel) if r]
-    jd, rel = jd.iloc[keep].reset_index(drop=True), [rel[i] for i in keep]
+    cv, jd, rel = load_dataset(args, args.max_cvs)
+    cv_ids = cv["ID"].tolist()
     print(f"CV: {len(cv)} | JD (có nhãn, cân bằng): {len(jd)} | "
           f"relevant TB/JD: {np.mean([len(r) for r in rel]):.1f}")
 
     results, details = {}, {}
-    cache_dir = Path(args.cache_dir)
     for name in args.models:
         print(f"\n>>> {name}")
-        t0 = time.perf_counter()
         try:
-            enc = build_encoder(name, args.device, args.batch_size)
-            P, doc_idx = embed_corpus(enc, name, cv, args.doc_mode, args.chunk_words, args.chunk_stride,
-                                      cache_dir, not args.no_cache)
-            t_corpus = time.perf_counter() - t0
-            Q, t_query = embed_queries(enc, name, jd, cache_dir, not args.no_cache)
+            corpora, Q, t_corpus, t_query = encode_all(args, name, cv, jd, (args.doc_mode,))
         except Exception as e:  # một model lỗi (thiếu RAM, không tải được) không làm hỏng cả batch
             print(f"    BỎ QUA {name}: {type(e).__name__}: {e}")
             continue
-        S = doc_scores(Q, P, doc_idx, len(cv))
-        m = evaluate_scores(S, cv["ID"].tolist(), rel, args.ks)
+        P, doc_idx = corpora[args.doc_mode]
+        S = doc_scores_from_matrix(Q @ P.T, doc_idx, len(cv))
+        m = evaluate_scores(S, cv_ids, rel, args.ks)
         m["encode_corpus_s"] = round(t_corpus, 1)
         m["encode_query_ms_per_jd"] = round(1000 * t_query / len(jd), 1)
         m["dim"] = int(P.shape[1])
         results[name] = m
-        details[name] = per_category_mrr(S, cv["ID"].tolist(), rel, jd)
+        details[name] = per_category_mrr(S, cv_ids, rel, jd)
         print(f"    MRR={m['mrr']:.4f}  Hit@10={m['hit@10']:.3f}  nDCG@10={m['ndcg@10']:.3f}  "
               f"Recall@10_norm={m['recall@10_norm']:.3f}")
 
@@ -401,9 +452,7 @@ def run(args) -> Dict:
     table.to_csv(out_dir / f"{tag}.csv")
     meta = {"doc_mode": args.doc_mode, "n_cv": len(cv), "n_jd": len(jd), "ks": list(args.ks),
             "label_note": "weak label theo ngành suy từ title JD (word-boundary); không phải nhãn fit thật"}
-    (out_dir / f"{tag}.json").write_text(json.dumps(
-        {"meta": meta, "metrics": results, "per_category_mrr": details}, ensure_ascii=False, indent=2),
-        encoding="utf-8")
+    write_json(out_dir / f"{tag}.json", {"meta": meta, "metrics": results, "per_category_mrr": details})
     print(f"\nĐã lưu: {out_dir / (tag + '.csv')}")
     return {"table": table, "meta": meta}
 
@@ -412,28 +461,15 @@ def main():
     ap = argparse.ArgumentParser(description="Benchmark embedding JD->CV (Recall@K, MRR)")
     ap.add_argument("--models", nargs="+", default=["lsa-256", "bge-m3"], choices=list(MODEL_REGISTRY))
     ap.add_argument("--list-models", action="store_true")
-    ap.add_argument("--cv-csv", default=str(DEFAULT_CV_CSV))
     ap.add_argument("--max-cvs", type=int, default=None, help="Giới hạn số CV (lấy mẫu phân tầng) để chạy thử")
-    ap.add_argument("--jd-source", choices=["pg", "csv"], default="pg")
-    ap.add_argument("--jd-csv", default=None, help="CSV có cột job_id,title,description (khi --jd-source csv)")
-    ap.add_argument("--max-jds-per-category", type=int, default=20)
     ap.add_argument("--doc-mode", choices=["full", "chunks"], default="full")
-    ap.add_argument("--chunk-words", type=int, default=200)
-    ap.add_argument("--chunk-stride", type=int, default=150)
     ap.add_argument("--ks", type=int, nargs="+", default=[1, 5, 10, 20, 50])
-    ap.add_argument("--device", default="cpu")
-    ap.add_argument("--batch-size", type=int, default=8)
-    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
-    ap.add_argument("--cache-dir", default=str(DEFAULT_CACHE_DIR))
-    ap.add_argument("--no-cache", action="store_true")
-    args = ap.parse_args()
+    args = parse_common_args(add_common_args(ap))
     if args.list_models:
         for k, v in MODEL_REGISTRY.items():
             print(f"{k:34s} {v.hf_id:55s} {v.note}")
         return
-    if args.jd_source == "csv" and not args.jd_csv:
-        ap.error("--jd-source csv cần --jd-csv")
     run(args)
 
 

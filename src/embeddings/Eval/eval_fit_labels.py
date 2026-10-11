@@ -62,9 +62,61 @@ def per_jd_metrics(ranked: List[str], gains: Dict[str, int], thr: int, ks: List[
     return out
 
 
-def boot_ci(x: np.ndarray, idx: np.ndarray) -> Tuple[float, float]:
-    m = x[idx].mean(axis=1)
-    return float(np.percentile(m, 2.5)), float(np.percentile(m, 97.5))
+def score_pool(jds: List[dict], systems: List[str], labels: Dict[Tuple[str, str], int], thr: int,
+               ks: List[int], min_coverage: float):
+    """Metric theo (JD, cấu hình) cho các JD đủ nhãn. Trả (df, skipped_cov, skipped_norel, weak_stats)."""
+    rows, skipped_cov, skipped_norel = [], [], []
+    weak_stats = {True: [], False: []}
+    for j in jds:
+        gains = {c: labels[(j["jd_id"], c)] for c in j["pool"] if (j["jd_id"], c) in labels}
+        cov = len(gains) / len(j["pool"])
+        if cov < min_coverage:
+            skipped_cov.append((j["jd_id"], round(cov, 2)))
+            continue
+        for c, g in gains.items():
+            weak_stats[bool(j["weak_relevant"].get(c, False))].append(g >= thr)
+        if not any(g >= thr for g in gains.values()):
+            skipped_norel.append(j["jd_id"])
+            continue
+        for s in systems:
+            rows.append({"jd_id": j["jd_id"], "title": j["title"], "system": s,
+                         **per_jd_metrics(j["rankings"][s], gains, thr, ks)})
+    return pd.DataFrame(rows), skipped_cov, skipped_norel, weak_stats
+
+
+def _boot_means(x: np.ndarray, idx: np.ndarray) -> np.ndarray:
+    return x[idx].mean(axis=1)
+
+
+def summarize(wide: Dict[str, pd.DataFrame], systems: List[str], metric_cols: List[str],
+              main_metrics: List[str], idx: np.ndarray) -> pd.DataFrame:
+    """Trung bình mọi metric + CI 95% bootstrap cho các metric chính."""
+    summary = []
+    for s in systems:
+        row = {"system": s, **{m: wide[m][s].mean() for m in metric_cols}}
+        for m in main_metrics:
+            lo, hi = np.percentile(_boot_means(wide[m][s].to_numpy(), idx), [2.5, 97.5])
+            row[f"{m}_ci"] = f"[{lo:.3f}, {hi:.3f}]"
+        summary.append(row)
+    return pd.DataFrame(summary).sort_values("mrr", ascending=False)
+
+
+def paired_compare(wide: Dict[str, pd.DataFrame], systems: List[str], baseline: str,
+                   main_metrics: List[str], idx: np.ndarray) -> pd.DataFrame:
+    """Paired bootstrap: chênh lệch từng cấu hình so với baseline, CI 95% và p hai phía."""
+    comp = []
+    for s in systems:
+        if s == baseline:
+            continue
+        for m in main_metrics:
+            d = (wide[m][s] - wide[m][baseline]).to_numpy()
+            bm = _boot_means(d, idx)
+            lo, hi = np.percentile(bm, [2.5, 97.5])
+            p = 2 * min((bm <= 0).mean(), (bm >= 0).mean())
+            comp.append({"system": s, "metric": m, "diff_vs_" + baseline: round(float(d.mean()), 4),
+                         "ci95": f"[{lo:.3f}, {hi:.3f}]", "p_boot": round(float(min(1.0, p)), 4),
+                         "ci_excludes_0": bool(lo > 0 or hi < 0)})
+    return pd.DataFrame(comp)
 
 
 def main():
@@ -92,59 +144,21 @@ def main():
               f"số liệu K lớn sẽ thấp giả tạo.")
     labels = read_labels(args.labels)
 
-    rows, skipped_cov, skipped_norel = [], [], []
-    weak_stats = {True: [], False: []}
-    for j in jds:
-        gains = {c: labels[(j["jd_id"], c)] for c in j["pool"] if (j["jd_id"], c) in labels}
-        cov = len(gains) / len(j["pool"])
-        if cov < args.min_coverage:
-            skipped_cov.append((j["jd_id"], round(cov, 2)))
-            continue
-        for c, g in gains.items():
-            weak_stats[bool(j["weak_relevant"].get(c, False))].append(g >= args.rel_threshold)
-        if not any(g >= args.rel_threshold for g in gains.values()):
-            skipped_norel.append(j["jd_id"])
-            continue
-        for s in systems:
-            rows.append({"jd_id": j["jd_id"], "title": j["title"], "system": s,
-                         **per_jd_metrics(j["rankings"][s], gains, args.rel_threshold, args.ks)})
-    if not rows:
+    df, skipped_cov, skipped_norel, weak_stats = score_pool(jds, systems, labels, args.rel_threshold,
+                                                             args.ks, args.min_coverage)
+    if df.empty:
         sys.exit("Không có JD nào đủ nhãn để đánh giá.")
-    df = pd.DataFrame(rows)
     n_jd = df["jd_id"].nunique()
     metric_cols = [c for c in df.columns if c not in ("jd_id", "title", "system")]
-
-    # ---- bảng tổng hợp + CI --------------------------------------------------------
-    rng = np.random.RandomState(args.seed)
-    idx = rng.randint(0, n_jd, size=(args.bootstrap, n_jd))
-    wide = {m: df.pivot(index="jd_id", columns="system", values=m)[systems] for m in metric_cols}
     kmain = 10 if 10 in args.ks else max(args.ks)
     main_metrics = ["mrr", f"ndcg@{kmain}", f"p@{kmain}", f"recall@{kmain}"]
-    summary = []
-    for s in systems:
-        row = {"system": s, **{m: wide[m][s].mean() for m in metric_cols}}
-        for m in main_metrics:
-            lo, hi = boot_ci(wide[m][s].to_numpy(), idx)
-            row[f"{m}_ci"] = f"[{lo:.3f}, {hi:.3f}]"
-        summary.append(row)
-    sdf = pd.DataFrame(summary).sort_values("mrr", ascending=False)
 
-    # ---- so sánh cặp với baseline ------------------------------------------------------
-    comp = []
-    for s in systems:
-        if s == args.baseline:
-            continue
-        for m in main_metrics:
-            d = (wide[m][s] - wide[m][args.baseline]).to_numpy()
-            bm = d[idx].mean(axis=1)
-            lo, hi = np.percentile(bm, [2.5, 97.5])
-            p = 2 * min((bm <= 0).mean(), (bm >= 0).mean())
-            comp.append({"system": s, "metric": m, "diff_vs_" + args.baseline: round(float(d.mean()), 4),
-                         "ci95": f"[{lo:.3f}, {hi:.3f}]", "p_boot": round(float(min(1.0, p)), 4),
-                         "ci_excludes_0": bool(lo > 0 or hi < 0)})
-    cdf = pd.DataFrame(comp)
+    # bootstrap theo JD: cùng bộ chỉ số mẫu cho mọi cấu hình -> so sánh cặp hợp lệ
+    idx = np.random.RandomState(args.seed).randint(0, n_jd, size=(args.bootstrap, n_jd))
+    wide = {m: df.pivot(index="jd_id", columns="system", values=m)[systems] for m in metric_cols}
+    sdf = summarize(wide, systems, metric_cols, main_metrics, idx)
+    cdf = paired_compare(wide, systems, args.baseline, main_metrics, idx)
 
-    # ---- nhãn yếu theo ngành vs nhãn fit -----------------------------------------------------
     wr, wn = weak_stats[True], weak_stats[False]
     weak_txt = (f"Trong pool: CV đúng ngành (weak label) được chấm phù hợp {np.mean(wr):.1%} (n={len(wr)}); "
                 f"CV khác ngành {np.mean(wn):.1%} (n={len(wn)}).") if wr and wn else ""

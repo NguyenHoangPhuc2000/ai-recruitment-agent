@@ -182,13 +182,68 @@ def pick_jds(jd, candidates, n: int, seed: int) -> List[int]:
     return out
 
 
+def build_systems(args, cv, jd, picked: List[int]) -> Dict[str, np.ndarray]:
+    """Ma trận điểm [len(picked), n_cv] của từng cấu hình được đưa vào pool."""
+    corpora, Q, _, _ = eb.encode_all(args, args.model, cv, jd, ("full",))  # cùng khóa cache với tuning
+    P, _ = corpora["full"]
+    sub_text = jd["text"].iloc[picked].tolist()
+    S_dense = Q[picked] @ P.T
+    S_bm25 = vt.bm25_scores(cv["Resume_str"].tolist(), sub_text)
+    systems: Dict[str, np.ndarray] = {
+        "dense": S_dense,
+        "hybrid_new": vt.app_weighted_scores(S_dense, S_bm25, args.sw, round(1 - args.sw, 4), args.pool_size, "minmax"),
+        "hybrid_old": vt.app_weighted_scores(S_dense, S_bm25, args.old_sw, round(1 - args.old_sw, 4), args.pool_size, "inv"),
+        "bm25": S_bm25,
+    }
+    if args.reranker:
+        ce = vt.load_cross_encoder(args.reranker, args.device)
+        systems["rerank"] = vt.rerank_scores(ce, sub_text, cv["Resume_str"].tolist(), systems["hybrid_new"],
+                                             args.rerank_top, args.batch_size)
+    return systems
+
+
+def build_pool(args, cv, jd, picked: List[int], systems: Dict[str, np.ndarray]):
+    """Trả (pool_json: bản đồ bí mật cho eval_fit_labels.py, html_jds: dữ liệu đã xáo cho giao diện, sizes)."""
+    rng = random.Random(args.seed)
+    cv_ids = cv["ID"].tolist()
+    cv_cat = dict(zip(cv["ID"], cv["Category"]))
+    cv_text = dict(zip(cv["ID"], cv["Resume_str"]))
+    pool_json, html_jds, sizes = [], [], []
+    for r, ji in enumerate(picked):
+        jd_id, title = str(jd.at[ji, "job_id"]), str(jd.at[ji, "title"])
+        rankings = {name: [cv_ids[j] for j in eb.top_k(S[r], args.depth)] for name, S in systems.items()}
+        pool = sorted({c for ranks in rankings.values() for c in ranks[: args.pool_k]})
+        sizes.append(len(pool))
+        cats = sorted(jd.at[ji, "cats"])
+        pool_json.append({
+            "jd_id": jd_id, "title": title, "cats": cats,
+            "rankings": rankings, "pool": pool,
+            "weak_relevant": {c: cv_cat[c] in set(cats) for c in pool},
+        })
+        shuffled = pool[:]
+        rng.shuffle(shuffled)
+        html_jds.append({"jd_id": jd_id, "title": title, "text": str(jd.at[ji, "text"]),
+                         "items": [{"cv_id": c, "text": cv_text[c][: args.max_cv_chars]} for c in shuffled]})
+    rng.shuffle(html_jds)  # thứ tự JD cũng ngẫu nhiên
+    return pool_json, html_jds, sizes
+
+
+def write_outputs(args, out: Path, systems: Dict, picked: List[int], pool_json: List[dict], html_jds: List[dict]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    run_id = f"{args.model}-{args.seed}-{len(picked)}-{args.pool_k}"
+    meta = {"model": args.model, "seed": args.seed, "split": args.split, "pool_k": args.pool_k,
+            "depth": args.depth, "systems": list(systems), "sw": args.sw, "old_sw": args.old_sw,
+            "pool_size": args.pool_size, "run_id": run_id}
+    eb.write_json(out / "label_pool.json", {"meta": meta, "jds": pool_json}, indent=1)
+    data = json.dumps(html_jds, ensure_ascii=False).replace("</", "<\\/")
+    html = (HTML_TEMPLATE.replace("__DATA__", data).replace("__RUNID__", run_id)
+            .replace("__TITLE__", "Gán nhãn fit JD-CV"))
+    (out / "labeling.html").write_text(html, encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Tạo pool gán nhãn mù cho đánh giá fit JD-CV")
     ap.add_argument("--model", default="bge-m3", choices=list(eb.MODEL_REGISTRY))
-    ap.add_argument("--cv-csv", default=str(eb.DEFAULT_CV_CSV))
-    ap.add_argument("--jd-source", choices=["pg", "csv"], default="pg")
-    ap.add_argument("--jd-csv", default=None)
-    ap.add_argument("--max-jds-per-category", type=int, default=20)
     ap.add_argument("--split", choices=["test", "dev", "all"], default="test",
                     help="Lấy JD từ nửa nào của split trong vector_db_tuning.py (mặc định: test)")
     ap.add_argument("--n-jds", type=int, default=30)
@@ -200,98 +255,22 @@ def main():
     ap.add_argument("--reranker", default=None, help="vd BAAI/bge-reranker-v2-m3 (thêm cấu hình 'rerank')")
     ap.add_argument("--rerank-top", type=int, default=50)
     ap.add_argument("--max-cv-chars", type=int, default=8000, help="Cắt CV hiển thị trong giao diện")
-    ap.add_argument("--chunk-words", type=int, default=200)
-    ap.add_argument("--chunk-stride", type=int, default=150)
-    ap.add_argument("--device", default="cpu")
-    ap.add_argument("--batch-size", type=int, default=8)
-    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out-dir", default=str(DEFAULT_LABEL_DIR))
-    ap.add_argument("--cache-dir", default=str(eb.DEFAULT_CACHE_DIR))
-    ap.add_argument("--no-cache", action="store_true")
-    args = ap.parse_args()
-    if args.jd_source == "csv" and not args.jd_csv:
-        ap.error("--jd-source csv cần --jd-csv")
+    args = eb.parse_common_args(eb.add_common_args(ap))
     if args.depth < args.pool_k:
         ap.error("--depth phải >= --pool-k")
 
-    # ---- dữ liệu: giống hệt vector_db_tuning.py để split khớp ------------------------
-    cv = eb.load_cvs(Path(args.cv_csv), None, args.seed)
-    jd = eb.load_jds(args.jd_source, Path(args.jd_csv) if args.jd_csv else None,
-                     args.max_jds_per_category, args.seed)
-    rel = eb.relevant_sets(jd, cv)
-    keep = [i for i, r in enumerate(rel) if r]
-    jd = jd.iloc[keep].reset_index(drop=True)
-    cv_ids, n_docs = cv["ID"].tolist(), len(cv)
+    # dữ liệu + split giống hệt vector_db_tuning.py
+    cv, jd, _ = eb.load_dataset(args)
     dev, test = vt.split_idx(len(jd), args.seed)
     cand = {"test": test, "dev": dev, "all": np.arange(len(jd))}[args.split]
     picked = pick_jds(jd, cand, args.n_jds, args.seed)
-    print(f"CV={n_docs} JD={len(jd)} -> chọn {len(picked)} JD từ split '{args.split}'")
+    print(f"CV={len(cv)} JD={len(jd)} -> chọn {len(picked)} JD từ split '{args.split}'")
 
-    # ---- điểm số các cấu hình --------------------------------------------------------
-    enc = eb.build_encoder(args.model, args.device, args.batch_size)
-    cache_dir, use_cache = Path(args.cache_dir), not args.no_cache
-    P, _ = eb.embed_corpus(enc, args.model, cv, "full", args.chunk_words, args.chunk_stride, cache_dir, use_cache)
-    Q, _ = eb.embed_queries(enc, args.model, jd, cache_dir, use_cache)  # cùng khóa cache với tuning
-    Qs = Q[picked]
-    sub_text = jd["text"].iloc[picked].tolist()
-    S_dense = Qs @ P.T
-    S_bm25 = vt.bm25_scores(cv["Resume_str"].tolist(), sub_text)
-    systems: Dict[str, np.ndarray] = {
-        "dense": S_dense,
-        "hybrid_new": vt.app_weighted_scores(S_dense, S_bm25, args.sw, round(1 - args.sw, 4), args.pool_size, "minmax"),
-        "hybrid_old": vt.app_weighted_scores(S_dense, S_bm25, args.old_sw, round(1 - args.old_sw, 4), args.pool_size, "inv"),
-        "bm25": S_bm25,
-    }
-    if args.reranker:
-        import gc
-
-        del enc
-        gc.collect()
-        from sentence_transformers import CrossEncoder
-
-        ce = CrossEncoder(args.reranker, device=args.device, max_length=512)
-        S_rr = np.full_like(S_dense, -1e9, dtype=np.float32)
-        for r in range(len(picked)):
-            print(f"    rerank {r + 1}/{len(picked)}", flush=True)
-            top = np.argsort(-systems["hybrid_new"][r])[: args.rerank_top]
-            pairs = [(sub_text[r][:2000], cv["Resume_str"].iloc[j][:2000]) for j in top]
-            S_rr[r, top] = ce.predict(pairs, batch_size=max(1, min(args.batch_size, 8)), show_progress_bar=False)
-        systems["rerank"] = S_rr
-
-    # ---- pool + bản đồ bí mật -----------------------------------------------------------
-    rng = random.Random(args.seed)
-    cv_cat = dict(zip(cv["ID"], cv["Category"]))
-    cv_text = dict(zip(cv["ID"], cv["Resume_str"]))
-    pool_json, html_jds, sizes = [], [], []
-    for r, ji in enumerate(picked):
-        rankings = {name: [cv_ids[j] for j in np.argsort(-S[r])[: args.depth]] for name, S in systems.items()}
-        pool = sorted({c for ranks in rankings.values() for c in ranks[: args.pool_k]})
-        sizes.append(len(pool))
-        cats = sorted(jd.at[ji, "cats"])
-        pool_json.append({
-            "jd_id": str(jd.at[ji, "job_id"]), "title": str(jd.at[ji, "title"]), "cats": cats,
-            "rankings": rankings, "pool": pool,
-            "weak_relevant": {c: cv_cat[c] in set(cats) for c in pool},
-        })
-        shuffled = pool[:]
-        rng.shuffle(shuffled)
-        html_jds.append({"jd_id": str(jd.at[ji, "job_id"]), "title": str(jd.at[ji, "title"]),
-                         "text": str(jd.at[ji, "text"]),
-                         "items": [{"cv_id": c, "text": cv_text[c][: args.max_cv_chars]} for c in shuffled]})
-    rng.shuffle(html_jds)  # thứ tự JD cũng ngẫu nhiên
-
+    systems = build_systems(args, cv, jd, picked)
+    pool_json, html_jds, sizes = build_pool(args, cv, jd, picked, systems)
     out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    run_id = f"{args.model}-{args.seed}-{len(picked)}-{args.pool_k}"
-    meta = {"model": args.model, "seed": args.seed, "split": args.split, "pool_k": args.pool_k,
-            "depth": args.depth, "systems": list(systems), "sw": args.sw, "old_sw": args.old_sw,
-            "pool_size": args.pool_size, "run_id": run_id}
-    (out / "label_pool.json").write_text(
-        json.dumps({"meta": meta, "jds": pool_json}, ensure_ascii=False, indent=1), encoding="utf-8")
-    data = json.dumps(html_jds, ensure_ascii=False).replace("</", "<\\/")
-    html = (HTML_TEMPLATE.replace("__DATA__", data).replace("__RUNID__", run_id)
-            .replace("__TITLE__", "Gán nhãn fit JD-CV"))
-    (out / "labeling.html").write_text(html, encoding="utf-8")
+    write_outputs(args, out, systems, picked, pool_json, html_jds)
 
     total = sum(sizes)
     print(f"\nPool: {total} cặp (TB {np.mean(sizes):.1f} CV/JD, min {min(sizes)}, max {max(sizes)}); "
