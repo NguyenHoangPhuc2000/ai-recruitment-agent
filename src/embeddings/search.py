@@ -7,7 +7,7 @@ Tìm kiếm trên bảng job_postings đã được index sẵn. Cung cấp 3 ch
   COSINE của pgvector (`<=>`). Đã cập nhật theo notebook mới nhất (dùng
   BGE-M3 + normalize_embeddings=True + cosine distance thay vì L2).
 - `weighted_hybrid_search_top_k()`: Hybrid Search kiểu WEIGHTED SCORE
-  — kết hợp điểm semantic (chuẩn hóa 1/(1+distance)) và điểm keyword
+  — kết hợp điểm semantic (min-max trong nhóm ứng viên) và điểm keyword
   (ts_rank_cd chuẩn hóa theo max trong batch) bằng trọng số
   semantic_weight/keyword_weight. Đây là cách hybrid search bạn tự
   implement trong notebook mới nhất (cell 24), giữ đúng logic gốc.
@@ -235,8 +235,13 @@ def weighted_hybrid_search_top_k(
     Hybrid Search kiểu WEIGHTED SCORE, thực hiện hoàn toàn trong 1 câu
     SQL bằng CTE (Common Table Expression):
 
-    1. `semantic_results`: lấy top-N theo cosine distance, quy đổi
-       distance -> similarity score bằng công thức 1/(1+distance).
+    1. `semantic_results`: lấy top-N theo cosine distance, rồi chuẩn
+       hóa MIN-MAX trong nhóm N ứng viên về [0, 1] (gần nhất = 1, xa
+       nhất trong nhóm = 0). Trước đây dùng 1/(1+distance): thang này
+       bị nén rất hẹp (~0.05 giữa các ứng viên tốt) trong khi điểm
+       keyword trải đủ 0..1, khiến keyword có ảnh hưởng thực tế lớn hơn
+       nhiều so với trọng số khai báo; benchmark (Eval/vector_db_tuning.py,
+       thí nghiệm B2) cho thấy test MRR giảm ~0.07 so với min-max.
     2. `keyword_results`: lấy top-N theo ts_rank_cd với query đã được
        chuyển thành dạng OR (word1 | word2 | ...), loại bỏ stop words
        tiếng Anh (dùng NLTK, xem STOP_WORDS/_load_stop_words() ở đầu
@@ -295,11 +300,17 @@ def weighted_hybrid_search_top_k(
 
         search_query = sql.SQL(
             """
-            WITH semantic_results AS (
-                SELECT id, (1 / (1 + (embedding <=> %s::vector))) as s_score
+            WITH semantic_raw AS (
+                SELECT id, (embedding <=> %s::vector) AS dist
                 FROM job_postings
                 ORDER BY embedding <=> %s::vector ASC
                 LIMIT %s
+            ),
+            semantic_results AS (
+                SELECT id,
+                       (MAX(dist) OVER() - dist)
+                       / (MAX(dist) OVER() - MIN(dist) OVER() + 0.0001) AS s_score
+                FROM semantic_raw
             ),
             keyword_results AS (
                 SELECT id, ts_rank_cd(fts_tokens, to_tsquery('simple', %s)) as raw_k_score

@@ -87,11 +87,17 @@ keyword_weight = settings.keyword_weight
 
 explain_query = f"""
 EXPLAIN ANALYZE
-WITH semantic_results AS (
-    SELECT id, (1 / (1 + (embedding <=> %s::vector))) as s_score
+WITH semantic_raw AS (
+    SELECT id, (embedding <=> %s::vector) AS dist
     FROM job_postings
     ORDER BY embedding <=> %s::vector ASC
     LIMIT %s
+),
+semantic_results AS (
+    SELECT id,
+           (MAX(dist) OVER() - dist)
+           / (MAX(dist) OVER() - MIN(dist) OVER() + 0.0001) AS s_score
+    FROM semantic_raw
 ),
 keyword_results AS (
     SELECT id, ts_rank_cd(fts_tokens, to_tsquery('simple', %s)) as raw_k_score

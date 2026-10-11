@@ -1,0 +1,47 @@
+{
+  "model": "bge-m3",
+  "doc_repr": "full",
+  "hybrid": "weighted min-max (cong thuc moi trong search.py) sw=0.9 kw=0.1 pool=100",
+  "semantic_weight": 0.9,
+  "keyword_weight": 0.1,
+  "candidate_pool_size": 100,
+  "chunk_words": 200,
+  "chunk_stride": 150,
+  "hnsw": {
+    "m": 16,
+    "ef_construct": 128,
+    "hnsw_ef": 100,
+    "overlap@50_vs_exact": 0.9953,
+    "note": "hnsw_ef=200 cho overlap 0.9988 neu can du an toan. p50 ~30ms khong dung de chon (bi chi phi HTTP chi phoi)."
+  },
+  "rerank": "khong dung (khong cai thien tren nhan nganh lan nhan fit that)",
+  "test_metrics_full_corpus_2484cv_233jd": {
+    "test_mrr": 0.6607,
+    "test_hit@10": 0.8712,
+    "test_ndcg@10": 0.5176,
+    "test_recall@1": 0.0047,
+    "test_recall@5": 0.0229,
+    "test_recall@10": 0.0432,
+    "test_recall@20": 0.0828,
+    "test_recall@50": 0.1804,
+    "ghi_chu": "Day la B2 minmax sw=0.9 pool=100, do tren bieu dien chunks-max; chua co so hybrid tren CV nguyen. recall@K tho thap vi moi JD co rat nhieu CV lien quan."
+  },
+  "reference_dense_only_chunks_max": {
+    "test_mrr": 0.6606,
+    "test_hit@10": 0.8712
+  },
+  "reference_dense_only_full_cv": {
+    "test_mrr": 0.6825,
+    "test_hit@10": 0.8755
+  },
+  "reference_old_formula_1_over_1_plus_d": {
+    "sw=0.8 pool=100 test_mrr": 0.6167,
+    "sw=0.95 pool=100 test_mrr": 0.6591
+  },
+  "fit_label_eval_30_jd": {
+    "hybrid_new": {"mrr": 0.9048, "ndcg@10": 0.598, "p@10": 0.7667, "recall@10": 0.4376},
+    "dense": {"mrr": 0.9042, "ndcg@10": 0.5895, "p@10": 0.75, "recall@10": 0.4285},
+    "ghi_chu": "hybrid_new hon dense co y nghia thong ke o ndcg@10, p@10, recall@10 (CI loai tru 0); hybrid_new vs hybrid_old khong phan biet duoc."
+  },
+  "note": "Cau hinh chot cho bao cao. Chon sw=0.9 vi cac bien the min-max sw 0.8-0.95 deu nam trong 0.657-0.670 test MRR (khong phan biet duoc, trong sai so ~0.02) va keyword van con 10% trong so. Nhan weak theo nganh; fit that chi 30 JD. Chay lai vector_db_tuning.py se ghi vector_db_best_config.auto.json, khong ghi de file nay. Can dong bo config.py (SEMANTIC_WEIGHT=0.9, KEYWORD_WEIGHT=0.1) va kiem tra .env."
+}

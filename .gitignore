@@ -37,6 +37,13 @@ models_cache/
 *.safetensors
 *.bin
 *.pt
+*.npy
+*.npz
+
+# ---- Eval: cache embedding & kết quả sinh ra (tái tạo được bằng script) ----
+**/Eval/.emb_cache/
+**/Eval/results/*.json
+!**/Eval/results/vector_db_best_config.json
 
 # ---- Logs ----
 *.log

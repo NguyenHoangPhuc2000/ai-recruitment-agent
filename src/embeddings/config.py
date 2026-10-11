@@ -106,8 +106,8 @@ def load_settings() -> Settings:
         ),
         default_batch_size=_get_env_int("DEFAULT_BATCH_SIZE", 32),
         default_top_k=_get_env_int("DEFAULT_TOP_K", 5),
-        semantic_weight=_get_env_float("SEMANTIC_WEIGHT", 0.8),
-        keyword_weight=_get_env_float("KEYWORD_WEIGHT", 0.2),
+        semantic_weight=_get_env_float("SEMANTIC_WEIGHT", 0.9),
+        keyword_weight=_get_env_float("KEYWORD_WEIGHT", 0.1),
     )
 
 
