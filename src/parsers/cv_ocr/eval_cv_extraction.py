@@ -16,6 +16,7 @@ Chuẩn hoá khi chấm (áp dụng như nhau cho mọi baseline):
 CHẠY (từ src/)
   python -m parsers.cv_ocr.eval_cv_extraction                  # cả 2 baseline, 60 CV
   python -m parsers.cv_ocr.eval_cv_extraction --only donut --limit 10
+  python -m parsers.cv_ocr.eval_cv_extraction --only ocr_llm   # B3 = OCR -> Qwen (cv_parser.py)
 ĐẦU RA: src/parsers/Eval/results/cv_extraction.{md,json}, cv_extraction_predictions.jsonl
 """
 
@@ -33,13 +34,14 @@ import numpy as np
 import pandas as pd
 
 from parsers.cv_ocr.baselines import DonutOCRFree, LayoutLMv3OCR, load_image
+from parsers.cv_parser import OcrLLMExtractor
 
 _SRC = Path(__file__).resolve().parents[2]
 DATA_DIR = _SRC / "parsers" / "Eval" / "cv_synth"
 OUT_DIR = _SRC / "parsers" / "Eval" / "results"
 SCALAR_FIELDS = ["name", "email", "phone", "title", "years_experience", "education"]
 ANLS_FIELDS = ["name", "email", "phone", "title"]
-BASELINES = {"layoutlmv3": LayoutLMv3OCR, "donut": DonutOCRFree}
+BASELINES = {"layoutlmv3": LayoutLMv3OCR, "donut": DonutOCRFree, "ocr_llm": OcrLLMExtractor}
 
 
 # --------------------------------------------------------------------------
@@ -112,7 +114,8 @@ def summarize(df: pd.DataFrame) -> Dict:
            "skill_p": p, "skill_r": r, "skill_f1": 2 * p * r / (p + r) if p + r else 0.0,
            "anls_mean": df[[f"anls_{k}" for k in ANLS_FIELDS]].to_numpy().mean(),
            "latency_s_mean": df["latency_s"].mean(), "latency_s_p50": df["latency_s"].median(),
-           "ocr_s_mean": df["ocr_s"].mean()}
+           "ocr_s_mean": df["ocr_s"].mean(),
+           "fallback_rate": df["fallback"].mean() if "fallback" in df else 0.0}
     out.update({f"acc_{k}": df[f"acc_{k}"].mean() for k in SCALAR_FIELDS})
     return out
 
@@ -137,6 +140,7 @@ def run_baseline(key: str, labels: List[Dict], data_dir: Path = DATA_DIR) -> Lis
         lat = time.perf_counter() - t0
         rows.append({"baseline": cls.name, "id": truth["id"], "template": truth["template"],
                      "scanned": truth["scanned"], "latency_s": lat, "ocr_s": ext.last_timing.get("ocr_s", 0.0),
+                     "fallback": float(ext.last_timing.get("fallback", False)),
                      "pred": pred, **score_cv(pred, truth)})
         print(f"  [{cls.name}] {i + 1}/{len(labels)} {truth['id']} json_acc={rows[-1]['json_acc']:.2f} "
               f"{lat:.1f}s", flush=True)
@@ -153,9 +157,10 @@ def run_baseline(key: str, labels: List[Dict], data_dir: Path = DATA_DIR) -> Lis
 def write_report(rows: List[Dict], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame([{k: v for k, v in r.items() if k != "pred"} for r in rows])
+    df["fallback"] = df.get("fallback", pd.Series(0.0, index=df.index)).fillna(0.0)  # B1/B2 không có fallback
     with (out / "cv_extraction_predictions.jsonl").open("w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps({k: r[k] for k in ("baseline", "id", "pred")}, ensure_ascii=False) + "\n")
+        for r in rows:  # lưu đủ metric để lần chạy --only sau gộp lại được
+            f.write(json.dumps(r, ensure_ascii=False, default=float) + "\n")
 
     overall = {b: summarize(g) | {"gpu_peak_mb": g["gpu_peak_mb"].iloc[0], "load_s": g["load_s"].iloc[0]}
                for b, g in df.groupby("baseline")}
@@ -165,14 +170,14 @@ def write_report(rows: List[Dict], out: Path) -> None:
                                                        ensure_ascii=False, indent=2, default=float), encoding="utf-8")
 
     main_cols = ["json_acc", "exact_all", "skill_p", "skill_r", "skill_f1", "anls_mean",
-                 "latency_s_mean", "ocr_s_mean", "gpu_peak_mb"]
+                 "latency_s_mean", "ocr_s_mean", "gpu_peak_mb", "fallback_rate"]
     field_cols = [f"acc_{k}" for k in SCALAR_FIELDS]
     t_main = pd.DataFrame(overall).T[main_cols].astype(float).round(3)
     t_field = pd.DataFrame(overall).T[field_cols].astype(float).round(3)
     t_cond = pd.DataFrame(by_cond).T[["n_cv", "json_acc", "skill_f1", "anls_mean"]].astype(float).round(3)
-    md = ["# Trích xuất CV từ ảnh — 2 baseline (zero-shot)\n",
+    md = ["# Trích xuất CV từ ảnh — so sánh baseline (zero-shot)\n",
           f"Bộ dữ liệu: {df['id'].nunique()} CV ảnh tổng hợp (`synth_cvs.py`), 2 layout, 1/2 giả lập scan. "
-          "Cả hai model chưa fine-tune trên CV.\n",
+          "Không model nào fine-tune trên CV. B3 = OCR -> Qwen (`cv_parser.py`).\n",
           "\n## Tổng quan\n\n" + t_main.to_markdown(),
           "\n\n## Độ chính xác từng trường\n\n" + t_field.to_markdown(),
           "\n\n## Theo layout / chất lượng ảnh\n\n" + t_cond.to_markdown(), "\n"]
@@ -193,11 +198,17 @@ def main():
 
     hf_logging.set_verbosity_error()
     labels = [json.loads(l) for l in (Path(args.data_dir) / "labels.jsonl").open(encoding="utf-8")][: args.limit]
-    rows = []
+    out = Path(args.out_dir)
+    prev_path = out / "cv_extraction_predictions.jsonl"
+    # Kết quả các baseline từ lần chạy trước (chỉ bản có metric); baseline chạy lại sẽ thay thế.
+    prev = [r for r in map(json.loads, prev_path.open(encoding="utf-8")) if "json_acc" in r] if prev_path.exists() else []
+    rows: List[Dict] = []
     for key in ([args.only] if args.only else list(BASELINES)):
         print(f"\n>>> {key}")
         rows += run_baseline(key, labels, Path(args.data_dir))
-    write_report(rows, Path(args.out_dir))
+        done = {r["baseline"] for r in rows}
+        # Ghi sau MỖI baseline: baseline sau lỗi (vd hết VRAM) không làm mất kết quả baseline trước.
+        write_report(rows + [r for r in prev if r["baseline"] not in done], out)
 
 
 if __name__ == "__main__":
