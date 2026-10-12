@@ -5,8 +5,10 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
 
   parse_cv      → parsers/cv_parser.py: PDF/DOCX (text layer, lọc chữ ẩn qua cv_guard) hoặc ảnh/scan (PP-OCR)
                   → Qwen trích JSON {name, email, phone, title, years_experience, education, skills}
-  retrieve_jobs → embeddings/search.py::weighted_hybrid_search_top_k() trên bảng job_postings (pgvector + FTS)
-  rank_jobs     → giữ thứ tự hybrid; gắn cảnh báo nếu cv_guard đánh giá CV high/critical
+  retrieve_jobs → embeddings/search.py::weighted_hybrid_search_top_k() trên bảng job_postings (pgvector + FTS),
+                  lấy RERANK_POOL (>= 10) ứng viên
+  rank_jobs     → agent/rerank.py (R3): 0,5·cross-encoder + 1·độ phủ kỹ năng + 0,5·khớp cấp độ -> top_k;
+                  nhãn fit thật: P@5 0,83 -> 0,89, MRR 0,835 -> 0,975. Cảnh báo nếu cv_guard đánh giá CV high/critical
   explain_jobs  → agent/explain.py: LLM (qwen3:4b) trích kỹ năng job (cache theo job_id), code so khớp với CV
                   (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
                   LLM lỗi -> giải thích rule-based.
@@ -24,6 +26,7 @@ from agent.nodes import _log  # nodes.py cũng thiết lập sys.path cho embedd
 from agent.state import AgentState
 
 DEFAULT_TOP_K = 5
+RERANK_POOL = 10  # số ứng viên lấy từ search để rerank (đã đo: top-10 -> top-5)
 _MAX_CV_QUERY_CHARS = 2000
 _MAX_JOB_CHARS_FOR_LLM = 1200
 _DEMOTE_LEVELS = {"high", "critical"}
@@ -83,7 +86,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     try:
         from search import weighted_hybrid_search_top_k
 
-        jobs = weighted_hybrid_search_top_k(query, k=k)
+        jobs = weighted_hybrid_search_top_k(query, k=max(RERANK_POOL, 2 * k))
     except Exception as e:
         return {"retrieved_jobs": [], "execution_logs": _log(state, f"search.py lỗi: {type(e).__name__}: {e}")}
     return {"retrieved_jobs": jobs,
@@ -94,13 +97,52 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
 # 3. Rank
 # --------------------------------------------------------------------------
 def rank_jobs_node(state: AgentState) -> Dict:
-    print("[CV->Job 3] Ranking jobs...")
+    """Rerank R3 (agent/rerank.py) trên ứng viên từ search rồi giữ top_k. Kỹ năng job trích ở đây được gắn vào
+    job (khoá "_explain") để explain_jobs dùng lại, không gọi LLM lần nữa. Yếu tố nào lỗi thì bỏ yếu tố đó;
+    lỗi hết thì giữ thứ tự hybrid."""
+    print("[CV->Job 3] Reranking jobs...")
+    import numpy as np
+
+    from agent.explain import explain_jobs
+    from agent.rerank import ce_scores, combine, exp_fit
+
+    k = int(state.get("top_k") or DEFAULT_TOP_K)
+    cv = state.get("parsed_cv") or {}
+    cv_text = state.get("cv_clean_text", "")
     jobs = sorted(state.get("retrieved_jobs") or [], key=lambda j: -j.get("hybrid_score", 0.0))
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
-    msg = f"Ranked {len(jobs)} job by hybrid score"
+    notes, feats = [], {}
+    if jobs:
+        try:
+            exp = explain_jobs(jobs, cv, cv_text, verbalize=False)
+            for j, r in zip(jobs, exp):
+                j["_explain"] = r
+            cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_skills"]))
+                   if r["matched_skills"] or r["missing_skills"] else 0.5 for r in exp]
+            feats["skill"] = np.array(cov)
+            feats["exp"] = np.array([exp_fit(cv.get("years_experience"), j.get("experience")) for j in jobs])
+        except Exception as e:
+            notes.append(f"bỏ yếu tố kỹ năng/cấp độ ({type(e).__name__}: {e})")
+        try:
+            feats["ce"] = ce_scores(cv_text or str(cv), jobs)
+        except Exception as e:
+            notes.append(f"bỏ cross-encoder ({type(e).__name__}: {e})")
+    if feats:
+        score = combine(feats)
+        order = np.argsort(-score, kind="stable")
+        for i in range(len(jobs)):
+            jobs[i]["rerank_score"] = float(score[i])
+            for name, v in feats.items():
+                jobs[i][f"rerank_{name}"] = float(v[i])
+        jobs = [jobs[i] for i in order]
+        msg = f"Reranked {len(order)} job (R3: {', '.join(feats)}) -> top-{k}"
+    else:
+        msg = f"Rerank lỗi hết — giữ thứ tự hybrid, top-{k}"
+    if notes:
+        msg += "; " + "; ".join(notes)
     if level in _DEMOTE_LEVELS:
         msg += f"; CV bị cv_guard đánh giá {level} — kết quả cần người duyệt"
-    return {"ranked_jobs": jobs, "execution_logs": _log(state, msg)}
+    return {"ranked_jobs": jobs[:k], "execution_logs": _log(state, msg)}
 
 
 # --------------------------------------------------------------------------
@@ -171,7 +213,13 @@ def explain_jobs_node(state: AgentState) -> Dict:
     tokens = dict(state.get("token_usage") or {"prompt_tokens": 0, "completion_tokens": 0})
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
     jobs = state.get("ranked_jobs") or []
-    results = explain_jobs(jobs, cv, state.get("cv_clean_text", ""))
+    import os
+
+    verbalize = os.getenv("CV2JOB_VERBALIZE", "0") == "1"
+    if jobs and not verbalize and all("_explain" in j for j in jobs):
+        results = [j["_explain"] for j in jobs]  # rank_jobs đã trích kỹ năng + so khớp
+    else:
+        results = explain_jobs(jobs, cv, state.get("cv_clean_text", ""))
 
     report = []
     for j, r in zip(jobs, results):
@@ -180,7 +228,7 @@ def explain_jobs_node(state: AgentState) -> Dict:
         reason = r["reason"] + (f" (CẢNH BÁO cv_guard: CV mức {level})" if level in _DEMOTE_LEVELS else "")
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),
-                       "job_skills": r["job_skills"], "matched_skills": r["matched_skills"],
+                       "rerank_score": round(j.get("rerank_score", 0.0), 4), "job_skills": r["job_skills"], "matched_skills": r["matched_skills"],
                        "match_evidence": r["match_evidence"], "missing_skills": r["missing_skills"], "reason": reason})
     n_fb = sum(r["method"] != "llm" for r in results)
     return {"final_ranking_report": report, "token_usage": tokens,

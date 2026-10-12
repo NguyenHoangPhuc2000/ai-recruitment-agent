@@ -36,15 +36,14 @@ import numpy as np
 import pandas as pd
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/, Eval/)
+from agent.rerank import exp_fit  # cùng công thức với Agent
 
 _HERE = Path(__file__).resolve().parent
 LAB = _HERE / "results" / "labeling_cv2job"
 OUT = LAB / "rerank"
 FEATURES = OUT / "features.jsonl"
 TOP_N, K = 10, 5
-# Khoảng số năm kinh nghiệm hợp lý cho từng cấp độ job (job_postings.experience, LinkedIn).
-LEVEL_YEARS = {"internship": (0, 1), "entry level": (0, 2), "associate": (1, 5), "mid-senior level": (3, 15),
-               "director": (8, 40), "executive": (10, 40)}
+
 
 
 def load_candidates() -> Dict[str, Dict]:
@@ -101,20 +100,6 @@ def stage_ce(cands: Dict[str, Dict]) -> None:
         scores = ce.predict([(c["cv"]["text"][:2000], job_text(j)) for j in jobs], batch_size=4, show_progress_bar=False)
         save_features([{"cv_id": cid, "job_id": j["job_id"], "ce": float(s)} for j, s in zip(jobs, scores)])
         print(f"  ce {i}/{len(cands)}", flush=True)
-
-
-def exp_fit(years, level) -> float:
-    """1 nếu số năm KN nằm trong khoảng của cấp độ job, giảm dần 0,2/năm khi lệch; 0,5 nếu không rõ."""
-    rng = LEVEL_YEARS.get(str(level or "").strip().lower())
-    try:
-        y = float(years)
-    except (TypeError, ValueError):
-        return 0.5
-    if not rng:
-        return 0.5
-    lo, hi = rng
-    dist = lo - y if y < lo else (y - hi if y > hi else 0)
-    return max(0.0, 1 - 0.2 * dist)
 
 
 def stage_skills(cands: Dict[str, Dict]) -> None:
