@@ -12,6 +12,7 @@ services:
     image: ai-recruitment-agent:cv2job
     container_name: ai_recruitment_agent
     restart: unless-stopped
+    init: true                     # tini: chuyển tín hiệu + dọn process con (tránh zombie khi docker stop)
     ports:
       - "8000:8000"
     env_file:

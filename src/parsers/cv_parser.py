@@ -20,6 +20,7 @@ Dùng:
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -30,6 +31,10 @@ from PIL import Image
 
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
 from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, LOCAL_LLM_URL, _KNOWN_SKILLS, _extract_json
+
+# Model đọc CV: mặc định như JD parser (qwen2.5:3b); bản fine-tune QLoRA đăng ký trong Ollama là "cv-parser"
+# (src/finetune/Modelfile.cv-parser). Đổi bằng biến môi trường CV_PARSER_MODEL.
+CV_PARSER_MODEL = os.getenv("CV_PARSER_MODEL", LOCAL_LLM_MODEL)
 from security.cv_guard import UNTRUSTED_NOTICE, inspect_cv, inspect_text, wrap_untrusted
 
 MIN_TEXT_LAYER_CHARS = 200     # ít hơn -> coi là PDF scan, chuyển sang OCR
@@ -118,7 +123,7 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
     t0 = time.perf_counter()
     try:
         r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS, json={
-            "model": LOCAL_LLM_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
+            "model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
             "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))})
         r.raise_for_status()
         body = r.json()
