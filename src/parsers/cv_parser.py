@@ -121,15 +121,19 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
             "model": LOCAL_LLM_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
             "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))})
         r.raise_for_status()
-        fields = _normalize_llm(_extract_json(r.json().get("response", "")))
-        return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0}
+        body = r.json()
+        fields = _normalize_llm(_extract_json(body.get("response", "")))
+        return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0,
+                "tokens": {"prompt_tokens": int(body.get("prompt_eval_count", 0)),
+                           "completion_tokens": int(body.get("eval_count", 0))}}
     except Exception as e:
         print(f"[cv_parser][FALLBACK] LLM lỗi ({type(e).__name__}: {e}) — dùng rule-based")
-        return {"fields": _fallback_fields(text), "method": "fallback", "llm_s": time.perf_counter() - t0}
+        return {"fields": _fallback_fields(text), "method": "fallback", "llm_s": time.perf_counter() - t0,
+                "tokens": {"prompt_tokens": 0, "completion_tokens": 0}}
 
 
 def extract_fields(text: str) -> Dict[str, Any]:
-    """{'fields', 'method': 'llm'|'fallback', 'llm_s', 'years_source'}.
+    """{'fields', 'method': 'llm'|'fallback', 'llm_s', 'tokens', 'years_source'}.
     Số năm kinh nghiệm tính lại bằng code (parsers/experience.py): câu nêu thẳng > cộng khoảng thời gian làm việc
     > giá trị LLM. LLM hay tự cộng mọi mốc thời gian (CV ghi "2 years" -> 25)."""
     from parsers.experience import years_of_experience

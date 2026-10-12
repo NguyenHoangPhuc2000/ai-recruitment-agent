@@ -32,6 +32,16 @@ _MAX_JOB_CHARS_FOR_LLM = 1200
 _DEMOTE_LEVELS = {"high", "critical"}
 
 
+def _add_tokens(total: Dict[str, int] | None, *parts: Dict[str, int] | None) -> Dict[str, int]:
+    """Cộng dồn token LLM (Ollama prompt_eval_count / eval_count) qua các node. Job đã có kỹ năng trong DB
+    không gọi LLM -> đóng góp 0."""
+    out = {"prompt_tokens": 0, "completion_tokens": 0, **(total or {})}
+    for p in parts:
+        for k, v in (p or {}).items():
+            out[k] = out.get(k, 0) + int(v)
+    return out
+
+
 # --------------------------------------------------------------------------
 # 1. Parse CV
 # --------------------------------------------------------------------------
@@ -50,6 +60,7 @@ def parse_cv_node(state: AgentState) -> Dict:
         return {"parsed_cv": {}, "execution_logs": _log(state, f"cv_parser lỗi: {type(e).__name__}: {e}")}
     integ = res["integrity"]
     return {"parsed_cv": res["fields"], "cv_clean_text": res["text"], "cv_integrity": {"input_cv": integ},
+            "token_usage": _add_tokens(state.get("token_usage"), res.get("tokens")),
             "cv_meta": {"source": res["source"], "method": res["method"], "years_source": res.get("years_source")},
             "execution_logs": _log(state, f"Parsed CV (source={res['source']}, method={res['method']}, "
                                           f"cv_guard={integ.get('level')})")}
@@ -113,11 +124,14 @@ def rank_jobs_node(state: AgentState) -> Dict:
     jobs = sorted(state.get("retrieved_jobs") or [], key=lambda j: -j.get("hybrid_score", 0.0))
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
     notes, feats = [], {}
+    tokens = state.get("token_usage")
     if jobs:
         try:
             exp = explain_jobs(jobs, cv, cv_text, verbalize=False)
             for j, r in zip(jobs, exp):
                 j["_explain"] = r
+            # token trích kỹ năng tính cho CẢ pool (kể cả job bị loại khỏi top_k), một lần ở đây
+            tokens = _add_tokens(tokens, *(r["tokens"] for r in exp))
             # độ phủ trên danh sách yêu cầu ĐẦY ĐỦ (missing_all) — cấu hình đã đo; ngưỡng 0,72 chọn bằng nhãn fit
             cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_all"]))
                    if r["matched_skills"] or r["missing_all"] else 0.5 for r in exp]
@@ -144,7 +158,7 @@ def rank_jobs_node(state: AgentState) -> Dict:
         msg += "; " + "; ".join(notes)
     if level in _DEMOTE_LEVELS:
         msg += f"; CV bị cv_guard đánh giá {level} — kết quả cần người duyệt"
-    return {"ranked_jobs": jobs[:k], "execution_logs": _log(state, msg)}
+    return {"ranked_jobs": jobs[:k], "token_usage": _add_tokens(tokens), "execution_logs": _log(state, msg)}
 
 
 # --------------------------------------------------------------------------
@@ -212,21 +226,20 @@ def explain_jobs_node(state: AgentState) -> Dict:
     from agent.explain import DEFAULT_MODEL, explain_jobs
 
     cv = state.get("parsed_cv") or {}
-    tokens = dict(state.get("token_usage") or {"prompt_tokens": 0, "completion_tokens": 0})
+    tokens = _add_tokens(state.get("token_usage"))
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
     jobs = state.get("ranked_jobs") or []
     import os
 
     verbalize = os.getenv("CV2JOB_VERBALIZE", "0") == "1"
     if jobs and not verbalize and all("_explain" in j for j in jobs):
-        results = [j["_explain"] for j in jobs]  # rank_jobs đã trích kỹ năng + so khớp
+        results = [j["_explain"] for j in jobs]  # rank_jobs đã trích kỹ năng + so khớp (token đã tính ở đó)
     else:
         results = explain_jobs(jobs, cv, state.get("cv_clean_text", ""))
+        tokens = _add_tokens(tokens, *(r["tokens"] for r in results))
 
     report = []
     for j, r in zip(jobs, results):
-        for key, val in r["tokens"].items():
-            tokens[key] = tokens.get(key, 0) + val
         reason = r["reason"] + (f" (CẢNH BÁO cv_guard: CV mức {level})" if level in _DEMOTE_LEVELS else "")
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),

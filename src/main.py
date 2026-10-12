@@ -39,6 +39,11 @@ app = FastAPI(title="AI Recruitment Agent", description="Gợi ý việc làm t�
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.on_event("startup")
+def _warm_up():
+    runs.warm_up()
+
+
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(STATIC / "index.html")

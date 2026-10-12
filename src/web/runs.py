@@ -26,6 +26,7 @@ STEPS = [("parse_cv", "Đọc CV"), ("retrieve_jobs", "Tìm việc phù hợp"),
 _runs: Dict[str, Dict[str, Any]] = {}
 _lock = threading.Lock()
 _busy = threading.Lock()
+_warming = threading.Event()  # đang nạp sẵn model: lượt tải lên lúc này xếp hàng (status queued) thay vì bị từ chối
 
 
 def _public(run: Dict[str, Any]) -> Dict[str, Any]:
@@ -90,7 +91,7 @@ def _worker(run_id: str, cv_path: Path, top_k: int) -> None:
 
 def start(filename: str, data: bytes, top_k: int = 5) -> Optional[str]:
     """Tạo lượt chạy; None nếu đang có lượt khác chạy."""
-    if _busy.locked():
+    if _busy.locked() and not _warming.is_set():
         return None
     run_id = uuid.uuid4().hex[:12]
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -115,4 +116,30 @@ def get(run_id: str) -> Optional[Dict[str, Any]]:
 
 
 def busy() -> bool:
-    return _busy.locked()
+    return _busy.locked() and not _warming.is_set()
+
+
+def warm_up() -> None:
+    """Nạp trước các model nặng (giữ _busy để lượt đầu chờ thay vì nạp song song): đo trên cv_007 lượt đầu mất
+    ~40 s chỉ để import torch, nạp bge-m3 + encode khởi động, nạp cross-encoder và RapidOCR."""
+    def _run():
+        with _busy:
+            _warming.set()
+            t = time.perf_counter()
+            try:
+                import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+                from agent.rerank import _cross_encoder
+                from agent.workflow import build_job_recommendation_agent
+                from embedding import encode_query
+                from parsers.cv_parser import _ocr_engine
+
+                build_job_recommendation_agent()
+                encode_query("warm up")
+                _cross_encoder()
+                _ocr_engine()
+                print(f"[web] nạp sẵn model xong ({time.perf_counter() - t:.0f}s)")
+            except Exception as e:
+                print(f"[web] nạp sẵn model lỗi ({type(e).__name__}: {e}) — lượt đầu sẽ tự nạp")
+            finally:
+                _warming.clear()
+    threading.Thread(target=_run, daemon=True).start()

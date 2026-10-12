@@ -24,6 +24,8 @@ dùng các hàm search bên dưới — trộn lẫn 2 loại embedding trong c�
 cột sẽ cho kết quả sai.
 """
 
+import os
+
 from psycopg2 import sql
 
 from config import settings
@@ -52,6 +54,7 @@ def semantic_search_top_k(query: str, k: int | None = None) -> list[dict]:
         return []
 
     cur = conn.cursor()
+    cur.execute("SET ivfflat.probes = %s;", (settings.ivfflat_probes,))
 
     try:
         query_embedding = encode_query(query)
@@ -90,12 +93,51 @@ def semantic_search_top_k(query: str, k: int | None = None) -> list[dict]:
         conn.close()
 
 
+# Như nhánh semantic của câu SQL trong weighted_hybrid_search_top_k(), nhưng điểm keyword chỉ tính cho N ứng viên
+# semantic (chuẩn hoá theo max trong N ứng viên đó) -> ts_rank_cd chạy trên 100 dòng thay vì hàng chục nghìn.
+_SEMANTIC_SCOPED_SQL = sql.SQL(
+    """
+    WITH semantic_raw AS (
+        SELECT id, (embedding <=> %s::vector) AS dist
+        FROM job_postings
+        ORDER BY embedding <=> %s::vector ASC
+        LIMIT %s
+    ),
+    semantic_results AS (
+        SELECT id,
+               (MAX(dist) OVER() - dist)
+               / (MAX(dist) OVER() - MIN(dist) OVER() + 0.0001) AS s_score
+        FROM semantic_raw
+    ),
+    keyword_raw AS (
+        SELECT s.id, ts_rank_cd(j.fts_tokens, to_tsquery('simple', %s)) AS raw_k_score
+        FROM semantic_results s JOIN job_postings j ON j.id = s.id
+    ),
+    normalized_keywords AS (
+        SELECT id, raw_k_score / (MAX(raw_k_score) OVER() + 0.0001) AS k_score
+        FROM keyword_raw
+    )
+    SELECT
+        j.job_id, j.title, j.company, j.experience, j.description,
+        (s.s_score * %s + nk.k_score * %s) AS hybrid_score,
+        true AS in_semantic,
+        nk.k_score > 0 AS in_keyword
+    FROM semantic_results s
+    JOIN normalized_keywords nk ON nk.id = s.id
+    JOIN job_postings j ON j.id = s.id
+    ORDER BY hybrid_score DESC
+    LIMIT %s;
+    """
+)
+
+
 def weighted_hybrid_search_top_k(
     query: str,
     k: int | None = None,
     semantic_weight: float | None = None,
     keyword_weight: float | None = None,
     candidate_pool_size: int = 100,
+    keyword_scope: str | None = None,
 ) -> list[dict]:
     """Tương đương hàm hybrid_search() ở cell 24 của notebook mới nhất:
     Hybrid Search kiểu WEIGHTED SCORE, thực hiện hoàn toàn trong 1 câu
@@ -124,7 +166,12 @@ def weighted_hybrid_search_top_k(
             có thể override tại chỗ khi gọi hàm để thử nghiệm.
         candidate_pool_size: số ứng viên lấy từ MỖI nhánh (semantic,
             keyword) trước khi hợp nhất — mặc định 100 theo notebook gốc.
+        keyword_scope: "semantic" (mặc định, env KEYWORD_SCOPE) = chỉ chấm ts_rank_cd cho N ứng viên semantic
+            (job chỉ có ở nhánh keyword được tối đa kw=0,1 điểm nên gần như không vào top: 0/190 trong top-10
+            của 20 CV có nhãn); "all" = cách cũ, nhánh keyword quét cả bảng — khớp 5k–90k dòng, mỗi dòng
+            tsvector ~5 KB, 17–30 s khi cache Postgres lạnh (Ollama vừa chiếm RAM). Đo: agent/Eval/eval_search_speed.py.
     """
+    scope = keyword_scope or os.getenv("KEYWORD_SCOPE", "semantic")
     k = k or settings.default_top_k
     semantic_weight = semantic_weight if semantic_weight is not None else settings.semantic_weight
     keyword_weight = keyword_weight if keyword_weight is not None else settings.keyword_weight
@@ -142,6 +189,7 @@ def weighted_hybrid_search_top_k(
     # toi da 30s thay vi treo vo han khong dau vet.
     _debug_step("weighted_hybrid_search_top_k() — dang SET statement_timeout='30s'")
     cur.execute("SET statement_timeout = '30s';")
+    cur.execute("SET ivfflat.probes = %s;", (settings.ivfflat_probes,))
     _debug_step("weighted_hybrid_search_top_k() — SET statement_timeout xong")
 
     try:
@@ -191,16 +239,15 @@ def weighted_hybrid_search_top_k(
             """
         )
 
+        if scope == "semantic":
+            search_query, params = _SEMANTIC_SCOPED_SQL, (
+                query_embedding, query_embedding, candidate_pool_size, or_query,
+                semantic_weight, keyword_weight, k)
+        else:
+            params = (query_embedding, query_embedding, candidate_pool_size,
+                      or_query, or_query, candidate_pool_size, semantic_weight, keyword_weight, k)
         _debug_step("weighted_hybrid_search_top_k() — BAT DAU cur.execute() cau SQL hybrid CTE")
-        cur.execute(
-            search_query,
-            (
-                query_embedding, query_embedding, candidate_pool_size,
-                or_query, or_query, candidate_pool_size,
-                semantic_weight, keyword_weight,
-                k,
-            ),
-        )
+        cur.execute(search_query, params)
         _debug_step("weighted_hybrid_search_top_k() — cur.execute() DA XONG, dang fetchall()")
         results = cur.fetchall()
         _debug_step(f"weighted_hybrid_search_top_k() — fetchall() xong, {len(results)} dong")

@@ -189,6 +189,45 @@ def rebuild_fts_tokens() -> None:
             print(f"Xong sau {time.perf_counter() - t0:.0f}s.")
     finally:
         conn.close()
+    rebuild_term_df()
+
+
+def rebuild_term_df() -> None:
+    """Bảng fts_term_df(word, ndoc): mỗi từ trong fts_tokens xuất hiện ở bao nhiêu job. Nhánh keyword dùng nó để
+    chọn từ HIẾM của query (IDF) — chọn theo tần suất trong query thì toàn từ phổ biến ("management"),
+    OR khớp ~98% bảng và ts_rank_cd phải chấm gần hết 94k dòng (30 s khi cache lạnh). Dựng lại sau mỗi lần ingest."""
+    conn = get_db_connection()
+    if not conn:
+        return
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            t0 = time.perf_counter()
+            cur.execute("DROP TABLE IF EXISTS fts_term_df;")
+            cur.execute("CREATE TABLE fts_term_df AS SELECT word, ndoc FROM ts_stat('SELECT fts_tokens FROM job_postings');")
+            cur.execute("ALTER TABLE fts_term_df ADD PRIMARY KEY (word);")
+            cur.execute("SELECT count(*) FROM fts_term_df;")
+            print(f"fts_term_df: {cur.fetchone()[0]} từ ({time.perf_counter() - t0:.0f}s).")
+    finally:
+        conn.close()
+
+
+def fetch_term_df(words: list) -> tuple:
+    """({word: ndoc}, tổng số job). Bảng chưa dựng -> ({}, 0) để nơi gọi rơi về cách chọn từ cũ."""
+    conn = get_db_connection()
+    if not conn:
+        return {}, 0
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass('fts_term_df');")
+            if cur.fetchone()[0] is None:
+                return {}, 0
+            cur.execute("SELECT word, ndoc FROM fts_term_df WHERE word = ANY(%s);", (list(words),))
+            df = dict(cur.fetchall())
+            cur.execute("SELECT reltuples::bigint FROM pg_class WHERE relname = 'job_postings';")
+            return df, int(cur.fetchone()[0])
+    finally:
+        conn.close()
 
 
 # --------------------------------------------------------------------------

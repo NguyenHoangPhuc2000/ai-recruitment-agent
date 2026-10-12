@@ -176,7 +176,10 @@ function renderResult(run) {
   void list.offsetWidth;
   list.classList.add("reveal");
 
-  $("run-meta").textContent = `Xử lý trong ${vn(run.seconds)} giây. Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.`;
+  const tok = r.token_usage || {};
+  const nTok = (tok.prompt_tokens || 0) + (tok.completion_tokens || 0);
+  $("run-meta").textContent = `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
+    + "Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.";
   $("run-meta").hidden = false;
   $("results").focus();
 }

@@ -17,6 +17,8 @@ khi JD chứa nhiều mã công nghệ/tên riêng mà 'english' dictionary có
 thể biến dạng không mong muốn.
 """
 
+import math
+import os
 import re
 
 from psycopg2 import sql
@@ -164,14 +166,37 @@ def _select_top_words_for_or_query(
     return [w for w in seen_order if w in top_keys]
 
 
-def build_or_tsquery(text: str) -> str:
+def _select_idf_words(words: list[str], max_words: int = _MAX_OR_QUERY_WORDS,
+                      max_df: float = 0.10, min_ndoc: int = 5) -> list[str] | None:
+    """Chọn từ theo TF·IDF trên kho job (bảng fts_term_df, db.rebuild_term_df): bỏ từ có trong > max_df số job
+    (từ phổ biến làm OR khớp gần hết bảng) và từ < min_ndoc job (tên riêng, lỗi OCR, email).
+    None nếu chưa có bảng fts_term_df -> nơi gọi dùng cách chọn theo tần suất cũ."""
+    from db import fetch_term_df
+
+    counts: dict[str, int] = {}
+    for w in words:
+        counts[w.lower()] = counts.get(w.lower(), 0) + 1
+    df, n = fetch_term_df(counts)
+    if not n:
+        return None
+    keep = {w: c * math.log(n / df[w]) for w, c in counts.items()
+            if w in df and min_ndoc <= df[w] <= max_df * n}
+    return sorted(keep, key=keep.get, reverse=True)[:max_words]
+
+
+def build_or_tsquery(text: str, terms: str | None = None) -> str:
     """Text tự do (JD, CV...) -> chuỗi to_tsquery dạng OR "w1 | w2 | ...": tách từ an toàn, bỏ stop word
     tiếng Anh, giữ tối đa _MAX_OR_QUERY_WORDS từ nổi bật. Dùng chung cho sparse_search_top_k() và nhánh
-    keyword của search.weighted_hybrid_search_top_k() để 2 nơi không lệch nhau."""
+    keyword của search.weighted_hybrid_search_top_k() để 2 nơi không lệch nhau.
+    terms: "idf" (mặc định, env KEYWORD_TERMS) = từ hiếm theo TF·IDF; "tf" = cách cũ, tần suất trong query."""
     raw_words = _extract_safe_words((text or "").replace(",", " "))
     words = [w for w in raw_words if len(w) > 1 and w.lower() not in STOP_WORDS]
     if not words:
         words = raw_words or ["job"]
+    if (terms or os.getenv("KEYWORD_TERMS", "idf")) == "idf":
+        chosen = _select_idf_words(words)
+        if chosen:
+            return " | ".join(chosen)
     return " | ".join(_select_top_words_for_or_query(words))
 
 
