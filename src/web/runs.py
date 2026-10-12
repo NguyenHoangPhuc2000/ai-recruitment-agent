@@ -239,6 +239,11 @@ def warm_up() -> None:
                 encode_query("warm up")
                 _cross_encoder()
                 _ocr_engine()
+                # Nạp trang bảng / index job_postings vào cache Postgres: container DB vừa khởi động thì lượt tìm
+                # đầu tiên đọc đĩa lạnh và vượt statement_timeout 30 s (đo trong Docker 2026-10-13)
+                from search import weighted_hybrid_search_top_k
+
+                weighted_hybrid_search_top_k("customer service manager with sales experience", k=10)
                 print(f"[web] nạp sẵn model xong ({time.perf_counter() - t:.0f}s)")
             except Exception as e:
                 print(f"[web] nạp sẵn model lỗi ({type(e).__name__}: {e}) — lượt đầu sẽ tự nạp")

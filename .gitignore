@@ -63,3 +63,6 @@ htmlcov/
 **/*.md
 # CV ảnh tổng hợp cho eval OCR (tái tạo: python -m parsers.cv_ocr.synth_cvs)
 src/parsers/Eval/cv_synth/
+
+# Wheel Linux cho Docker build offline (3 GB) — tạo lại theo docker/README.md
+docker/wheels/

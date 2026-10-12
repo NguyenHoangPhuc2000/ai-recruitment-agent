@@ -1,46 +1,70 @@
-version: '3.8'
+# Agent gợi ý việc làm CV -> Job (FA26AI45).
+#   docker compose up -d --build      -> web http://localhost:8000
+# Cần trên máy host: Ollama đang chạy với model qwen2.5:3b (`ollama pull qwen2.5:3b`), Docker Desktop có GPU NVIDIA (WSL2).
+# Model HuggingFace (bge-m3, bge-reranker-v2-m3) dùng chung cache của host (HF_CACHE) để không tải lại ~4,5 GB.
 
 services:
-  # 1. Ứng dụng chính (AI Recruitment Agent)
+  # 1. Web app + Agent (FastAPI, LangGraph)
   app:
     build:
       context: .
       dockerfile: Dockerfile
+    image: ai-recruitment-agent:cv2job
     container_name: ai_recruitment_agent
-    restart: always
+    restart: unless-stopped
     ports:
       - "8000:8000"
-    environment:
-      - DATABASE_URL=postgresql://postgres:postgres_pass@db:5432/recruitment_db
-      - VECTOR_DB_HOST=vector-db
-      - VECTOR_DB_PORT=6333
     env_file:
-      - .env
-    volumes:
-      - ./data:/app/data
-    depends_on:
-      - db
-      - vector-db
-
-  # 2. Cơ sở dữ liệu quan hệ (PostgreSQL)
-  db:
-    image: postgres:15-alpine
-    container_name: recruitment_postgres
-    restart: always
+      - .env                       # DB_USER, DB_PASSWORD, EMBEDDING_DEVICE, ...
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres_pass
-      POSTGRES_DB: recruitment_db
-    ports:
-      - "5432:5432"
+      DB_HOST: db                  # ghi đè 127.0.0.1 của .env (chạy ngoài Docker)
+      DB_PORT: "5432"
+      DB_NAME: cv_matching
+      OLLAMA_URL: http://host.docker.internal:11434/api/generate
+      PORT: "8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Ollama trên host
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ${HF_CACHE:-~/.cache/huggingface}:/root/.cache/huggingface
+      - ./logs:/app/logs           # logs/web_runs (kết quả + bản hồ sơ người dùng sửa), agent_runs.jsonl dự phòng
+      - ./data/cache:/app/data/cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      db:
+        condition: service_healthy
 
-  # 3. Vector Database (Ví dụ dùng Qdrant cho Embeddings & Vector Search)
+  # 2. PostgreSQL 16 + pgvector: job_postings (94.440 job, embedding bge-m3, FTS, job_skills), agent_runs
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: cvmatching_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: cv_matching
+    ports:
+      - "5432:5432"                # cho script eval / ingest chạy trên host
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d cv_matching"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 3. Qdrant: index CV cho chiều JD -> CV (src/embeddings/cv_search, tuning HNSW). Agent CV -> Job dùng pgvector.
+  #    Bật khi cần: docker compose --profile qdrant up -d
   vector-db:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.19.2
     container_name: recruitment_qdrant
-    restart: always
+    restart: unless-stopped
+    profiles: ["qdrant"]
     ports:
       - "6333:6333"
       - "6334:6334"
@@ -48,5 +72,7 @@ services:
       - qdrant_data:/qdrant/storage
 
 volumes:
-  postgres_data:
+  pgdata:
+    external: true                 # volume có sẵn dữ liệu job (tạo bởi container postgres-vector trước đây)
   qdrant_data:
+    name: ai-recruitment-agent_qdrant_data

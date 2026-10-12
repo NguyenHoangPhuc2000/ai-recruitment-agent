@@ -30,13 +30,14 @@ bằng Pydantic, chưa retry — những phần này để lại cho vòng lặp
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Any, Dict, List
 
 import requests
 
-LOCAL_LLM_URL = "http://localhost:11434/api/generate"
+LOCAL_LLM_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")  # Docker: host.docker.internal
 LOCAL_LLM_MODEL = "qwen2.5:3b"  # doi tu qwen2.5:latest (7b, 5.1GB) -> 3b (~2GB)
                                  # vi GPU chi co 4GB VRAM, ban 7b bi Ollama chia
                                  # 55%/45% CPU/GPU (xem 'ollama ps') -> cham bat

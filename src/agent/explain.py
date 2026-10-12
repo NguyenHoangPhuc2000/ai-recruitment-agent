@@ -43,7 +43,7 @@ def _ensure_paths() -> None:
     """db.py / embedding.py nằm ở src/embeddings và import kiểu phẳng; agent.nodes thiết lập sys.path đó.
     Gọi trước các import đó để explain.py dùng độc lập (ngoài graph) cũng chạy."""
     import agent.nodes  # noqa: F401
-_URL = "http://localhost:11434/api/generate"
+_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")  # Docker: host.docker.internal
 _TIMEOUT = 180
 
 _JOB_SKILLS_PROMPT = """Extract the skills, tools, certifications and qualifications REQUIRED by this job posting.
