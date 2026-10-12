@@ -7,8 +7,8 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
                   → Qwen trích JSON {name, email, phone, title, years_experience, education, skills}
   retrieve_jobs → embeddings/search.py::weighted_hybrid_search_top_k() trên bảng job_postings (pgvector + FTS)
   rank_jobs     → giữ thứ tự hybrid; gắn cảnh báo nếu cv_guard đánh giá CV high/critical
-  explain_jobs  → kỹ năng khớp = bằng chứng (kỹ năng CV có trong mô tả job); Qwen gọi 1 lần/job liệt kê kỹ năng thiếu;
-                  kỹ năng "thiếu" phải có trong JD và không có trong CV; câu lý do dựng từ bằng chứng; token thật từ Ollama.
+  explain_jobs  → agent/explain.py: LLM (qwen3:4b) trích kỹ năng job (cache theo job_id), code so khớp với CV
+                  (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
                   LLM lỗi -> giải thích rule-based.
   log_to_db     → nodes.db_logging_node (bảng agent_runs, mode = "cv_to_job")
 """
@@ -95,6 +95,7 @@ def rank_jobs_node(state: AgentState) -> Dict:
 # --------------------------------------------------------------------------
 # 4. Explain
 # --------------------------------------------------------------------------
+# Cách cũ (E0, commit 85e0d38) — giữ lại để agent/Eval/eval_explain.py so sánh.
 _EXPLAIN_PROMPT = """You are a career advisor. {notice}
 
 Candidate profile (extracted from the CV):
@@ -149,38 +150,27 @@ def _reason(job: Dict, cv: Dict, matched: List[str], missing: List[str], n_cv_sk
 
 
 def explain_jobs_node(state: AgentState) -> Dict:
-    """Kỹ năng khớp = bằng chứng trong văn bản job; Qwen (1 lần/job) chỉ liệt kê kỹ năng job yêu cầu mà CV thiếu,
-    lọc lại: phải xuất hiện trong mô tả job và không có trong CV. Câu lý do dựng từ bằng chứng (_reason)."""
+    """agent/explain.py: LLM (mặc định qwen3:4b, env CV2JOB_LLM) trích kỹ năng job (cache theo job_id),
+    code so khớp với CV (nguyên văn / bge-m3) -> khớp & thiếu không thể mâu thuẫn; lý do = câu mẫu từ bằng chứng
+    hoặc LLM diễn đạt nếu CV2JOB_VERBALIZE=1. So sánh với cách cũ (E0, các hàm ở trên): agent/Eval/eval_explain.py."""
     print("[CV->Job 4] Explaining recommendations...")
-    from security.cv_guard import wrap_untrusted
+    from agent.explain import DEFAULT_MODEL, explain_jobs
 
     cv = state.get("parsed_cv") or {}
-    cv_skills = [s for s in cv.get("skills") or [] if s]
-    cv_block = wrap_untrusted(f"Title: {cv.get('title', '')}\nYears of experience: {cv.get('years_experience')}\n"
-                              f"Education: {cv.get('education', '')}\nSkills: {', '.join(cv_skills)}")
-    cv_text = state.get("cv_clean_text", "")
     tokens = dict(state.get("token_usage") or {"prompt_tokens": 0, "completion_tokens": 0})
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
+    jobs = state.get("ranked_jobs") or []
+    results = explain_jobs(jobs, cv, state.get("cv_clean_text", ""))
 
-    report, n_llm = [], 0
-    for j in state.get("ranked_jobs") or []:
-        text = f"{j.get('title', '')} {j.get('description', '')}"
-        matched = _matched_skills(j, cv_skills)
-        try:
-            out, t = _llm_explain_one(cv_block, j, matched)
-            for key, val in t.items():
-                tokens[key] = tokens.get(key, 0) + val
-            missing = [str(s) for s in out.get("missing_skills") or []
-                       if _has(str(s), text) and not _has(str(s), cv_text) and str(s) not in matched][:5]
-            n_llm += 1
-        except Exception as e:
-            print(f"[CV->Job 4] LLM lỗi với job {j['job_id']} ({type(e).__name__}: {e}) — bỏ qua kỹ năng thiếu")
-            missing = []
-        reason = _reason(j, cv, matched, missing, len(cv_skills))
-        if level in _DEMOTE_LEVELS:
-            reason += f" (CẢNH BÁO cv_guard: CV mức {level})"
+    report = []
+    for j, r in zip(jobs, results):
+        for key, val in r["tokens"].items():
+            tokens[key] = tokens.get(key, 0) + val
+        reason = r["reason"] + (f" (CẢNH BÁO cv_guard: CV mức {level})" if level in _DEMOTE_LEVELS else "")
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),
-                       "matched_skills": matched, "missing_skills": missing, "reason": reason})
+                       "job_skills": r["job_skills"], "matched_skills": r["matched_skills"],
+                       "match_evidence": r["match_evidence"], "missing_skills": r["missing_skills"], "reason": reason})
+    n_fb = sum(r["method"] != "llm" for r in results)
     return {"final_ranking_report": report, "token_usage": tokens,
-            "execution_logs": _log(state, f"Explained {len(report)} job ({n_llm} via LLM, {len(report) - n_llm} rule-based)")}
+            "execution_logs": _log(state, f"Explained {len(report)} job (model={DEFAULT_MODEL}, {n_fb} fallback)")}

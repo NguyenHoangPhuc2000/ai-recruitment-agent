@@ -1,0 +1,238 @@
+"""
+explain.py
+-----------
+Giải thích gợi ý việc làm (CV -> Job) theo kiểu "LLM trích, code suy luận":
+
+  1. extract_job_skills : LLM chỉ trích danh sách kỹ năng/yêu cầu của JOB (việc giống JD parser, model nhỏ làm tốt).
+  2. SkillMatcher        : so từng kỹ năng job với CV — khớp nếu (a) có nguyên văn trong CV, hoặc
+                           (b) cosine bge-m3 với một kỹ năng trong CV >= threshold. Còn lại = thiếu.
+                           "Khớp" và "thiếu" do code tính nên không thể mâu thuẫn nhau.
+  3. verbalize           : (tuỳ chọn) LLM viết 1 câu tiếng Việt CHỈ từ các dữ kiện đã kiểm ở bước 1-2.
+
+Lý do thiết kế: chạy thật cho thấy qwen2.5:3b khi tự so CV với JD đã gọi kỹ năng ứng viên có là "thiếu".
+So sánh các cách ở agent/Eval/eval_explain.py.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import requests
+
+DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen3:4b")
+MATCH_THRESHOLD = 0.72      # cosine bge-m3 giữa 2 cụm kỹ năng ngắn
+MAX_JOB_CHARS = 2500
+# Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
+JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
+_cache_lock = threading.Lock()
+_cache: Optional[Dict[str, List[str]]] = None
+_URL = "http://localhost:11434/api/generate"
+_TIMEOUT = 180
+
+_JOB_SKILLS_PROMPT = """Extract the skills, tools, certifications and qualifications REQUIRED by this job posting.
+Use short names of 1-4 words (e.g. "Excel", "GAAP", "Forklift certification", "Bachelor degree").
+At most 12 items, most important first. Return ONLY JSON: {{"required_skills": ["...", "..."]}}
+
+Job: {title}
+{description}
+
+JSON:"""
+
+_VERBALIZE_PROMPT = """Bạn là cố vấn nghề nghiệp. Viết MỘT câu tiếng Việt (tối đa 40 từ) giải thích vì sao công việc này
+phù hợp hoặc chưa phù hợp với ứng viên. CHỈ dùng các dữ kiện dưới đây, không thêm kỹ năng nào khác.
+
+Công việc: {title} ({experience})
+Ứng viên: {cv_title}, {years} năm kinh nghiệm
+Kỹ năng ứng viên ĐÃ CÓ mà công việc cần: {matched}
+Kỹ năng công việc cần mà ứng viên CHƯA THỂ HIỆN: {missing}
+
+Trả về JSON: {{"summary": "..."}}"""
+
+
+def _has(term: str, text: str) -> bool:
+    return bool(term) and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
+
+
+def llm_json(prompt: str, model: str = DEFAULT_MODEL, num_ctx: int = 4096) -> Tuple[Dict, Dict[str, int], float]:
+    """Gọi Ollama ở chế độ JSON. Qwen3: tắt "thinking" (nhanh hơn nhiều, bài toán trích xuất không cần)."""
+    from parsers.jd_parser import _extract_json
+
+    t0 = time.perf_counter()
+    payload = {"model": model, "prompt": prompt, "stream": False, "format": "json",
+               "options": {"temperature": 0, "num_ctx": num_ctx}}
+    if model.startswith("qwen3"):
+        payload["think"] = False
+    r = requests.post(_URL, json=payload, timeout=_TIMEOUT)
+    r.raise_for_status()
+    body = r.json()
+    tokens = {"prompt_tokens": int(body.get("prompt_eval_count", 0)), "completion_tokens": int(body.get("eval_count", 0))}
+    return _extract_json(body.get("response", "")), tokens, time.perf_counter() - t0
+
+
+def _load_cache() -> Dict[str, List[str]]:
+    global _cache
+    if _cache is None:
+        _cache = {}
+        if JOB_SKILLS_CACHE.exists():
+            for line in JOB_SKILLS_CACHE.open(encoding="utf-8"):
+                d = json.loads(line)
+                _cache[d["key"]] = d["skills"]
+    return _cache
+
+
+def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float, bool]:
+    """(skills, tokens, giây, hit). Ghi cache jsonl append-only."""
+    key = f"{model}|{job.get('job_id')}"
+    with _cache_lock:
+        hit = _load_cache().get(key)
+    if hit is not None:
+        return hit, {"prompt_tokens": 0, "completion_tokens": 0}, 0.0, True
+    skills, tokens, sec = extract_job_skills(job, model)
+    with _cache_lock:
+        _cache[key] = skills
+        JOB_SKILLS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"key": key, "skills": skills}, ensure_ascii=False) + "\n")
+    return skills, tokens, sec, False
+
+
+def extract_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float]:
+    out, tokens, sec = llm_json(_JOB_SKILLS_PROMPT.format(
+        title=job.get("title", ""), description=(job.get("description") or "")[:MAX_JOB_CHARS]), model)
+    skills, seen = [], set()
+    for s in out.get("required_skills") or []:
+        s = str(s).strip(" .;:-")
+        if s and len(s) <= 60 and s.lower() not in seen:
+            seen.add(s.lower())
+            skills.append(s)
+    return skills[:12], tokens, sec
+
+
+class SkillMatcher:
+    """So kỹ năng job với CV: nguyên văn trong text CV, hoặc gần nghĩa (bge-m3) với một kỹ năng trong CV."""
+
+    def __init__(self, threshold: float = MATCH_THRESHOLD):
+        self.threshold = threshold
+
+    @staticmethod
+    @lru_cache(maxsize=1)
+    def _model():
+        from embedding import get_model  # src/embeddings/embedding.py (bge-m3, dùng chung với search.py)
+
+        return get_model()
+
+    def encode(self, phrases: List[str]) -> np.ndarray:
+        if not phrases:
+            return np.zeros((0, 1), dtype=np.float32)
+        return np.asarray(self._model().encode(phrases, normalize_embeddings=True, show_progress_bar=False),
+                          dtype=np.float32)
+
+    def match(self, job_skills: List[str], cv_skills: List[str], cv_text: str,
+              emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
+        """{'matched': [(job_skill, bằng_chứng)], 'missing': [job_skill]}.
+        cv_skills nên gồm cả chức danh và học vấn của CV (xem cv_phrases) để "Bachelor degree" không bị báo thiếu."""
+        matched, missing = [], []
+        if emb is not None:  # embedding đã tính sẵn theo lô (explain_jobs)
+            J = np.stack([emb[s] for s in job_skills]) if job_skills else np.zeros((0, 1), dtype=np.float32)
+            C = np.stack([emb[s] for s in cv_skills]) if cv_skills else np.zeros((0, 1), dtype=np.float32)
+        else:
+            J, C = self.encode(job_skills), self.encode(cv_skills)
+        sims = J @ C.T if len(cv_skills) and len(job_skills) else np.zeros((len(job_skills), 0))
+        for i, s in enumerate(job_skills):
+            if _has(s, cv_text):
+                matched.append((s, "nguyên văn trong CV"))
+            elif sims.shape[1] and sims[i].max() >= self.threshold:
+                matched.append((s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
+            else:
+                missing.append(s)
+        return {"matched": matched, "missing": missing}
+
+
+def cv_phrases(cv: Dict) -> List[str]:
+    """Các cụm đại diện CV để so nghĩa: kỹ năng + chức danh + học vấn."""
+    out = [str(s) for s in cv.get("skills") or [] if str(s).strip()]
+    out += [str(cv[k]) for k in ("title", "education") if str(cv.get(k) or "").strip()]
+    return out
+
+
+def template_reason(job: Dict, cv: Dict, matched: List[str], missing: List[str]) -> str:
+    n = len(matched) + len(missing)
+    parts = [f"Đáp ứng {len(matched)}/{n} yêu cầu của job" + (f" ({', '.join(matched)})." if matched else ".")]
+    if missing:
+        parts.append(f"Còn thiếu: {', '.join(missing)}.")
+    if job.get("experience"):
+        parts.append(f"Cấp độ job: {job['experience']}; CV: {cv.get('years_experience') or '?'} năm kinh nghiệm.")
+    return " ".join(parts)
+
+
+def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model: str = DEFAULT_MODEL,
+                verbalize: bool = False, use_cache: bool = True, job_skills: Optional[List[str]] = None,
+                emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
+    """Giải thích 1 job. Lỗi LLM ở bước nào thì bước đó rơi về cách đơn giản (ghi trong 'method')."""
+    tokens = {"prompt_tokens": 0, "completion_tokens": 0}
+    t0 = time.perf_counter()
+    method = "llm"
+    if job_skills is None:
+        try:
+            if use_cache:
+                job_skills, t, _, _ = cached_job_skills(job, model)
+            else:
+                job_skills, t, _ = extract_job_skills(job, model)
+            for k in tokens:
+                tokens[k] += t[k]
+        except Exception as e:
+            print(f"[explain] trích kỹ năng job {job.get('job_id')} lỗi ({type(e).__name__}: {e})")
+            job_skills, method = [], "fallback"
+    m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
+    matched = [s for s, _ in m["matched"]]
+    reason = template_reason(job, cv, matched, m["missing"])
+    if verbalize and job_skills:
+        try:
+            out, t, _ = llm_json(_VERBALIZE_PROMPT.format(
+                title=job.get("title", ""), experience=job.get("experience") or "không rõ cấp độ",
+                cv_title=cv.get("title", ""), years=cv.get("years_experience") or "?",
+                matched=", ".join(matched) or "không có", missing=", ".join(m["missing"]) or "không có"), model)
+            for k in tokens:
+                tokens[k] += t[k]
+            if str(out.get("summary") or "").strip():
+                reason = str(out["summary"]).strip()
+        except Exception as e:
+            print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
+    return {"job_skills": job_skills, "matched_skills": matched, "match_evidence": m["matched"],
+            "missing_skills": m["missing"], "reason": reason, "tokens": tokens, "method": method,
+            "latency_s": time.perf_counter() - t0}
+
+
+def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] = None,
+                 verbalize: Optional[bool] = None) -> List[Dict]:
+    """verbalize mặc định theo env CV2JOB_VERBALIZE=1 (thêm 1 lần gọi LLM/job để viết câu tiếng Việt)."""
+    if verbalize is None:
+        verbalize = os.getenv("CV2JOB_VERBALIZE", "0") == "1"
+    model = model or DEFAULT_MODEL
+    matcher = SkillMatcher()
+    # 1) kỹ năng từng job (cache / LLM)  2) encode MỘT lô mọi cụm (CV + mọi job)  3) so khớp từng job
+    pre, toks, methods = [], [], []
+    for j in jobs:
+        try:
+            sk, t, _, _ = cached_job_skills(j, model)
+            pre.append(sk), toks.append(t), methods.append("llm")
+        except Exception as e:
+            print(f"[explain] trích kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
+            pre.append([]), toks.append({"prompt_tokens": 0, "completion_tokens": 0}), methods.append("fallback")
+    phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre for s in sk]))
+    emb = dict(zip(phrases, matcher.encode(phrases)))
+    out = []
+    for j, sk, t, mth in zip(jobs, pre, toks, methods):
+        r = explain_job(j, cv, cv_text, matcher, model, verbalize, job_skills=sk, emb=emb)
+        r["tokens"] = {k: r["tokens"][k] + t[k] for k in t}
+        r["method"] = mth
+        out.append(r)
+    return out
