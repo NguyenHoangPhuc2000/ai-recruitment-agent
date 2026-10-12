@@ -1,0 +1,281 @@
+"""
+eval_rerank.py
+---------------
+Đo bước RERANK + XẾP HẠNG ĐA YẾU TỐ của Agent CV -> Job (đề bài: "Improve job matching accuracy through reranking
+and multi-factor ranking"; baseline "Cross Encoder Reranker") bằng NHÃN FIT THẬT (labeling_cv2job, 20 CV).
+
+Ứng viên: top-10 job của cấu hình Agent hiện tại (query text CV thô, hybrid 0,9/0,1) lấy từ cache
+labeling_cv2job/weights/runs.jsonl (không cần Postgres). Mỗi cách chọn ra top-5:
+  R0_hybrid     : giữ thứ tự hybrid (mốc)
+  R1_crossenc   : BAAI/bge-reranker-v2-m3 (CV 2000 ký tự vs job title + mô tả), max_length 512
+  R2_multifactor: hybrid + độ phủ kỹ năng (agent/explain.py: qwen3:4b trích kỹ năng job, so khớp bge-m3)
+                  + độ khớp cấp độ (số năm KN của CV vs Internship/Entry/Associate/Mid-Senior/Director/Executive)
+  R3_ce_factors : cross-encoder + các yếu tố trên
+Trọng số R2/R3 chọn bằng LEAVE-ONE-CV-OUT (chọn trên 19 CV, áp lên CV còn lại) -> số báo cáo không lạc quan.
+Mỗi yếu tố được chuẩn hoá z-score trong từng CV trước khi cộng.
+
+STAGE (chạy riêng từng process để không tranh RAM/VRAM trên máy 7,4 GB / 4 GB):
+  python -m agent.Eval.eval_rerank --stage ce          # cross-encoder (GPU)
+  python -m agent.Eval.eval_rerank --stage skills      # qwen3:4b + bge-m3 (cache kỹ năng job theo job_id)
+  python -m agent.Eval.eval_rerank --stage eval        # chấm; xuất rerank_supplement.html nếu top-5 còn cặp chưa nhãn
+  python -m agent.Eval.eval_rerank --stage eval --labels a.csv b.csv c.csv
+ĐẦU RA: labeling_cv2job/rerank/{features.jsonl, rerank.md, rerank.json, rerank_supplement.html}
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import itertools
+import json
+import random
+from pathlib import Path
+from typing import Dict, List
+
+import numpy as np
+import pandas as pd
+
+import agent.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/, Eval/)
+
+_HERE = Path(__file__).resolve().parent
+LAB = _HERE / "results" / "labeling_cv2job"
+OUT = LAB / "rerank"
+FEATURES = OUT / "features.jsonl"
+TOP_N, K = 10, 5
+# Khoảng số năm kinh nghiệm hợp lý cho từng cấp độ job (job_postings.experience, LinkedIn).
+LEVEL_YEARS = {"internship": (0, 1), "entry level": (0, 2), "associate": (1, 5), "mid-senior level": (3, 15),
+               "director": (8, 40), "executive": (10, 40)}
+
+
+def load_candidates() -> Dict[str, Dict]:
+    cvs = {c["cv_id"]: c for c in map(json.loads, (_HERE / "cv2job_cvs.jsonl").open(encoding="utf-8"))}
+    out = {}
+    for r in map(json.loads, (LAB / "weights" / "runs.jsonl").open(encoding="utf-8")):
+        if r["query"] == "rawtext" and r["sw"] == 0.9:
+            out[r["cv_id"]] = {"cv": cvs[r["cv_id"]], "jobs": r["jobs"][:TOP_N]}
+    return out
+
+
+def read_labels(paths: List[str]) -> Dict[tuple, int]:
+    lab = {}
+    for p in paths:
+        for r in csv.DictReader(open(p, encoding="utf-8-sig")):
+            if (r.get("label") or "").strip() in ("0", "1", "2"):
+                lab[(str(r["jd_id"]), str(r["cv_id"]))] = int(r["label"])
+    return lab
+
+
+def load_features() -> Dict[tuple, Dict]:
+    feats = {}
+    if FEATURES.exists():
+        for r in map(json.loads, FEATURES.open(encoding="utf-8")):
+            feats.setdefault((r["cv_id"], r["job_id"]), {}).update(r)
+    return feats
+
+
+def save_features(rows: List[Dict]) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    with FEATURES.open("a", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def job_text(j: Dict) -> str:
+    return f"{j['title']}. {(j.get('description') or '')[:2000]}"
+
+
+# --------------------------------------------------------------------------
+# Stages
+# --------------------------------------------------------------------------
+def stage_ce(cands: Dict[str, Dict]) -> None:
+    import torch
+    from sentence_transformers import CrossEncoder
+
+    have = {k for k, v in load_features().items() if "ce" in v}
+    ce = CrossEncoder("BAAI/bge-reranker-v2-m3", max_length=512, device="cuda" if torch.cuda.is_available() else "cpu",
+                      model_kwargs={"torch_dtype": torch.float16} if torch.cuda.is_available() else None)
+    for i, (cid, c) in enumerate(cands.items(), 1):
+        jobs = [j for j in c["jobs"] if (cid, j["job_id"]) not in have]
+        if not jobs:
+            continue
+        scores = ce.predict([(c["cv"]["text"][:2000], job_text(j)) for j in jobs], batch_size=4, show_progress_bar=False)
+        save_features([{"cv_id": cid, "job_id": j["job_id"], "ce": float(s)} for j, s in zip(jobs, scores)])
+        print(f"  ce {i}/{len(cands)}", flush=True)
+
+
+def exp_fit(years, level) -> float:
+    """1 nếu số năm KN nằm trong khoảng của cấp độ job, giảm dần 0,2/năm khi lệch; 0,5 nếu không rõ."""
+    rng = LEVEL_YEARS.get(str(level or "").strip().lower())
+    try:
+        y = float(years)
+    except (TypeError, ValueError):
+        return 0.5
+    if not rng:
+        return 0.5
+    lo, hi = rng
+    dist = lo - y if y < lo else (y - hi if y > hi else 0)
+    return max(0.0, 1 - 0.2 * dist)
+
+
+def stage_skills(cands: Dict[str, Dict]) -> None:
+    from agent.explain import explain_jobs
+
+    # n_job_skills == 0 = lần trước LLM lỗi (vd Ollama 500 khi thiếu RAM) -> tính lại
+    have = {k for k, v in load_features().items() if v.get("n_job_skills", 0) > 0}
+    for i, (cid, c) in enumerate(cands.items(), 1):
+        jobs = [j for j in c["jobs"] if (cid, j["job_id"]) not in have]
+        if not jobs:
+            continue
+        res = explain_jobs(jobs, c["cv"]["parsed"], c["cv"]["text"], verbalize=False)
+        rows = []
+        for j, r in zip(jobs, res):
+            if r["method"] != "llm":
+                continue  # không lưu: để lần chạy sau tính lại
+            n = len(r["matched_skills"]) + len(r["missing_skills"])
+            rows.append({"cv_id": cid, "job_id": j["job_id"], "skill_cov": len(r["matched_skills"]) / n if n else 0.5,
+                         "n_job_skills": n,
+                         "exp_fit": exp_fit(c["cv"]["parsed"].get("years_experience"), j.get("experience"))})
+        save_features(rows)
+        print(f"  skills {i}/{len(cands)}", flush=True)
+
+
+# --------------------------------------------------------------------------
+# Chấm
+# --------------------------------------------------------------------------
+def _z(x: np.ndarray) -> np.ndarray:
+    return (x - x.mean()) / (x.std() + 1e-9)
+
+
+def cv_matrix(cid: str, c: Dict, feats: Dict[tuple, Dict]) -> Dict[str, np.ndarray]:
+    n = len(c["jobs"])
+    get = lambda key, d: np.array([feats.get((cid, j["job_id"]), {}).get(key, d) for j in c["jobs"]], dtype=float)
+    return {"hybrid": _z(np.arange(n, 0, -1, dtype=float)), "ce": _z(get("ce", 0.0)),
+            "skill": _z(get("skill_cov", 0.5)), "exp": _z(get("exp_fit", 0.5))}
+
+
+def rank_ids(c: Dict, m: Dict[str, np.ndarray], w: Dict[str, float]) -> List[str]:
+    score = sum(w.get(k, 0.0) * v for k, v in m.items())
+    order = np.argsort(-score, kind="stable")  # hoà điểm -> giữ thứ tự hybrid
+    return [c["jobs"][i]["job_id"] for i in order[:K]]
+
+
+def metrics(ranked: List[str], cid: str, labels: Dict[tuple, int], thr: int) -> Dict[str, float]:
+    gains = [labels.get((cid, j), 0) for j in ranked]
+    rel = [g >= thr for g in gains]
+    ideal = sorted([g for (c, _), g in labels.items() if c == cid], reverse=True)[:K]
+    dcg = sum((2 ** g - 1) / np.log2(i + 2) for i, g in enumerate(gains))
+    idcg = sum((2 ** g - 1) / np.log2(i + 2) for i, g in enumerate(ideal))
+    return {"p@5": sum(rel) / K, "mrr": next((1 / (i + 1) for i, r in enumerate(rel) if r), 0.0),
+            "ndcg@5": dcg / idcg if idcg else 0.0, "hit@5": float(any(rel)),
+            "judged@5": sum((cid, j) in labels for j in ranked) / K}
+
+
+GRIDS = {
+    "R0_hybrid": [{"hybrid": 1.0}],
+    "R1_crossenc": [{"ce": 1.0}],
+    "R2_multifactor": [{"hybrid": 1.0, "skill": s, "exp": e} for s, e in itertools.product([0, .25, .5, 1, 2], [0, .25, .5, 1])],
+    "R3_ce_factors": [{"hybrid": h, "ce": c, "skill": s, "exp": e}
+                      for h, c, s, e in itertools.product([0, 1], [.5, 1, 2], [0, .5, 1], [0, .5, 1])],
+}
+
+
+def stage_eval(cands: Dict[str, Dict], labels: Dict[tuple, int], n_boot: int, seed: int) -> None:
+    feats = load_features()
+    mats = {cid: cv_matrix(cid, c, feats) for cid, c in cands.items()}
+    cids = sorted(cands)
+    picked: Dict[str, Dict[str, List[str]]] = {}  # method -> cv -> top5
+    chosen: Dict[str, List[Dict]] = {}
+    for name, grid in GRIDS.items():
+        picked[name], chosen[name] = {}, []
+        for held in cids:  # leave-one-CV-out
+            train = [c for c in cids if c != held]
+            best = max(grid, key=lambda w: np.mean([metrics(rank_ids(cands[c], mats[c], w), c, labels, 1)["ndcg@5"]
+                                                    for c in train]))
+            picked[name][held] = rank_ids(cands[held], mats[held], best)
+            chosen[name].append(best)
+
+    rng = np.random.RandomState(seed)
+    idx = rng.randint(0, len(cids), size=(n_boot, len(cids)))
+    rows = []
+    for thr in (1, 2):
+        base = {c: metrics(picked["R0_hybrid"][c], c, labels, thr) for c in cids}
+        for name in GRIDS:
+            per = {c: metrics(picked[name][c], c, labels, thr) for c in cids}
+            row = {"method": name, "thr": thr}
+            for m in ("p@5", "mrr", "ndcg@5", "hit@5", "judged@5"):
+                row[m] = np.mean([per[c][m] for c in cids])
+            for m in ("p@5", "ndcg@5"):
+                d = np.array([per[c][m] - base[c][m] for c in cids])
+                lo, hi = np.percentile(d[idx].mean(axis=1), [2.5, 97.5])
+                row[f"Δ{m}"] = d.mean()
+                row[f"Δ{m}_ci"] = f"[{lo:+.3f}, {hi:+.3f}]"
+            rows.append(row)
+    table = pd.DataFrame(rows)
+    OUT.mkdir(parents=True, exist_ok=True)
+    table.to_json(OUT / "rerank.json", orient="records", force_ascii=False, indent=1)
+    wsum = {n: pd.DataFrame(ws).mode().iloc[0].to_dict() for n, ws in chosen.items()}
+    md = [f"# Rerank / xếp hạng đa yếu tố CV -> Job ({len(cids)} CV, {len(labels)} nhãn, top-{TOP_N} -> top-{K})\n",
+          "Trọng số R2/R3 chọn leave-one-CV-out theo nDCG@5 (ngưỡng >= 1). Job chưa nhãn tính là không phù hợp.\n"]
+    for thr, g in table.groupby("thr"):
+        md.append(f"\n## Ngưỡng phù hợp: nhãn >= {thr}\n\n" + g.drop(columns="thr").round(3).to_markdown(index=False))
+    md.append("\n\n## Trọng số được chọn nhiều nhất (LOO)\n\n" + "\n".join(f"- {n}: {w}" for n, w in wsum.items()))
+    (OUT / "rerank.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    pd.set_option("display.width", 220)
+    print(table.round(3).to_string(index=False))
+    print("\nTrọng số LOO hay chọn:", json.dumps(wsum, ensure_ascii=False))
+
+    # Cặp chưa nhãn trong top-5 của bất kỳ cách nào (kể cả mọi trọng số trong lưới) -> gán bổ sung
+    need: Dict[str, set] = {}
+    for name, grid in GRIDS.items():
+        for w in grid:
+            for c in cids:
+                for j in rank_ids(cands[c], mats[c], w):
+                    if (c, j) not in labels:
+                        need.setdefault(c, set()).add(j)
+    n = sum(len(v) for v in need.values())
+    if n:
+        write_supplement(cands, need, seed)
+    print(f"\nCặp chưa nhãn trong top-5 (mọi cách, mọi trọng số): {n}")
+
+
+def write_supplement(cands: Dict[str, Dict], need: Dict[str, set], seed: int) -> None:
+    from agent.Eval.make_cv2job_label_sheet import html_template
+    from agent.Eval.make_cv2job_label_sheet import job_text as show_job
+
+    rng = random.Random(seed)
+    items = []
+    for cid, ids in need.items():
+        ids = sorted(ids)
+        rng.shuffle(ids)
+        jobs = {j["job_id"]: j for j in cands[cid]["jobs"]}
+        cv = cands[cid]["cv"]
+        items.append({"jd_id": cid, "title": cv["parsed"].get("title") or "CV", "text": cv["text"][:6000],
+                      "items": [{"cv_id": jid, "text": show_job(jobs[jid], 6000)} for jid in ids]})
+    rng.shuffle(items)
+    n = sum(len(v) for v in need.values())
+    data = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
+    html = (html_template().replace("__DATA__", data).replace("__RUNID__", f"cv2job-rerank-{seed}-{n}")
+            .replace("__TITLE__", "Gán nhãn bổ sung CV -> Job (rerank)"))
+    (OUT / "rerank_supplement.html").write_text(html, encoding="utf-8")
+    print(f"-> {OUT / 'rerank_supplement.html'}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Đo rerank / xếp hạng đa yếu tố CV -> Job bằng nhãn fit thật")
+    ap.add_argument("--stage", choices=["ce", "skills", "eval"], required=True)
+    ap.add_argument("--labels", nargs="+", default=[str(LAB / "fit_labels.csv"),
+                                                    str(LAB / "weights" / "fit_labels_supplement.csv")])
+    ap.add_argument("--bootstrap", type=int, default=5000)
+    ap.add_argument("--seed", type=int, default=42)
+    a = ap.parse_args()
+    cands = load_candidates()
+    if a.stage == "ce":
+        stage_ce(cands)
+    elif a.stage == "skills":
+        stage_skills(cands)
+    else:
+        stage_eval(cands, read_labels(a.labels), a.bootstrap, a.seed)
+
+
+if __name__ == "__main__":
+    main()
