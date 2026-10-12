@@ -20,6 +20,7 @@ class AgentState(TypedDict, total=False):
     # Trung gian cv_to_job
     parsed_cv: Dict[str, Any]        # cv_parser: name, email, phone, title, years_experience, education, skills
     cv_clean_text: str               # text CV đã lọc chữ ẩn / OCR
+    cv_meta: Dict[str, Any]          # source (text_layer|ocr|text), method (llm|fallback), years_source
     retrieved_jobs: List[Dict]       # search.py trên job_postings
     ranked_jobs: List[Dict]
 

@@ -50,6 +50,7 @@ def parse_cv_node(state: AgentState) -> Dict:
         return {"parsed_cv": {}, "execution_logs": _log(state, f"cv_parser lỗi: {type(e).__name__}: {e}")}
     integ = res["integrity"]
     return {"parsed_cv": res["fields"], "cv_clean_text": res["text"], "cv_integrity": {"input_cv": integ},
+            "cv_meta": {"source": res["source"], "method": res["method"], "years_source": res.get("years_source")},
             "execution_logs": _log(state, f"Parsed CV (source={res['source']}, method={res['method']}, "
                                           f"cv_guard={integ.get('level')})")}
 

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Việc làm hợp với CV của bạn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#results">Bỏ qua tới kết quả</a>
+
+  <header class="masthead">
+    <h1>Việc làm hợp với CV của bạn</h1>
+    <p class="lede">Tải CV lên. Hệ thống đọc hồ sơ, tìm trong 94.440 tin tuyển dụng và cho biết với từng việc bạn đã đáp ứng yêu cầu nào, còn thiếu yêu cầu nào.</p>
+  </header>
+
+  <main class="layout">
+    <aside class="profile" aria-labelledby="profile-title">
+      <h2 id="profile-title">Hồ sơ của bạn</h2>
+
+      <form id="upload" class="drop" novalidate>
+        <input id="file" name="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden">
+        <label for="file" class="drop-target" id="drop-target">
+          <span class="drop-main">Chọn hoặc thả CV vào đây</span>
+          <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB</span>
+        </label>
+        <p class="file-name" id="file-name" hidden></p>
+        <button type="submit" class="primary" id="submit" disabled>Tìm việc phù hợp</button>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+      </form>
+
+      <section id="cv" class="cv" hidden aria-live="polite">
+        <p class="cv-name" id="cv-name"></p>
+        <p class="cv-title" id="cv-title"></p>
+        <dl class="facts">
+          <div><dt>Kinh nghiệm</dt><dd id="cv-years"></dd></div>
+          <div><dt>Học vấn</dt><dd id="cv-edu"></dd></div>
+          <div><dt>Cách đọc CV</dt><dd id="cv-source"></dd></div>
+          <div><dt>Kiểm tra CV</dt><dd id="cv-guard"></dd></div>
+        </dl>
+        <h3 class="sub">Kỹ năng đọc được</h3>
+        <ul class="tags" id="cv-skills"></ul>
+      </section>
+    </aside>
+
+    <section id="results" class="results" aria-labelledby="results-title" tabindex="-1">
+      <h2 id="results-title">Việc làm phù hợp</h2>
+
+      <div id="empty" class="empty">
+        <p>Kết quả sẽ hiện ở đây: 5 việc làm hợp nhất, mỗi việc kèm danh sách yêu cầu bạn đã đáp ứng và còn thiếu.</p>
+        <figure class="legend" aria-label="Cách đọc dải yêu cầu">
+          <span class="strip strip-demo" aria-hidden="true">
+            <i class="cell met"></i><i class="cell met"></i><i class="cell met"></i><i class="cell"></i><i class="cell"></i>
+          </span>
+          <figcaption>Mỗi ô là một yêu cầu của nhà tuyển dụng. Ô đặc: CV của bạn có. Ô rỗng: chưa thấy trong CV.</figcaption>
+        </figure>
+      </div>
+
+      <ol id="progress" class="progress" hidden aria-live="polite"></ol>
+      <p id="run-error" class="run-error" role="alert" hidden></p>
+      <ol id="jobs" class="jobs" hidden></ol>
+      <p id="run-meta" class="run-meta" hidden></p>
+    </section>
+  </main>
+
+  <template id="job-tpl">
+    <li class="job">
+      <span class="rank"></span>
+      <div class="job-body">
+        <h3 class="job-title"></h3>
+        <p class="job-org"><span class="company"></span><span class="level"></span></p>
+        <div class="fit">
+          <span class="strip" role="img"></span>
+          <span class="fit-text"></span>
+        </div>
+        <button type="button" class="toggle" aria-expanded="false">Xem bằng chứng</button>
+        <div class="evidence" hidden>
+          <div class="ev-col">
+            <h4>Bạn đã có</h4>
+            <ul class="ev-met"></ul>
+          </div>
+          <div class="ev-col">
+            <h4>Còn thiếu</h4>
+            <ul class="ev-missing"></ul>
+          </div>
+          <p class="reason"></p>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+/* Token: giấy xám-xanh, mực xanh đen, xanh chai = đã đáp ứng, mù tạt chỉ cho focus và hạng 1. Không dùng đỏ cho "thiếu". */
+:root {
+  --paper: #F1F3EE;
+  --surface: #FAFBF8;
+  --ink: #1B2722;
+  --ink-2: #58675F;
+  --rule: #C8D0C6;
+  --met: #2D6A55;
+  --met-soft: #DCE8E1;
+  --mustard: #D4A72C;
+  --font: "Be Vietnam Pro", system-ui, sans-serif;
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.75rem;
+  --step-3: 2.75rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--step-0)/1.55 var(--font);
+  font-feature-settings: "tnum" 0;
+}
+[hidden] { display: none !important; }
+h1, h2, h3, h4, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--mustard); outline-offset: 3px; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--surface); padding: 8px 12px; }
+.skip:focus { left: 16px; }
+
+/* ---------- Đầu trang ---------- */
+.masthead {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 56px 24px 32px;
+}
+.masthead h1 {
+  font-size: var(--step-3);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  max-width: 16ch;
+}
+.lede {
+  margin-top: 16px;
+  max-width: 62ch;
+  color: var(--ink-2);
+  font-size: var(--step-1);
+  line-height: 1.5;
+}
+
+/* ---------- Bố cục 2 cột ---------- */
+.layout {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px 80px;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+.profile { position: sticky; top: 24px; }
+.layout h2 {
+  font-size: var(--step-1);
+  font-weight: 600;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 20px;
+}
+
+/* ---------- Tải CV ---------- */
+.drop-target {
+  display: grid;
+  gap: 4px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--ink-2);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.drop-target:hover, .drop.dragging .drop-target { border-color: var(--met); background: var(--met-soft); }
+.drop input:focus-visible + .drop-target { outline: 2px solid var(--mustard); outline-offset: 3px; }
+.drop-main { font-weight: 600; }
+.drop-sub { color: var(--ink-2); font-size: var(--step--1); }
+.file-name { margin-top: 12px; font-size: var(--step--1); color: var(--ink-2); word-break: break-all; }
+.primary {
+  margin-top: 16px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--met);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary:disabled { background: var(--rule); color: var(--ink-2); cursor: not-allowed; }
+.form-error, .run-error { margin-top: 12px; font-size: var(--step--1); color: var(--ink); border-left: 3px solid var(--mustard); padding-left: 10px; }
+
+/* ---------- Hồ sơ đọc được ---------- */
+.cv { margin-top: 32px; }
+.cv-name { font-size: var(--step-1); font-weight: 600; }
+.cv-title { color: var(--ink-2); }
+.facts { margin: 20px 0 0; display: grid; gap: 12px; }
+.facts div { display: grid; gap: 2px; }
+.facts dt { font-size: var(--step--1); color: var(--ink-2); }
+.facts dd { margin: 0; }
+.sub { margin-top: 24px; font-size: var(--step-0); font-weight: 600; }
+.tags { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li {
+  font-size: var(--step--1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--met-soft);
+  color: var(--met);
+}
+
+/* ---------- Kết quả ---------- */
+.results:focus { outline: none; }
+.empty { max-width: 58ch; color: var(--ink-2); }
+.legend { margin: 28px 0 0; display: grid; gap: 10px; }
+.legend figcaption { font-size: var(--step--1); }
+
+/* Dải yêu cầu — yếu tố nhận diện duy nhất của trang */
+.strip { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cell {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+}
+.cell.met { background: var(--met); border-color: var(--met); }
+.strip-demo .cell { width: 22px; height: 22px; }
+
+/* Tiến độ — 5 bước thật của agent, theo thứ tự */
+.progress { display: grid; gap: 14px; counter-reset: step; max-width: 46ch; }
+.progress li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  color: var(--ink-2);
+}
+.progress li::before { content: counter(step); font-variant-numeric: tabular-nums; font-weight: 600; }
+.progress li.running { color: var(--ink); font-weight: 600; }
+.progress li.done { color: var(--ink); }
+.progress .t { font-variant-numeric: tabular-nums; font-size: var(--step--1); color: var(--ink-2); font-weight: 400; }
+.progress-note { margin-top: 20px; font-size: var(--step--1); color: var(--ink-2); max-width: 52ch; }
+
+.jobs { display: grid; gap: 36px; }
+.job {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.job:first-child { border-top: 0; padding-top: 0; }
+.rank {
+  font-size: var(--step-2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--ink-2);
+  align-self: start;
+}
+.job:first-child .rank { color: var(--ink); box-shadow: inset 0 -6px 0 var(--mustard); justify-self: start; padding: 0 2px; }
+.job-title { font-size: var(--step-1); font-weight: 600; line-height: 1.3; max-width: 52ch; }
+.job-org { margin-top: 4px; color: var(--ink-2); display: flex; flex-wrap: wrap; column-gap: 16px; }
+.fit { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.fit-text { font-weight: 500; }
+.toggle {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--met);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.evidence {
+  margin-top: 16px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border-left: 3px solid var(--met);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 28px;
+}
+.evidence h4 { font-size: var(--step--1); font-weight: 600; margin-bottom: 8px; }
+.evidence li { font-size: var(--step--1); padding: 3px 0 3px 18px; position: relative; }
+.evidence li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 10px; height: 10px; border-radius: 2px; }
+.ev-met li::before { background: var(--met); }
+.ev-missing li::before { border: 1.5px solid var(--ink); }
+.ev-met li .why { display: block; color: var(--ink-2); }
+.reason { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--step--1); max-width: 70ch; }
+.run-meta { margin-top: 40px; font-size: var(--step--1); color: var(--ink-2); max-width: 70ch; }
+
+/* Khoảnh khắc chuyển động duy nhất: dải yêu cầu tô dần khi kết quả xuất hiện */
+@media (prefers-reduced-motion: no-preference) {
+  .jobs.reveal .cell.met { animation: fill 420ms ease-out both; animation-delay: calc(var(--i) * 45ms + var(--j) * 120ms); }
+  @keyframes fill { from { background: transparent; } to { background: var(--met); } }
+}
+
+@media (max-width: 900px) {
+  .masthead { padding: 32px 16px 24px; }
+  .masthead h1 { font-size: var(--step-2); }
+  .lede { font-size: var(--step-0); }
+  .layout { grid-template-columns: 1fr; gap: 40px; padding: 0 16px 64px; }
+  .profile { position: static; }
+  .job { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }
+  .evidence { grid-template-columns: 1fr; padding: 16px; }
+}
