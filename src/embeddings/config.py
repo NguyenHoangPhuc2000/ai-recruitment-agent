@@ -65,8 +65,8 @@ class Settings:
     semantic_weight: float
     keyword_weight: float
     # Số cụm ivfflat quét mỗi truy vấn (pgvector mặc định 1). lists=94: probes=1 chỉ quét ~1% bảng,
-    # recall@100 so với tìm chính xác 0,16–0,93 (8 CV mẫu); probes=10 -> 0,94–1,00, ~0,5 s. Vẫn để mặc định 1
-    # cho tới khi gán nhãn xong cặp mới (nhãn hiện có được pool từ probes=1, xem agent/Eval/eval_search_speed.py).
+    # recall@100 so với tìm chính xác 0,16–0,93 (8 CV mẫu); probes=10 -> 0,94–1,00, ~0,5 s. Nhãn fit (20 CV, +37 cặp
+    # gán bổ sung): P@5 0,83 -> 0,84, MRR 0,835 -> 0,875 (CI chứa 0) -> dùng 10 (agent/Eval/eval_search_speed.py --rescore).
     ivfflat_probes: int
 
     @property
@@ -112,7 +112,7 @@ def load_settings() -> Settings:
         default_top_k=_get_env_int("DEFAULT_TOP_K", 5),
         semantic_weight=_get_env_float("SEMANTIC_WEIGHT", 0.9),
         keyword_weight=_get_env_float("KEYWORD_WEIGHT", 0.1),
-        ivfflat_probes=_get_env_int("IVFFLAT_PROBES", 1),
+        ivfflat_probes=_get_env_int("IVFFLAT_PROBES", 10),
     )
 
 
