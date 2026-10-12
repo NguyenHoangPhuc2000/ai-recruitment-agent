@@ -7,8 +7,8 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
                   → Qwen trích JSON {name, email, phone, title, years_experience, education, skills}
   retrieve_jobs → embeddings/search.py::weighted_hybrid_search_top_k() trên bảng job_postings (pgvector + FTS)
   rank_jobs     → giữ thứ tự hybrid; gắn cảnh báo nếu cv_guard đánh giá CV high/critical
-  explain_jobs  → MỘT lần gọi Qwen cho cả top-K: kỹ năng khớp / thiếu + lý do; token thật từ Ollama.
-                  Kết quả LLM bị kiểm bằng chứng: kỹ năng "khớp" phải có trong CV, "thiếu" phải có trong JD.
+  explain_jobs  → kỹ năng khớp = bằng chứng (kỹ năng CV có trong mô tả job); Qwen gọi 1 lần/job liệt kê kỹ năng thiếu;
+                  kỹ năng "thiếu" phải có trong JD và không có trong CV; câu lý do dựng từ bằng chứng; token thật từ Ollama.
                   LLM lỗi -> giải thích rule-based.
   log_to_db     → nodes.db_logging_node (bảng agent_runs, mode = "cv_to_job")
 """
@@ -100,13 +100,13 @@ _EXPLAIN_PROMPT = """You are a career advisor. {notice}
 Candidate profile (extracted from the CV):
 {cv}
 
-For EACH job below, compare it with the candidate. Return ONLY one JSON object:
-{{"jobs": [{{"job_id": "...", "matched_skills": [skills of the candidate that the job needs],
-            "missing_skills": [up to 5 important skills the job requires that the candidate does not show],
-            "reason": "one sentence on why this job fits or not"}}]}}
+Skills of the candidate that this job mentions (already verified): {matched}
 
-Jobs:
-{jobs}
+Job: {title} at {company}
+{description}
+
+List up to 5 short skill names (1-4 words each) that this job REQUIRES and that are NOT in the candidate profile.
+Return ONLY one JSON object: {{"missing_skills": ["...", "..."]}}
 
 JSON:"""
 
@@ -115,63 +115,72 @@ def _has(term: str, text: str) -> bool:
     return bool(term) and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
 
 
-def _rule_explain(job: Dict, cv_skills: List[str]) -> Dict:
+def _matched_skills(job: Dict, cv_skills: List[str]) -> List[str]:
+    """Bằng chứng: kỹ năng của CV có xuất hiện trong title/mô tả job (không để LLM tự nhận)."""
     text = f"{job.get('title', '')} {job.get('description', '')}"
-    matched = [s for s in cv_skills if _has(s, text)]
-    return {"matched_skills": matched, "missing_skills": [],
-            "reason": f"Khớp {len(matched)}/{len(cv_skills)} kỹ năng của CV trong mô tả công việc."}
+    return [s for s in cv_skills if _has(s, text)]
 
 
-def _llm_explain(parsed_cv: Dict, jobs: List[Dict]) -> tuple[Dict[str, Dict], Dict[str, int]]:
+def _llm_explain_one(cv_block: str, job: Dict, matched: List[str]) -> tuple[Dict, Dict[str, int]]:
+    """Một lần gọi Qwen cho MỘT job: model 3B hay bỏ sót khi phải trả lời cả danh sách job một lúc."""
     from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, LOCAL_LLM_URL, _extract_json
-    from security.cv_guard import UNTRUSTED_NOTICE, wrap_untrusted
+    from security.cv_guard import UNTRUSTED_NOTICE
 
-    cv = wrap_untrusted(f"Title: {parsed_cv.get('title', '')}\nYears of experience: {parsed_cv.get('years_experience')}\n"
-                        f"Education: {parsed_cv.get('education', '')}\nSkills: {', '.join(parsed_cv.get('skills') or [])}")
-    job_txt = "\n\n".join(f"[job_id={j['job_id']}] {j['title']} at {j.get('company', '')}\n"
-                          f"{(j.get('description') or '')[:_MAX_JOB_CHARS_FOR_LLM]}" for j in jobs)
-    r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS * 2, json={
-        "model": LOCAL_LLM_MODEL, "stream": False, "format": "json",
-        "options": {"temperature": 0, "num_ctx": 8192},
-        "prompt": _EXPLAIN_PROMPT.format(notice=UNTRUSTED_NOTICE, cv=cv, jobs=job_txt)})
+    r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS, json={
+        "model": LOCAL_LLM_MODEL, "stream": False, "format": "json", "options": {"temperature": 0, "num_ctx": 4096},
+        "prompt": _EXPLAIN_PROMPT.format(notice=UNTRUSTED_NOTICE, cv=cv_block, matched=", ".join(matched) or "none",
+                                         title=job["title"], company=job.get("company", ""),
+                                         description=(job.get("description") or "")[:_MAX_JOB_CHARS_FOR_LLM])})
     r.raise_for_status()
     body = r.json()
-    items = _extract_json(body.get("response", "")).get("jobs", [])
-    tokens = {"prompt_tokens": int(body.get("prompt_eval_count", 0)), "completion_tokens": int(body.get("eval_count", 0))}
-    return {str(it.get("job_id")): it for it in items if isinstance(it, dict)}, tokens
+    return (_extract_json(body.get("response", "")),
+            {"prompt_tokens": int(body.get("prompt_eval_count", 0)), "completion_tokens": int(body.get("eval_count", 0))})
+
+
+def _reason(job: Dict, cv: Dict, matched: List[str], missing: List[str], n_cv_skills: int) -> str:
+    """Lý do dựng từ bằng chứng. Không để Qwen 3B viết câu lý do: thử nghiệm cho thấy nó nhầm kỹ năng
+    CV không nhắc trong JD thành kỹ năng ứng viên "thiếu" (câu tự mâu thuẫn)."""
+    parts = [f"Khớp {len(matched)}/{n_cv_skills} kỹ năng của CV" + (f" ({', '.join(matched)})." if matched else ".")]
+    if missing:
+        parts.append(f"Job còn yêu cầu: {', '.join(missing)}.")
+    if job.get("experience"):
+        parts.append(f"Cấp độ job: {job['experience']}; CV: {cv.get('years_experience') or '?'} năm kinh nghiệm.")
+    return " ".join(parts)
 
 
 def explain_jobs_node(state: AgentState) -> Dict:
+    """Kỹ năng khớp = bằng chứng trong văn bản job; Qwen (1 lần/job) chỉ liệt kê kỹ năng job yêu cầu mà CV thiếu,
+    lọc lại: phải xuất hiện trong mô tả job và không có trong CV. Câu lý do dựng từ bằng chứng (_reason)."""
     print("[CV->Job 4] Explaining recommendations...")
+    from security.cv_guard import wrap_untrusted
+
     cv = state.get("parsed_cv") or {}
     cv_skills = [s for s in cv.get("skills") or [] if s]
-    jobs = state.get("ranked_jobs") or []
+    cv_block = wrap_untrusted(f"Title: {cv.get('title', '')}\nYears of experience: {cv.get('years_experience')}\n"
+                              f"Education: {cv.get('education', '')}\nSkills: {', '.join(cv_skills)}")
+    cv_text = state.get("cv_clean_text", "")
     tokens = dict(state.get("token_usage") or {"prompt_tokens": 0, "completion_tokens": 0})
-    try:
-        by_id, t = _llm_explain(cv, jobs) if jobs else ({}, {})
-        for key, val in t.items():
-            tokens[key] = tokens.get(key, 0) + val
-        method = "llm"
-    except Exception as e:
-        print(f"[CV->Job 4] LLM lỗi ({type(e).__name__}: {e}) — dùng rule-based")
-        by_id, method = {}, "rule"
-
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
-    report = []
-    for j in jobs:
+
+    report, n_llm = [], 0
+    for j in state.get("ranked_jobs") or []:
         text = f"{j.get('title', '')} {j.get('description', '')}"
-        it = by_id.get(str(j["job_id"]))
-        if it:  # kiểm bằng chứng: không nhận kỹ năng mà CV/JD không hề nhắc
-            matched = [s for s in it.get("matched_skills") or [] if any(_has(s, c) or _has(c, s) for c in cv_skills)]
-            missing = [s for s in it.get("missing_skills") or [] if _has(s, text) and s not in matched]
-            reason = str(it.get("reason") or "")
-        else:
-            rb = _rule_explain(j, cv_skills)
-            matched, missing, reason = rb["matched_skills"], rb["missing_skills"], rb["reason"]
+        matched = _matched_skills(j, cv_skills)
+        try:
+            out, t = _llm_explain_one(cv_block, j, matched)
+            for key, val in t.items():
+                tokens[key] = tokens.get(key, 0) + val
+            missing = [str(s) for s in out.get("missing_skills") or []
+                       if _has(str(s), text) and not _has(str(s), cv_text) and str(s) not in matched][:5]
+            n_llm += 1
+        except Exception as e:
+            print(f"[CV->Job 4] LLM lỗi với job {j['job_id']} ({type(e).__name__}: {e}) — bỏ qua kỹ năng thiếu")
+            missing = []
+        reason = _reason(j, cv, matched, missing, len(cv_skills))
         if level in _DEMOTE_LEVELS:
             reason += f" (CẢNH BÁO cv_guard: CV mức {level})"
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),
                        "matched_skills": matched, "missing_skills": missing, "reason": reason})
     return {"final_ranking_report": report, "token_usage": tokens,
-            "execution_logs": _log(state, f"Explained {len(report)} job ({method})")}
+            "execution_logs": _log(state, f"Explained {len(report)} job ({n_llm} via LLM, {len(report) - n_llm} rule-based)")}
