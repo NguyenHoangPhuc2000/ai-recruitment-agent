@@ -125,6 +125,51 @@ button, input { font: inherit; color: inherit; }
   color: var(--met);
 }
 
+/* ---------- Kiểm tra hồ sơ (human-in-the-loop) ---------- */
+.review { margin-top: 32px; display: grid; gap: 16px; }
+.review-h { font-size: var(--step-1); font-weight: 600; }
+.review-lede, .review-src { font-size: var(--step--1); color: var(--ink-2); }
+.review-lede { margin-top: -8px; }
+.field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.field > span, .field legend { font-size: var(--step--1); font-weight: 600; padding: 0; }
+.field input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--rule);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.field input:focus-visible { border-color: var(--ink); outline-offset: 1px; }
+.field small { font-size: var(--step--1); color: var(--ink-2); }
+.tags.editable { margin-top: 0; }
+.tags.editable li { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.tags.editable button {
+  border: 0;
+  background: none;
+  color: var(--met);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1;
+}
+.tags.editable button:hover { background: var(--surface); }
+.tags.editable li.added { background: var(--surface); outline: 1.5px solid var(--met); }
+.add-skill { display: flex; gap: 8px; margin-top: 4px; }
+.add-skill input { flex: 1; min-width: 0; }
+.add-skill button {
+  padding: 0 14px;
+  border: 1.5px solid var(--met);
+  border-radius: 6px;
+  background: none;
+  color: var(--met);
+  font-weight: 600;
+  cursor: pointer;
+}
+.review .primary { margin-top: 4px; }
+.edited-note { margin-top: 12px; font-size: var(--step--1); color: var(--ink-2); }
+.progress li.waiting { color: var(--ink); font-weight: 600; }
+
 /* ---------- Kết quả ---------- */
 .results:focus { outline: none; }
 .empty { max-width: 58ch; color: var(--ink-2); }

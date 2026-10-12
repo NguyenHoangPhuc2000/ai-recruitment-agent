@@ -3,7 +3,10 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
 
   GET  /                    giao diện (src/web/static)
   POST /api/runs            tải CV (PDF / DOCX / PNG / JPG, <= 10 MB) -> {"run_id"}; agent chạy nền
-  GET  /api/runs/{run_id}   tiến độ từng bước + kết quả khi xong (xem lại được sau khi khởi động lại server)
+  GET  /api/runs/{run_id}   tiến độ từng bước + kết quả khi xong (xem lại được sau khi khởi động lại server);
+                            đọc CV xong -> status "review" + "profile" (hồ sơ máy đọc) chờ người dùng kiểm tra
+  POST /api/runs/{run_id}/confirm   hồ sơ đã sửa {title, years_experience, education, skills} ({} = giữ nguyên)
+                            -> agent chạy tiếp từ retrieve_jobs
   GET  /api/health          trạng thái, có lượt nào đang chạy không
   GET  /docs                Swagger (FastAPI tự sinh)
 
@@ -19,6 +22,8 @@ import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from typing import List, Optional
 
 # Console Windows mặc định cp1252 -> print tiếng Việt trong các node làm hỏng cả lượt chạy
 for _stream in (sys.stdout, sys.stderr):
@@ -76,6 +81,29 @@ def get_run(run_id: str):
     if run is None:
         raise HTTPException(404, "Không tìm thấy lượt chạy này.")
     return run
+
+
+class ProfileEdits(BaseModel):
+    """Hồ sơ người dùng đã kiểm tra; trường bỏ trống (không gửi) = giữ bản máy đọc."""
+    title: Optional[str] = None
+    years_experience: Optional[float] = None
+    education: Optional[str] = None
+    skills: Optional[List[str]] = None
+
+
+@app.post("/api/runs/{run_id}/confirm", status_code=202)
+def confirm_run(run_id: str, edits: ProfileEdits):
+    try:
+        res = runs.confirm(run_id, edits.model_dump(exclude_unset=True))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if res == "not_found":
+        raise HTTPException(404, "Không còn hồ sơ chờ kiểm tra (có thể server vừa khởi động lại). Hãy tải CV lại.")
+    if res == "not_review":
+        raise HTTPException(409, "Lượt này không ở bước kiểm tra hồ sơ.")
+    if res == "busy":
+        raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau ít phút.")
+    return {"run_id": run_id}
 
 
 if __name__ == "__main__":

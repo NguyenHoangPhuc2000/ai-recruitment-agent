@@ -7,6 +7,7 @@ const YEARS_SOURCE = {
   statement: "theo câu trong CV",
   date_ranges: "cộng từ các mốc thời gian làm việc",
   llm: "ước lượng từ CV",
+  user: "theo bạn nhập",
 };
 const vn = (x) => String(x).replace(".", ",");
 const CV_SOURCE = { text_layer: "đọc chữ trong file", ocr: "nhận dạng chữ trong ảnh (OCR)", text: "văn bản" };
@@ -54,6 +55,8 @@ function follow(runId) {
   $("empty").hidden = true;
   $("jobs").hidden = true;
   $("career").hidden = true;
+  $("review").hidden = true;
+  $("cv").hidden = true;
   $("run-error").hidden = true;
   $("run-meta").hidden = true;
   $("progress").hidden = false;
@@ -63,6 +66,7 @@ function follow(runId) {
     if (!res.ok) { showError("Không tìm thấy lượt xử lý này. Hãy tải CV lại."); return; }
     const run = await res.json();
     renderProgress(run);
+    if (run.status === "review") { clearInterval(pollTimer); renderReview(run); }
     if (run.status === "done") { clearInterval(pollTimer); renderResult(run); }
     if (run.status === "error") { clearInterval(pollTimer); showError(`Xử lý dừng giữa chừng: ${run.error}. Kiểm tra Postgres và Ollama đang chạy rồi thử lại.`); }
   };
@@ -79,20 +83,104 @@ function renderProgress(run) {
     label.textContent = s.label;
     const t = document.createElement("span");
     t.className = "t";
-    t.textContent = s.seconds != null ? `${vn(s.seconds)} giây` : (s.status === "running" ? "đang chạy" : "");
+    t.textContent = s.seconds != null ? `${vn(s.seconds)} giây`
+      : (s.status === "running" ? "đang chạy" : s.status === "waiting" ? "đang chờ bạn" : "");
     li.append(label, t);
     return li;
   }));
-  if (run.status === "running" || run.status === "queued") {
+  if (run.status === "running" || run.status === "queued" || run.status === "review") {
     let note = list.nextElementSibling;
     if (!note || !note.classList.contains("progress-note")) {
       note = document.createElement("p");
       note.className = "progress-note";
       list.after(note);
     }
-    note.textContent = "Lần đầu mất vài phút vì phải nạp các mô hình. Có thể để trang mở và quay lại sau, kết quả giữ theo đường dẫn trên thanh địa chỉ.";
+    note.textContent = run.status === "review"
+      ? "Hệ thống đã đọc xong CV. Kiểm tra hồ sơ ở cột bên trái rồi bấm “Tìm việc với hồ sơ này”."
+      : "Lần đầu mất vài phút vì phải nạp các mô hình. Có thể để trang mở và quay lại sau, kết quả giữ theo đường dẫn trên thanh địa chỉ.";
   }
 }
+
+// ---------- Kiểm tra hồ sơ trước khi tìm việc (human-in-the-loop) ----------
+let reviewRun = null, skills = [], parsedSkills = [];
+
+function renderSkillChips() {
+  $("r-skills").replaceChildren(...skills.map((s, i) => {
+    const li = document.createElement("li");
+    if (!parsedSkills.includes(s.toLowerCase())) li.className = "added";
+    li.append(s);
+    const x = Object.assign(document.createElement("button"), { type: "button", textContent: "×" });
+    x.setAttribute("aria-label", `Xoá kỹ năng ${s}`);
+    x.addEventListener("click", () => { skills.splice(i, 1); renderSkillChips(); $("r-new-skill").focus(); });
+    li.append(x);
+    return li;
+  }));
+}
+
+function addSkill() {
+  const input = $("r-new-skill"), s = input.value.trim();
+  if (s && !skills.some((x) => x.toLowerCase() === s.toLowerCase())) { skills.push(s); renderSkillChips(); }
+  input.value = "";
+  input.focus();
+}
+$("r-add").addEventListener("click", addSkill);
+$("r-new-skill").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addSkill(); } });
+
+function renderReview(run) {
+  if (reviewRun === run.id) return;
+  reviewRun = run.id;
+  submit.disabled = !fileInput.files[0];
+  submit.textContent = "Tìm việc phù hợp";
+  const p = run.profile, cv = p.cv;
+  $("review").hidden = false;
+  $("cv").hidden = true;
+  $("review-src").textContent = `Đã đọc ${CV_SOURCE[p.cv_meta.source] || "CV"}${cv.name ? ` của ${cv.name}` : ""}.`
+    + (p.integrity.level && p.integrity.level !== "clean" ? " CV có dấu hiệu bất thường, kết quả cần người duyệt." : "");
+  $("r-title").value = cv.title || "";
+  $("r-years").value = cv.years_experience ?? "";
+  $("r-years-src").textContent = cv.years_experience != null ? `Máy tính ${YEARS_SOURCE[p.cv_meta.years_source] || "ước lượng"}.` : "Máy chưa xác định được, hãy điền.";
+  $("r-edu").value = cv.education || "";
+  skills = [...(cv.skills || [])];
+  parsedSkills = skills.map((s) => s.toLowerCase());
+  renderSkillChips();
+  $("r-submit").disabled = false;
+  $("r-submit").textContent = "Tìm việc với hồ sơ này";
+  $("review-error").hidden = true;
+  $("r-title").focus();
+}
+
+$("review").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("r-new-skill").value.trim()) addSkill();  // chữ đang gõ dở cũng tính
+  const years = $("r-years").value.trim();
+  const body = { title: $("r-title").value.trim(), education: $("r-edu").value.trim(), skills,
+                 years_experience: years === "" ? null : Number(years.replace(",", ".")) };
+  if (years !== "" && !(body.years_experience >= 0 && body.years_experience <= 60)) {
+    $("review-error").textContent = "Số năm kinh nghiệm cần là số từ 0 đến 60.";
+    $("review-error").hidden = false;
+    $("r-years").focus();
+    return;
+  }
+  $("r-submit").disabled = true;
+  $("r-submit").textContent = "Đang tìm việc…";
+  try {
+    const res = await fetch(`/api/runs/${reviewRun}/confirm`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Không gửi được hồ sơ.");
+    $("review").hidden = true;
+    const id = reviewRun;
+    reviewRun = null;
+    follow(id);
+  } catch (err) {
+    $("review-error").textContent = err.message;
+    $("review-error").hidden = false;
+    $("r-submit").disabled = false;
+    $("r-submit").textContent = "Tìm việc với hồ sơ này";
+  }
+});
+
+const FIELD_VN = { title: "chức danh", years_experience: "số năm kinh nghiệm", education: "học vấn", skills: "kỹ năng" };
 
 function showError(msg) {
   $("progress").hidden = true;
@@ -124,6 +212,11 @@ function renderResult(run) {
     ? "Không thấy chữ ẩn hay câu lệnh chèn vào CV"
     : `Có dấu hiệu bất thường (${(r.integrity.findings || []).join(", ")}). Kết quả cần người duyệt.`;
   $("cv-skills").replaceChildren(...(r.cv.skills || []).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+  const changed = run.review?.changed || [];
+  $("cv-edited").hidden = !run.review;
+  $("cv-edited").textContent = changed.length
+    ? `Bạn đã sửa ${changed.map((k) => FIELD_VN[k] || k).join(", ")} trước khi tìm việc.`
+    : "Bạn đã giữ nguyên hồ sơ máy đọc.";
 
   // Việc làm
   const tpl = $("job-tpl"), list = $("jobs");

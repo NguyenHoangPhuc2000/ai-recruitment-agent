@@ -68,11 +68,13 @@ def _linear_graph(steps):
     return g.compile()
 
 
-def build_job_recommendation_agent():
-    """CV -> Job (đúng đề bài)."""
-    return _linear_graph([("parse_cv", parse_cv_node), ("retrieve_jobs", retrieve_jobs_node),
-                          ("rank_jobs", rank_jobs_node), ("explain_jobs", explain_jobs_node),
-                          ("career_advice", career_advice_node), ("log_to_db", db_logging_node)])
+def build_job_recommendation_agent(skip_parse: bool = False):
+    """CV -> Job (đúng đề bài). skip_parse=True: bắt đầu từ retrieve_jobs với parsed_cv / cv_clean_text có sẵn
+    trong state — web app dùng sau khi người dùng kiểm tra, sửa hồ sơ đọc được (human-in-the-loop)."""
+    steps = [("parse_cv", parse_cv_node), ("retrieve_jobs", retrieve_jobs_node),
+             ("rank_jobs", rank_jobs_node), ("explain_jobs", explain_jobs_node),
+             ("career_advice", career_advice_node), ("log_to_db", db_logging_node)]
+    return _linear_graph(steps[1:] if skip_parse else steps)
 
 
 def build_candidate_search_agent():

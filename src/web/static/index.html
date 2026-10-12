@@ -32,6 +32,38 @@
         <p class="form-error" id="form-error" role="alert" hidden></p>
       </form>
 
+      <form id="review" class="review" hidden novalidate aria-labelledby="review-title">
+        <h3 id="review-title" class="review-h">Kiểm tra hồ sơ đọc được</h3>
+        <p class="review-lede">Máy có thể đọc sai, nhất là với ảnh chụp. Sửa những chỗ chưa đúng, thêm kỹ năng còn thiếu, rồi tìm việc. Kỹ năng và số năm kinh nghiệm được dùng để so với yêu cầu của từng việc.</p>
+        <p class="review-src" id="review-src"></p>
+
+        <label class="field">
+          <span>Chức danh</span>
+          <input id="r-title" type="text" maxlength="200" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Số năm kinh nghiệm</span>
+          <input id="r-years" type="number" min="0" max="60" step="0.5" inputmode="decimal">
+          <small id="r-years-src"></small>
+        </label>
+        <label class="field">
+          <span>Học vấn</span>
+          <input id="r-edu" type="text" maxlength="200" autocomplete="off">
+        </label>
+
+        <fieldset class="field">
+          <legend>Kỹ năng</legend>
+          <ul class="tags editable" id="r-skills"></ul>
+          <div class="add-skill">
+            <input id="r-new-skill" type="text" maxlength="60" placeholder="Thêm kỹ năng, nhấn Enter" aria-label="Thêm kỹ năng" autocomplete="off">
+            <button type="button" id="r-add">Thêm</button>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="primary" id="r-submit">Tìm việc với hồ sơ này</button>
+        <p class="form-error" id="review-error" role="alert" hidden></p>
+      </form>
+
       <section id="cv" class="cv" hidden aria-live="polite">
         <p class="cv-name" id="cv-name"></p>
         <p class="cv-title" id="cv-title"></p>
@@ -41,8 +73,9 @@
           <div><dt>Cách đọc CV</dt><dd id="cv-source"></dd></div>
           <div><dt>Kiểm tra CV</dt><dd id="cv-guard"></dd></div>
         </dl>
-        <h3 class="sub">Kỹ năng đọc được</h3>
+        <h3 class="sub">Kỹ năng</h3>
         <ul class="tags" id="cv-skills"></ul>
+        <p class="edited-note" id="cv-edited" hidden></p>
       </section>
     </aside>
 
