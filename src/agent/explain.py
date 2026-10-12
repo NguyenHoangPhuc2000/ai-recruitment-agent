@@ -28,7 +28,7 @@ import numpy as np
 import requests
 
 DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen3:4b")
-MATCH_THRESHOLD = 0.72      # cosine bge-m3 giữa 2 cụm kỹ năng ngắn
+MATCH_THRESHOLD = 0.72      # cosine bge-m3; quét 0,65–0,85 + nguyên văn trên nhãn fit (Eval/tune_skill_match.py): 0,72 tốt nhất
 MAX_JOB_CHARS = 2500
 # Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
 JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
@@ -196,6 +196,20 @@ class SkillMatcher:
         return {"matched": matched, "missing": missing}
 
 
+# Mục LLM hay trích từ JD nhưng KHÔNG phải kỹ năng: yêu cầu số năm (đã có yếu tố cấp độ riêng) và phẩm chất chung
+# chung (không kiểm được từ CV). Bằng cấp / chứng chỉ / giấy phép vẫn GIỮ — đó là yêu cầu thật.
+_NON_SKILL_RE = re.compile(
+    r"\b\d+\s*\+?\s*(?:years?|yrs?|months?)\b|^experience$|work ethic|attention to detail|self[- ]?(?:starter|motivat|"
+    r"initiative|driven)|team player|positive attitude|reliab|dependab|punctual|flexible schedule|flexibility|"
+    r"physical stamina|stamina|ability to (?:lift|stand|work)|lifting|grooming|uniform|professional appearance|"
+    r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias", re.IGNORECASE)
+
+
+def filter_requirements(skills: List[str]) -> List[str]:
+    """Bỏ mục không phải kỹ năng khỏi danh sách yêu cầu của job (xem _NON_SKILL_RE)."""
+    return [s for s in skills if not _NON_SKILL_RE.search(s)]
+
+
 def cv_phrases(cv: Dict) -> List[str]:
     """Các cụm đại diện CV để so nghĩa: kỹ năng + chức danh + học vấn."""
     out = [str(s) for s in cv.get("skills") or [] if str(s).strip()]
@@ -233,13 +247,16 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
             job_skills, method = [], "fallback"
     m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
     matched = [s for s, _ in m["matched"]]
-    reason = template_reason(job, cv, matched, m["missing"])
+    # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
+    # danh sách đầy đủ "missing_all" — đúng cấu hình đã đo trên nhãn fit (bộ lọc không cải thiện xếp hạng).
+    missing = filter_requirements(m["missing"])
+    reason = template_reason(job, cv, matched, missing)
     if verbalize and job_skills:
         try:
             out, t, _ = llm_json(_VERBALIZE_PROMPT.format(
                 title=job.get("title", ""), experience=job.get("experience") or "không rõ cấp độ",
                 cv_title=cv.get("title", ""), years=cv.get("years_experience") or "?",
-                matched=", ".join(matched) or "không có", missing=", ".join(m["missing"]) or "không có"), model)
+                matched=", ".join(matched) or "không có", missing=", ".join(missing) or "không có"), model)
             for k in tokens:
                 tokens[k] += t[k]
             if str(out.get("summary") or "").strip():
@@ -247,7 +264,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
         except Exception as e:
             print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
     return {"job_skills": job_skills, "matched_skills": matched, "match_evidence": m["matched"],
-            "missing_skills": m["missing"], "reason": reason, "tokens": tokens, "method": method,
+            "missing_skills": missing, "missing_all": m["missing"], "reason": reason, "tokens": tokens, "method": method,
             "latency_s": time.perf_counter() - t0}
 
 

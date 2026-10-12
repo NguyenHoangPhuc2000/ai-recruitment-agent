@@ -117,8 +117,9 @@ def rank_jobs_node(state: AgentState) -> Dict:
             exp = explain_jobs(jobs, cv, cv_text, verbalize=False)
             for j, r in zip(jobs, exp):
                 j["_explain"] = r
-            cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_skills"]))
-                   if r["matched_skills"] or r["missing_skills"] else 0.5 for r in exp]
+            # độ phủ trên danh sách yêu cầu ĐẦY ĐỦ (missing_all) — cấu hình đã đo; ngưỡng 0,72 chọn bằng nhãn fit
+            cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_all"]))
+                   if r["matched_skills"] or r["missing_all"] else 0.5 for r in exp]
             feats["skill"] = np.array(cov)
             feats["exp"] = np.array([exp_fit(cv.get("years_experience"), j.get("experience")) for j in jobs])
         except Exception as e:
