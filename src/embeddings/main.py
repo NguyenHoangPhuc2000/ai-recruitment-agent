@@ -67,6 +67,17 @@ def cmd_build_index(_args: argparse.Namespace) -> None:
     db.build_ivfflat_index_optimized()
 
 
+def cmd_rebuild_fts(args: argparse.Namespace) -> None:
+    # KHONG can search/torch o day - chi SQL.
+    n = db.fts_dictionary_mismatch()
+    print(f"Mau 200 dong: {n} dong fts_tokens lech dictionary 'simple'.")
+    if n == 0 and not args.force:
+        print("Khong can build lai (dung --force de ep).")
+        return
+    db.rebuild_fts_tokens()
+    print(f"Sau khi build lai: {db.fts_dictionary_mismatch()} dong lech.")
+
+
 def cmd_count(_args: argparse.Namespace) -> None:
     # KHONG can search/torch o day.
     db.count_job_postings()
@@ -174,6 +185,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Tạo/tái tạo ivfflat index trên cột embedding (chạy sau khi đã nạp phần lớn dữ liệu)",
     )
     p_index.set_defaults(func=cmd_build_index)
+
+    p_fts = subparsers.add_parser(
+        "rebuild-fts", help="Build lại fts_tokens bằng dictionary 'simple' nếu đang lệch (vd dữ liệu cũ dùng 'english')")
+    p_fts.add_argument("--force", action="store_true", help="Build lại kể cả khi không phát hiện lệch")
+    p_fts.set_defaults(func=cmd_rebuild_fts)
 
     p_count = subparsers.add_parser("count", help="Đếm số bản ghi hiện có trong job_postings")
     p_count.set_defaults(func=cmd_count)

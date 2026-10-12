@@ -148,6 +148,49 @@ def create_job_postings_table() -> None:
         print(f"Lỗi khi cấu hình bảng: {e}")
 
 
+_FTS_EXPR = ("setweight(to_tsvector('simple', COALESCE(title, '')), 'A') || "
+             "setweight(to_tsvector('simple', COALESCE(description, '')), 'B')")
+
+
+def fts_dictionary_mismatch(sample: int = 200) -> int:
+    """Số dòng (trong `sample` dòng đầu) có fts_tokens KHÁC biểu diễn 'simple' mà code mong đợi.
+    > 0 nghĩa là cột được tạo bằng cách khác (vd notebook cũ dùng 'english' có stemming: 'nurse' -> 'nurs'),
+    khiến to_tsquery('simple', 'nurse') không khớp gì."""
+    conn = get_db_connection()
+    if not conn:
+        return -1
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT count(*) FROM (SELECT fts_tokens IS DISTINCT FROM {_FTS_EXPR} AS diff "
+                        "FROM job_postings LIMIT %s) t WHERE diff;", (sample,))
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
+
+
+def rebuild_fts_tokens() -> None:
+    """Build lại TOÀN BỘ fts_tokens bằng dictionary 'simple' (không stemming — dùng được cho cả CV/JD
+    tiếng Việt về sau), khớp với trigger và mọi truy vấn trong sparse_search.py / search.py.
+    Backfill trong create_job_postings_table() chỉ điền dòng NULL nên không sửa được dữ liệu cũ nạp bằng
+    'english'. Bỏ GIN index trước khi UPDATE (nhanh hơn nhiều) rồi tạo lại, cuối cùng ANALYZE."""
+    create_job_postings_table()  # đảm bảo function + trigger 'simple' tồn tại cho các lần ingest sau
+    conn = get_db_connection()
+    if not conn:
+        return
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            t0 = time.perf_counter()
+            cur.execute("DROP INDEX IF EXISTS job_postings_fts_idx;")
+            cur.execute(f"UPDATE job_postings SET fts_tokens = {_FTS_EXPR};")
+            print(f"Đã cập nhật {cur.rowcount} dòng fts_tokens ({time.perf_counter() - t0:.0f}s), đang tạo lại GIN index...")
+            cur.execute("CREATE INDEX job_postings_fts_idx ON job_postings USING GIN (fts_tokens);")
+            cur.execute("ANALYZE job_postings;")
+            print(f"Xong sau {time.perf_counter() - t0:.0f}s.")
+    finally:
+        conn.close()
+
+
 # Cac phase ma pg_stat_progress_create_index co the tra ve, dich sang
 # tieng Viet de log de doc hon. Danh sach nay lay tu tai lieu chinh
 # thuc cua PostgreSQL (khong day du 100% moi phien ban, nhung du cho
