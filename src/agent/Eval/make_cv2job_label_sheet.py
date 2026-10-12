@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Dict, List
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.job_nodes import build_job_query
+from agent.job_nodes import parsed_prefix_query  # query cũ của Agent lúc tạo pool (hybrid_agent)
 
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
@@ -86,7 +86,7 @@ def main():
 
     pool_json, html_items, sizes = [], [], []
     for i, cv in enumerate(cvs, 1):
-        query = build_job_query(cv["parsed"], cv["text"])
+        query = parsed_prefix_query(cv["parsed"], cv["text"])
         raw = cv["text"][:2000]
         res = run_systems(query, raw, a.depth)
         rankings = {s: [str(j["job_id"]) for j in jobs] for s, jobs in res.items()}

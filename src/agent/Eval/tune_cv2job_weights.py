@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.job_nodes import build_job_query
+from agent.job_nodes import parsed_prefix_query  # "agent" = query cũ (chức danh + kỹ năng + CV)
 
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
@@ -61,7 +61,7 @@ def run_searches(cvs: List[Dict], weights: List[float], k: int, cache: Path) -> 
     cache.parent.mkdir(parents=True, exist_ok=True)
     with cache.open("a", encoding="utf-8") as f:
         for i, cv in enumerate(cvs, 1):
-            queries = {"agent": build_job_query(cv["parsed"], cv["text"]), "rawtext": cv["text"][:2000]}
+            queries = {"agent": parsed_prefix_query(cv["parsed"], cv["text"]), "rawtext": cv["text"][:2000]}
             for qname, q in queries.items():
                 for sw in weights:
                     key = (cv["cv_id"], qname, sw)

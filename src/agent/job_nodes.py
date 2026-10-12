@@ -55,7 +55,18 @@ def parse_cv_node(state: AgentState) -> Dict:
 # 2. Retrieve jobs
 # --------------------------------------------------------------------------
 def build_job_query(parsed_cv: Dict[str, Any], cv_text: str) -> str:
-    """Chức danh + kỹ năng đặt đầu (tín hiệu mạnh cho cả embedding lẫn FTS), sau đó là nội dung CV đã cắt."""
+    """Query tìm job = TEXT CV THÔ (2000 ký tự đầu), đúng bước "CV embedding generation" của đề bài.
+    Nhãn fit thật (20 CV): text thô P@5 0,83 vs ghép chức danh + kỹ năng parse lên đầu 0,75 (sw 0,9–1,0,
+    agent/Eval/tune_cv2job_weights.py). Phần parse dùng cho giải thích / xếp hạng, không cho truy vấn.
+    Chỉ khi không có text mới dùng chức danh + kỹ năng."""
+    if (cv_text or "").strip():
+        return cv_text[:_MAX_CV_QUERY_CHARS]  # giữ đúng cấu hình đã đo (cắt theo ký tự)
+    return parsed_prefix_query(parsed_cv, "")
+
+
+def parsed_prefix_query(parsed_cv: Dict[str, Any], cv_text: str) -> str:
+    """Query CŨ (trước 2026-10-12): chức danh + kỹ năng parse đặt đầu, rồi CV cắt theo ranh giới từ.
+    Giữ lại để các eval cũ (cấu hình "hybrid_agent"/"agent") tái lập được."""
     head = ". ".join(p for p in (parsed_cv.get("title", ""), ", ".join(parsed_cv.get("skills") or [])) if p)
     body = (cv_text or "").strip()[:_MAX_CV_QUERY_CHARS]
     if len(cv_text or "") > _MAX_CV_QUERY_CHARS:
