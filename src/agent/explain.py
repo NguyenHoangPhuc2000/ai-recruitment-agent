@@ -27,7 +27,10 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import requests
 
-DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen3:4b")
+# qwen2.5:3b (2026-10-12): 2,9 s/job, 100% GPU, đã nạp sẵn từ bước parse CV; qwen3:4b 10,6 s/job (3,5 GB, 33% CPU
+# trên GPU 4 GB). Kèm prompt v2 + normalize_skills, top-5 cuối P@5 0,92 vs 0,91 (Δ +0,01 [−0,02; +0,04]), nDCG@5 0,654 vs
+# 0,669 (Δ −0,015 [−0,08; +0,06]) — eval_search_speed --skill-models qwen3:4b qwen2.5:3b.
+DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen2.5:3b")
 MATCH_THRESHOLD = 0.72      # cosine bge-m3; quét 0,65–0,85 + nguyên văn trên nhãn fit (Eval/tune_skill_match.py): 0,72 tốt nhất
 MAX_JOB_CHARS = 2500
 # Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
@@ -51,6 +54,25 @@ Job: {title}
 {description}
 
 JSON:"""
+
+# v2 cho model không phải qwen3: với prompt trên, qwen2.5:3b trả 99% mục một từ, 38% viết dính ("CustomerService",
+# "FoodHandlersCert") hoặc động từ trơn ("Clean", "Report"). Prompt này: 1/92 dính, 11/92 một từ (12 job, 2026-10-12).
+_JOB_SKILLS_PROMPT_V2 = """Read this job posting and list what a candidate must HAVE to be hired: skills, tools, certifications,
+licenses, degrees. Write each as a short English noun phrase with spaces between words, for example
+"Customer service", "Inventory management", "Forklift certification", "Microsoft Excel", "Bachelor degree".
+At most 12 items, most important first. Return ONLY JSON: {{"required_skills": ["...", "..."]}}
+
+Job: {title}
+{description}
+
+JSON:"""
+
+
+def skills_label(model: str = DEFAULT_MODEL) -> str:
+    """Nhãn lưu kỹ năng job (khoá cache + cột job_skills_model): model + phiên bản prompt.
+    qwen3 giữ prompt gốc và nhãn cũ (= tên model) để dùng lại kết quả đã trích."""
+    return model if model.startswith("qwen3") else f"{model}@v2"
+
 
 _VERBALIZE_PROMPT = """Bạn là cố vấn nghề nghiệp. Viết MỘT câu tiếng Việt (tối đa 40 từ) giải thích vì sao công việc này
 phù hợp hoặc chưa phù hợp với ứng viên. CHỈ dùng các dữ kiện dưới đây, không thêm kỹ năng nào khác.
@@ -99,39 +121,40 @@ def prefetch_job_skills(jobs: List[Dict], model: str = DEFAULT_MODEL) -> int:
     DB lỗi / chưa có cột thì bỏ qua (vẫn còn cache jsonl và LLM). Trả số job lấy được từ DB."""
     with _cache_lock:
         cache = _load_cache()
-        need = [str(j.get("job_id")) for j in jobs if f"{model}|{j.get('job_id')}" not in cache]
+        need = [str(j.get("job_id")) for j in jobs if f"{skills_label(model)}|{j.get('job_id')}" not in cache]
     if not need:
         return 0
     try:
         _ensure_paths()
         from db import fetch_job_skills
 
-        found = fetch_job_skills(need, model)
+        found = fetch_job_skills(need, skills_label(model))
     except Exception:
         return 0
     with _cache_lock:
         for jid, skills in found.items():
-            _cache[f"{model}|{jid}"] = skills
+            _cache[f"{skills_label(model)}|{jid}"] = skills
     return len(found)
 
 
-def _persist(job_id: str, skills: List[str], model: str) -> None:
-    """Ghi kỹ năng vừa trích: Postgres (dùng chung mọi máy/lần chạy) + jsonl (dự phòng khi không có DB)."""
+def _persist(job_id: str, skills: List[str], label: str) -> None:
+    """Ghi kỹ năng vừa trích (label = skills_label(model)): Postgres (dùng chung mọi máy/lần chạy) + jsonl
+    (dự phòng khi không có DB)."""
     try:
         _ensure_paths()
         from db import store_job_skills
 
-        store_job_skills([(job_id, skills)], model)
+        store_job_skills([(job_id, skills)], label)
     except Exception:
         pass
     JOB_SKILLS_CACHE.parent.mkdir(parents=True, exist_ok=True)
     with JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"key": f"{model}|{job_id}", "skills": skills}, ensure_ascii=False) + "\n")
+        f.write(json.dumps({"key": f"{label}|{job_id}", "skills": skills}, ensure_ascii=False) + "\n")
 
 
 def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float, bool]:
     """(skills, tokens, giây, hit). Thứ tự tra: bộ nhớ (gồm cả phần prefetch từ DB) -> LLM rồi ghi DB + jsonl."""
-    key = f"{model}|{job.get('job_id')}"
+    key = f"{skills_label(model)}|{job.get('job_id')}"
     with _cache_lock:
         hit = _load_cache().get(key)
     if hit is not None:
@@ -139,12 +162,13 @@ def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str],
     skills, tokens, sec = extract_job_skills(job, model)
     with _cache_lock:
         _cache[key] = skills
-    _persist(str(job.get("job_id")), skills, model)
+    _persist(str(job.get("job_id")), skills, skills_label(model))
     return skills, tokens, sec, False
 
 
 def extract_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float]:
-    out, tokens, sec = llm_json(_JOB_SKILLS_PROMPT.format(
+    prompt = _JOB_SKILLS_PROMPT if skills_label(model) == model else _JOB_SKILLS_PROMPT_V2
+    out, tokens, sec = llm_json(prompt.format(
         title=job.get("title", ""), description=(job.get("description") or "")[:MAX_JOB_CHARS]), model)
     skills, seen = [], set()
     for s in out.get("required_skills") or []:
@@ -205,6 +229,16 @@ _NON_SKILL_RE = re.compile(
     r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias", re.IGNORECASE)
 
 
+# Đuôi chung "Data analysis skills", "Accounting experience" (prompt v2 sinh ~1/3 mục như vậy) làm hỏng khớp nguyên văn
+# với CV: bỏ đi thì top-5 cuối P@5 0,90 -> 0,92, nDCG@5 0,596 -> 0,654 (20 CV, nhãn fit thật).
+_SUFFIX_RE = re.compile(r"\s+(?:skills?|experience|knowledge|proficiency|abilit(?:y|ies))$", re.IGNORECASE)
+
+
+def normalize_skills(skills: List[str]) -> List[str]:
+    """Bỏ đuôi chung (xem _SUFFIX_RE) và trùng lặp sau khi bỏ."""
+    return list(dict.fromkeys(_SUFFIX_RE.sub("", s).strip() or s for s in skills))
+
+
 def filter_requirements(skills: List[str]) -> List[str]:
     """Bỏ mục không phải kỹ năng khỏi danh sách yêu cầu của job (xem _NON_SKILL_RE)."""
     return [s for s in skills if not _NON_SKILL_RE.search(s)]
@@ -245,6 +279,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
         except Exception as e:
             print(f"[explain] trích kỹ năng job {job.get('job_id')} lỗi ({type(e).__name__}: {e})")
             job_skills, method = [], "fallback"
+    job_skills = normalize_skills(job_skills)
     m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
     matched = [s for s, _ in m["matched"]]
     # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
@@ -285,7 +320,7 @@ def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] 
         except Exception as e:
             print(f"[explain] trích kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
             pre.append([]), toks.append({"prompt_tokens": 0, "completion_tokens": 0}), methods.append("fallback")
-    phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre for s in sk]))
+    phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre for s in normalize_skills(sk)]))
     emb = dict(zip(phrases, matcher.encode(phrases)))
     out = []
     for j, sk, t, mth in zip(jobs, pre, toks, methods):

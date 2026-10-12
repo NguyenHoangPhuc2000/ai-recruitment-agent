@@ -8,7 +8,7 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
   GET  /docs                Swagger (FastAPI tự sinh)
 
 CHẠY (từ src/):  python main.py      -> http://localhost:8000
-Cần Postgres cv_matching (job_postings) + Ollama (qwen2.5:3b, qwen3:4b) như Agent.
+Cần Postgres cv_matching (job_postings) + Ollama (qwen2.5:3b) như Agent.
 """
 
 import os

@@ -8,7 +8,7 @@ and multi-factor ranking"; baseline "Cross Encoder Reranker") bằng NHÃN FIT T
 labeling_cv2job/weights/runs.jsonl (không cần Postgres). Mỗi cách chọn ra top-5:
   R0_hybrid     : giữ thứ tự hybrid (mốc)
   R1_crossenc   : BAAI/bge-reranker-v2-m3 (CV 2000 ký tự vs job title + mô tả), max_length 512
-  R2_multifactor: hybrid + độ phủ kỹ năng (agent/explain.py: qwen3:4b trích kỹ năng job, so khớp bge-m3)
+  R2_multifactor: hybrid + độ phủ kỹ năng (agent/explain.py: --skill-model trích kỹ năng job, so khớp bge-m3)
                   + độ khớp cấp độ (số năm KN của CV vs Internship/Entry/Associate/Mid-Senior/Director/Executive)
   R3_ce_factors : cross-encoder + các yếu tố trên
 Trọng số R2/R3 chọn bằng LEAVE-ONE-CV-OUT (chọn trên 19 CV, áp lên CV còn lại) -> số báo cáo không lạc quan.
@@ -16,7 +16,7 @@ Mỗi yếu tố được chuẩn hoá z-score trong từng CV trước khi cộ
 
 STAGE (chạy riêng từng process để không tranh RAM/VRAM trên máy 7,4 GB / 4 GB):
   python -m agent.Eval.eval_rerank --stage ce          # cross-encoder (GPU)
-  python -m agent.Eval.eval_rerank --stage skills      # qwen3:4b + bge-m3 (cache kỹ năng job theo job_id)
+  python -m agent.Eval.eval_rerank --stage skills      # LLM (--skill-model, mặc định như agent) + bge-m3 (cache kỹ năng job theo job_id)
   python -m agent.Eval.eval_rerank --stage eval        # chấm; xuất rerank_supplement.html nếu top-5 còn cặp chưa nhãn
   python -m agent.Eval.eval_rerank --stage eval --labels a.csv b.csv c.csv
 ĐẦU RA: labeling_cv2job/rerank/{features.jsonl, rerank.md, rerank.json, rerank_supplement.html}
@@ -67,17 +67,36 @@ def read_labels(paths: List[str]) -> Dict[tuple, int]:
     return lab
 
 
+FEATURES_SKILL_MODEL = "qwen3:4b"  # model đã tính đặc trưng kỹ năng trong features.jsonl (trước khi agent đổi model)
+SKILL_MODEL = FEATURES_SKILL_MODEL  # model trích kỹ năng job (--skill-model); model khác -> features_<model>.jsonl
+_SKILL_KEYS = ("skill_cov", "n_job_skills", "exp_fit")
+
+
+def skill_features_path() -> Path:
+    from agent.explain import skills_label
+
+    tag = skills_label(SKILL_MODEL).replace(":", "_").replace("@", "_")
+    return FEATURES if SKILL_MODEL == FEATURES_SKILL_MODEL else OUT / f"features_{tag}.jsonl"
+
+
 def load_features() -> Dict[tuple, Dict]:
+    """ce luôn từ features.jsonl; đặc trưng kỹ năng từ file của SKILL_MODEL."""
     feats = {}
+    sk_path = skill_features_path()
     if FEATURES.exists():
         for r in map(json.loads, FEATURES.open(encoding="utf-8")):
+            if sk_path != FEATURES:
+                r = {k: v for k, v in r.items() if k not in _SKILL_KEYS}
+            feats.setdefault((r["cv_id"], r["job_id"]), {}).update(r)
+    if sk_path != FEATURES and sk_path.exists():
+        for r in map(json.loads, sk_path.open(encoding="utf-8")):
             feats.setdefault((r["cv_id"], r["job_id"]), {}).update(r)
     return feats
 
 
-def save_features(rows: List[Dict]) -> None:
+def save_features(rows: List[Dict], path: Path = FEATURES) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    with FEATURES.open("a", encoding="utf-8") as f:
+    with path.open("a", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
@@ -105,8 +124,35 @@ def stage_ce(cands: Dict[str, Dict]) -> None:
         print(f"  ce {i}/{len(cands)}", flush=True)
 
 
+def _skills_no_persist(jobs: List[Dict], cv: Dict, cv_text: str, model: str) -> List[Dict]:
+    """Như explain_jobs nhưng KHÔNG ghi DB (cột job_skills chỉ giữ một model -> sẽ đè kết quả của model mặc định).
+    Kỹ năng cache ở rerank/skills_<model>.jsonl."""
+    from agent.explain import SkillMatcher, cv_phrases, explain_job, extract_job_skills, normalize_skills, skills_label
+
+    path = OUT / f"skills_{skills_label(model).replace(':', '_').replace('@', '_')}.jsonl"
+    cache = {d["job_id"]: d["skills"] for d in map(json.loads, path.open(encoding="utf-8"))} if path.exists() else {}
+    pre = []
+    for j in jobs:
+        jid = str(j["job_id"])
+        if jid not in cache:
+            try:
+                cache[jid] = extract_job_skills(j, model)[0]
+            except Exception as e:
+                print(f"  lỗi job {jid}: {type(e).__name__}: {e}")
+                pre.append(None)
+                continue
+            with path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"job_id": jid, "skills": cache[jid]}, ensure_ascii=False) + "\n")
+        pre.append(cache[jid])
+    matcher = SkillMatcher()
+    phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre if sk for s in normalize_skills(sk)]))
+    emb = dict(zip(phrases, matcher.encode(phrases)))
+    return [{"method": "fallback"} if sk is None else explain_job(j, cv, cv_text, matcher, model, job_skills=sk, emb=emb)
+            for j, sk in zip(jobs, pre)]
+
+
 def stage_skills(cands: Dict[str, Dict]) -> None:
-    from agent.explain import explain_jobs
+    from agent.explain import DEFAULT_MODEL, explain_jobs
 
     # n_job_skills == 0 = lần trước LLM lỗi (vd Ollama 500 khi thiếu RAM) -> tính lại
     have = {k for k, v in load_features().items() if v.get("n_job_skills", 0) > 0}
@@ -114,7 +160,10 @@ def stage_skills(cands: Dict[str, Dict]) -> None:
         jobs = [j for j in c["jobs"] if (cid, j["job_id"]) not in have]
         if not jobs:
             continue
-        res = explain_jobs(jobs, c["cv"]["parsed"], c["cv"]["text"], verbalize=False)
+        if SKILL_MODEL == DEFAULT_MODEL:
+            res = explain_jobs(jobs, c["cv"]["parsed"], c["cv"]["text"], verbalize=False)
+        else:
+            res = _skills_no_persist(jobs, c["cv"]["parsed"], c["cv"]["text"], SKILL_MODEL)
         rows = []
         for j, r in zip(jobs, res):
             if r["method"] != "llm":
@@ -123,7 +172,7 @@ def stage_skills(cands: Dict[str, Dict]) -> None:
             rows.append({"cv_id": cid, "job_id": j["job_id"], "skill_cov": len(r["matched_skills"]) / n if n else 0.5,
                          "n_job_skills": n,
                          "exp_fit": exp_fit(c["cv"]["parsed"].get("years_experience"), j.get("experience"))})
-        save_features(rows)
+        save_features(rows, skill_features_path())
         print(f"  skills {i}/{len(cands)}", flush=True)
 
 
@@ -183,6 +232,7 @@ GRIDS = {
     "R0_hybrid": [{"hybrid": 1.0}],
     "R1_crossenc": [{"ce": 1.0}],
     "R2_multifactor": [{"hybrid": 1.0, "skill": s, "exp": e} for s, e in itertools.product([0, .25, .5, 1, 2], [0, .25, .5, 1])],
+    "R3_agent": [{"ce": 0.5, "skill": 1.0, "exp": 0.5}],  # trọng số cố định đang dùng trong agent/rerank.py
     "R3_ce_factors": [{"hybrid": h, "ce": c, "skill": s, "exp": e}
                       for h, c, s, e in itertools.product([0, 1], [.5, 1, 2], [0, .5, 1], [0, .5, 1])],
 }
@@ -221,14 +271,15 @@ def stage_eval(cands: Dict[str, Dict], labels: Dict[tuple, int], n_boot: int, se
             rows.append(row)
     table = pd.DataFrame(rows)
     OUT.mkdir(parents=True, exist_ok=True)
-    table.to_json(OUT / "rerank.json", orient="records", force_ascii=False, indent=1)
+    sfx = "" if skill_features_path() == FEATURES else skill_features_path().stem.replace("features", "", 1)
+    table.to_json(OUT / f"rerank{sfx}.json", orient="records", force_ascii=False, indent=1)
     wsum = {n: pd.DataFrame(ws).mode().iloc[0].to_dict() for n, ws in chosen.items()}
     md = [f"# Rerank / xếp hạng đa yếu tố CV -> Job ({len(cids)} CV, {len(labels)} nhãn, top-{TOP_N} -> top-{K})\n",
           "Trọng số R2/R3 chọn leave-one-CV-out theo nDCG@5 (ngưỡng >= 1). Job chưa nhãn tính là không phù hợp.\n"]
     for thr, g in table.groupby("thr"):
         md.append(f"\n## Ngưỡng phù hợp: nhãn >= {thr}\n\n" + g.drop(columns="thr").round(3).to_markdown(index=False))
     md.append("\n\n## Trọng số được chọn nhiều nhất (LOO)\n\n" + "\n".join(f"- {n}: {w}" for n, w in wsum.items()))
-    (OUT / "rerank.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (OUT / f"rerank{sfx}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     pd.set_option("display.width", 220)
     print(table.round(3).to_string(index=False))
     print("\nTrọng số LOO hay chọn:", json.dumps(wsum, ensure_ascii=False))
@@ -277,10 +328,14 @@ def main():
     ap.add_argument("--bootstrap", type=int, default=5000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--years", choices=["rule", "llm"], default="rule", help="Nguồn số năm KN cho yếu tố cấp độ")
+    ap.add_argument("--skill-model", default=None, help="model trích kỹ năng job (mặc định agent.explain.DEFAULT_MODEL)")
     ap.add_argument("--pool", default="rawtext", help='tập top-10 đưa vào rerank: "rawtext" hoặc cấu hình search_speed')
     a = ap.parse_args()
-    global YEARS_MODE
+    global YEARS_MODE, SKILL_MODEL
+    from agent.explain import DEFAULT_MODEL
+
     YEARS_MODE = a.years
+    SKILL_MODEL = a.skill_model or DEFAULT_MODEL
     cands = load_candidates(a.pool)
     if a.stage == "ce":
         stage_ce(cands)

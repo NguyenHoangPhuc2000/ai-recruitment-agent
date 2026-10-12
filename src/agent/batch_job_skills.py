@@ -5,7 +5,7 @@ Trích SẴN kỹ năng cho job trong Postgres (cột job_postings.job_skills), 
 CV -> Job không phải gọi LLM lúc người dùng chờ (demo 2026-10-12: rank_jobs 150–180 s vì trích 10 job mới).
 
 Chạy được nhiều lần, tiếp tục từ chỗ dừng (chỉ lấy job còn thiếu, theo id tăng dần). Toàn bộ 94k job với
-qwen3:4b trên RTX 3050 4 GB ~10 s/job (~260 giờ) -> chạy dần, hoặc trên GPU mạnh hơn.
+qwen2.5:3b (mặc định) trên RTX 3050 4 GB ~3 s/job (~80 giờ; qwen3:4b ~10 s/job) -> chạy dần, hoặc trên GPU mạnh hơn.
 
 CHẠY (từ src/):
   python -m agent.batch_job_skills --init                 # thêm cột + nhập cache cũ data/cache/job_skills.jsonl
@@ -20,7 +20,7 @@ import json
 import time
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.explain import DEFAULT_MODEL, JOB_SKILLS_CACHE, extract_job_skills
+from agent.explain import DEFAULT_MODEL, JOB_SKILLS_CACHE, extract_job_skills, skills_label
 
 
 def import_cache(model: str) -> int:
@@ -33,9 +33,9 @@ def import_cache(model: str) -> int:
     for line in JOB_SKILLS_CACHE.open(encoding="utf-8"):
         d = json.loads(line)
         m, _, jid = d["key"].partition("|")
-        if m == model:
+        if m == skills_label(model):
             rows[jid] = d["skills"]
-    return store_job_skills(list(rows.items()), model)
+    return store_job_skills(list(rows.items()), skills_label(model))
 
 
 def main():
@@ -53,7 +53,7 @@ def main():
         ensure_job_skills_columns()
         print(f"Đã thêm cột; nhập {import_cache(a.model)} job từ cache jsonl.")
     if a.limit:
-        jobs = jobs_missing_skills(a.model, a.limit)
+        jobs = jobs_missing_skills(skills_label(a.model), a.limit)
         buf, done, failed, t0 = [], 0, 0, time.perf_counter()
         for i, job in enumerate(jobs, 1):
             try:
@@ -63,12 +63,12 @@ def main():
                 failed += 1
                 print(f"  lỗi job {job['job_id']}: {type(e).__name__}: {e}")
             if len(buf) >= a.batch or i == len(jobs):
-                done += store_job_skills(buf, a.model)
+                done += store_job_skills(buf, skills_label(a.model))
                 buf = []
                 rate = (time.perf_counter() - t0) / i
                 print(f"  {i}/{len(jobs)} ({done} ghi, {failed} lỗi) — {rate:.1f} s/job", flush=True)
-    have, total = count_job_skills(a.model)
-    print(f"Trạng thái {a.model}: {have}/{total} job đã có kỹ năng ({have / max(total, 1):.2%}).")
+    have, total = count_job_skills(skills_label(a.model))
+    print(f"Trạng thái {skills_label(a.model)}: {have}/{total} job đã có kỹ năng ({have / max(total, 1):.2%}).")
 
 
 if __name__ == "__main__":

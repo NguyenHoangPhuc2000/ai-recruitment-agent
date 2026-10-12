@@ -125,16 +125,60 @@ def rerank_pools(labels, pools=("rawtext", "p1-idf-semantic", "p10-idf-semantic"
     print(table.round(3).to_string(index=False))
 
 
+def compare_skill_models(labels, models, pool: str = "p10-idf-semantic", n_boot: int = 5000, seed: int = 42) -> None:
+    """Top-5 cuối sau R3 (trọng số cố định của agent) khi đổi model trích kỹ năng job; Δ so với models[0].
+    Cần eval_rerank --stage skills --pool <pool> --skill-model <model> cho từng model."""
+    import numpy as np
+
+    import agent.Eval.eval_rerank as er
+    from agent.rerank import WEIGHTS
+
+    cands = er.load_candidates(pool)
+    per = {}
+    for m in models:
+        er.SKILL_MODEL = m
+        feats = er.load_features()
+        miss = sum("skill_cov" not in feats.get((cid, j["job_id"]), {}) for cid, c in cands.items() for j in c["jobs"])
+        if miss:
+            print(f"  {m}: {miss} cặp thiếu skill_cov -> eval_rerank --stage skills --pool {pool} --skill-model {m}")
+        per[m] = {cid: er.rank_ids(c, er.cv_matrix(cid, c, feats), WEIGHTS) for cid, c in cands.items()}
+    cids = sorted(cands)
+    idx = np.random.RandomState(seed).randint(0, len(cids), size=(n_boot, len(cids)))
+    rows = []
+    for thr in (1, 2):
+        base = {c: er.metrics(per[models[0]][c], c, labels, thr) for c in cids}
+        for m in models:
+            mm = {c: er.metrics(per[m][c], c, labels, thr) for c in cids}
+            row = {"skill_model": m, "thr": thr, **{k: np.mean([mm[c][k] for c in cids])
+                                                    for k in ("p@5", "mrr", "ndcg@5", "hit@5", "judged@5")}}
+            for k in ("p@5", "ndcg@5"):
+                d = np.array([mm[c][k] - base[c][k] for c in cids])
+                lo, hi = np.percentile(d[idx].mean(axis=1), [2.5, 97.5])
+                row[f"Δ{k}"] = f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]"
+            rows.append(row)
+    table = pd.DataFrame(rows)
+    md = [f"# Top-5 cuối sau rerank R3 theo model trích kỹ năng job ({len(cids)} CV, {len(labels)} nhãn, pool {pool})\n",
+          f"R3 trọng số cố định của agent {WEIGHTS}. Δ so với {models[0]}, CI 95% bootstrap ghép cặp.\n"]
+    for thr, g in table.groupby("thr"):
+        md.append(f"\n## Nhãn >= {thr}\n\n" + g.drop(columns="thr").round(3).to_markdown(index=False))
+    (LAB / "search_speed" / "skill_model_rerank.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    pd.set_option("display.width", 250)
+    print(table.round(3).to_string(index=False))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Tốc độ + chất lượng retrieve_jobs theo probes / cách chọn từ keyword")
+    ap.add_argument("--skill-models", nargs="+", help="so top-5 cuối sau R3 giữa các model trích kỹ năng job")
     ap.add_argument("--write-supplement", action="store_true", help="tạo trang gán nhãn cho cặp top-5 chưa có nhãn")
     ap.add_argument("--rescore", action="store_true", help="chỉ chấm lại runs.jsonl đã lưu với nhãn hiện có")
     ap.add_argument("--rerank", action="store_true", help="chấm top-5 CUỐI sau rerank R3 cho từng pool search")
     a = ap.parse_args()
-    if a.rescore or a.rerank:
+    if a.rescore or a.rerank or a.skill_models:
         labels = {}
         for p in LABEL_FILES:
             labels.update(read_labels(p))
+        if a.skill_models:
+            return compare_skill_models(labels, a.skill_models)
         return rerank_pools(labels) if a.rerank else rescore(LAB / "search_speed", labels)
 
     import search

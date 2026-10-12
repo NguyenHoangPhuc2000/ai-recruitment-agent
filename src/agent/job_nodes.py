@@ -9,7 +9,7 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
                   lấy RERANK_POOL (>= 10) ứng viên
   rank_jobs     → agent/rerank.py (R3): 0,5·cross-encoder + 1·độ phủ kỹ năng + 0,5·khớp cấp độ -> top_k;
                   nhãn fit thật: P@5 0,83 -> 0,89, MRR 0,835 -> 0,975. Cảnh báo nếu cv_guard đánh giá CV high/critical
-  explain_jobs  → agent/explain.py: LLM (qwen3:4b) trích kỹ năng job (cache theo job_id), code so khớp với CV
+  explain_jobs  → agent/explain.py: LLM (qwen2.5:3b) trích kỹ năng job (cache theo job_id), code so khớp với CV
                   (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
                   LLM lỗi -> giải thích rule-based.
   log_to_db     → nodes.db_logging_node (bảng agent_runs, mode = "cv_to_job")
@@ -113,6 +113,8 @@ def rank_jobs_node(state: AgentState) -> Dict:
     job (khoá "_explain") để explain_jobs dùng lại, không gọi LLM lần nữa. Yếu tố nào lỗi thì bỏ yếu tố đó;
     lỗi hết thì giữ thứ tự hybrid."""
     print("[CV->Job 3] Reranking jobs...")
+    import time
+
     import numpy as np
 
     from agent.explain import explain_jobs
@@ -125,9 +127,13 @@ def rank_jobs_node(state: AgentState) -> Dict:
     level = ((state.get("cv_integrity") or {}).get("input_cv") or {}).get("level", "unchecked")
     notes, feats = [], {}
     tokens = state.get("token_usage")
+    timing = []
     if jobs:
         try:
+            t0 = time.perf_counter()
             exp = explain_jobs(jobs, cv, cv_text, verbalize=False)
+            n_llm = sum(r["tokens"]["completion_tokens"] > 0 for r in exp)
+            timing.append(f"kỹ năng {time.perf_counter() - t0:.1f}s ({n_llm}/{len(jobs)} job gọi LLM)")
             for j, r in zip(jobs, exp):
                 j["_explain"] = r
             # token trích kỹ năng tính cho CẢ pool (kể cả job bị loại khỏi top_k), một lần ở đây
@@ -140,7 +146,9 @@ def rank_jobs_node(state: AgentState) -> Dict:
         except Exception as e:
             notes.append(f"bỏ yếu tố kỹ năng/cấp độ ({type(e).__name__}: {e})")
         try:
+            t0 = time.perf_counter()
             feats["ce"] = ce_scores(cv_text or str(cv), jobs)
+            timing.append(f"cross-encoder {time.perf_counter() - t0:.1f}s")
         except Exception as e:
             notes.append(f"bỏ cross-encoder ({type(e).__name__}: {e})")
     if feats:
@@ -154,6 +162,8 @@ def rank_jobs_node(state: AgentState) -> Dict:
         msg = f"Reranked {len(order)} job (R3: {', '.join(feats)}) -> top-{k}"
     else:
         msg = f"Rerank lỗi hết — giữ thứ tự hybrid, top-{k}"
+    if timing:
+        msg += f" [{', '.join(timing)}]"
     if notes:
         msg += "; " + "; ".join(notes)
     if level in _DEMOTE_LEVELS:
@@ -219,7 +229,7 @@ def _reason(job: Dict, cv: Dict, matched: List[str], missing: List[str], n_cv_sk
 
 
 def explain_jobs_node(state: AgentState) -> Dict:
-    """agent/explain.py: LLM (mặc định qwen3:4b, env CV2JOB_LLM) trích kỹ năng job (cache theo job_id),
+    """agent/explain.py: LLM (mặc định qwen2.5:3b, env CV2JOB_LLM) trích kỹ năng job (cache theo job_id),
     code so khớp với CV (nguyên văn / bge-m3) -> khớp & thiếu không thể mâu thuẫn; lý do = câu mẫu từ bằng chứng
     hoặc LLM diễn đạt nếu CV2JOB_VERBALIZE=1. So sánh với cách cũ (E0, các hàm ở trên): agent/Eval/eval_explain.py."""
     print("[CV->Job 4] Explaining recommendations...")
