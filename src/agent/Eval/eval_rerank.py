@@ -46,11 +46,14 @@ TOP_N, K = 10, 5
 
 
 
-def load_candidates() -> Dict[str, Dict]:
+def load_candidates(pool: str = "rawtext") -> Dict[str, Dict]:
+    """pool "rawtext" = top-10 cấu hình gốc (weights/runs.jsonl); tên khác = cấu hình trong search_speed/runs.jsonl
+    (vd "p10-idf-semantic", xem eval_search_speed.py)."""
     cvs = {c["cv_id"]: c for c in map(json.loads, (_HERE / "cv2job_cvs.jsonl").open(encoding="utf-8"))}
+    src = LAB / ("weights" if pool == "rawtext" else "search_speed") / "runs.jsonl"
     out = {}
-    for r in map(json.loads, (LAB / "weights" / "runs.jsonl").open(encoding="utf-8")):
-        if r["query"] == "rawtext" and r["sw"] == 0.9:
+    for r in map(json.loads, src.open(encoding="utf-8")):
+        if r["query"] == pool and r.get("sw", 0.9) == 0.9:
             out[r["cv_id"]] = {"cv": cvs[r["cv_id"]], "jobs": r["jobs"][:TOP_N]}
     return out
 
@@ -274,10 +277,11 @@ def main():
     ap.add_argument("--bootstrap", type=int, default=5000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--years", choices=["rule", "llm"], default="rule", help="Nguồn số năm KN cho yếu tố cấp độ")
+    ap.add_argument("--pool", default="rawtext", help='tập top-10 đưa vào rerank: "rawtext" hoặc cấu hình search_speed')
     a = ap.parse_args()
     global YEARS_MODE
     YEARS_MODE = a.years
-    cands = load_candidates()
+    cands = load_candidates(a.pool)
     if a.stage == "ce":
         stage_ce(cands)
     elif a.stage == "skills":

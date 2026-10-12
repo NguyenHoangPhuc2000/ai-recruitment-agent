@@ -13,6 +13,7 @@ pool_fit@10 = số job phù hợp (nhãn >= 1) trong top-10 — đúng tập ứ
 CHẠY (từ src/, cần Postgres cv_matching + bảng fts_term_df):
   python -m agent.Eval.eval_search_speed [--write-supplement]
   python -m agent.Eval.eval_search_speed --rescore      # chấm lại runs.jsonl với nhãn mới, không cần Postgres
+  python -m agent.Eval.eval_search_speed --rerank       # top-5 cuối sau R3 (cần eval_rerank --stage ce/skills --pool ...)
 ĐẦU RA: agent/Eval/results/labeling_cv2job/search_speed/{search_speed.md, runs.jsonl}
 """
 
@@ -32,7 +33,8 @@ from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels, write_supple
 # (probes, terms, scope); (1, "tf", "all") = cấu hình cũ
 CONFIGS = [(1, "tf", "all"), (1, "idf", "all"), (1, "idf", "semantic"), (10, "idf", "semantic")]
 LABEL_FILES = [LAB / "fit_labels.csv", LAB / "weights" / "fit_labels_supplement.csv",
-               LAB / "rerank" / "fit_labels_rerank.csv", LAB / "search_speed" / "fit_labels_supplement2.csv"]
+               LAB / "rerank" / "fit_labels_rerank.csv", LAB / "search_speed" / "fit_labels_supplement2.csv",
+               LAB / "search_speed" / "top10" / "fit_labels_supplement3.csv"]
 
 
 def quality(ranked, gains) -> dict:
@@ -77,16 +79,63 @@ def rescore(out, labels, n_boot: int = 5000, seed: int = 42) -> None:
     print(table.round(3).to_string(index=False))
 
 
+def rerank_pools(labels, pools=("rawtext", "p1-idf-semantic", "p10-idf-semantic"), n_boot: int = 5000,
+                 seed: int = 42) -> None:
+    """Top-5 CUỐI mà agent trả: R3 với trọng số cố định của agent (agent/rerank.WEIGHTS) áp lên top-10 của từng
+    cấu hình search. Cần features (ce, skill_cov) đã tính: eval_rerank --stage ce|skills --pool <cấu hình>."""
+    import numpy as np
+
+    from agent.Eval.eval_rerank import cv_matrix, load_candidates, load_features, metrics, rank_ids
+    from agent.rerank import WEIGHTS
+
+    feats = load_features()
+    per = {}
+    for pool in pools:
+        cands = load_candidates(pool)
+        miss = sum((cid, j["job_id"]) not in feats or "ce" not in feats[(cid, j["job_id"])]
+                   or "skill_cov" not in feats[(cid, j["job_id"])] for cid, c in cands.items() for j in c["jobs"])
+        if miss:
+            print(f"  {pool}: {miss} cặp thiếu features -> chạy eval_rerank --stage ce/skills --pool {pool}")
+        per[pool] = {cid: rank_ids(c, cv_matrix(cid, c, feats), WEIGHTS) for cid, c in cands.items()}
+    cids = sorted(set.intersection(*(set(v) for v in per.values())))
+    rng = np.random.RandomState(seed)
+    idx = rng.randint(0, len(cids), size=(n_boot, len(cids)))
+    base_pool = "rawtext"  # agent trước commit 6dad649
+    rows = []
+    for thr in (1, 2):
+        base = {c: metrics(per[base_pool][c], c, labels, thr) for c in cids}
+        for pool in pools:
+            m = {c: metrics(per[pool][c], c, labels, thr) for c in cids}
+            row = {"pool": pool, "thr": thr, **{k: np.mean([m[c][k] for c in cids])
+                                                for k in ("p@5", "mrr", "ndcg@5", "hit@5", "judged@5")}}
+            for k in ("p@5", "ndcg@5"):
+                d = np.array([m[c][k] - base[c][k] for c in cids])
+                lo, hi = np.percentile(d[idx].mean(axis=1), [2.5, 97.5])
+                row[f"Δ{k}"] = f"{d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]"
+            rows.append(row)
+    table = pd.DataFrame(rows)
+    out = LAB / "search_speed"
+    md = [f"# Top-5 cuối sau rerank R3 theo pool search ({len(cids)} CV, {len(labels)} nhãn)\n",
+          f"R3 trọng số cố định của agent {WEIGHTS}. rawtext = pool cũ (probes=1, từ TF, keyword cả bảng). "
+          f"Δ so với {base_pool}, CI 95% bootstrap ghép cặp.\n"]
+    for thr, g in table.groupby("thr"):
+        md.append(f"\n## Nhãn >= {thr}\n\n" + g.drop(columns="thr").round(3).to_markdown(index=False))
+    (out / "search_speed_rerank.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    pd.set_option("display.width", 250)
+    print(table.round(3).to_string(index=False))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Tốc độ + chất lượng retrieve_jobs theo probes / cách chọn từ keyword")
     ap.add_argument("--write-supplement", action="store_true", help="tạo trang gán nhãn cho cặp top-5 chưa có nhãn")
     ap.add_argument("--rescore", action="store_true", help="chỉ chấm lại runs.jsonl đã lưu với nhãn hiện có")
+    ap.add_argument("--rerank", action="store_true", help="chấm top-5 CUỐI sau rerank R3 cho từng pool search")
     a = ap.parse_args()
-    if a.rescore:
+    if a.rescore or a.rerank:
         labels = {}
         for p in LABEL_FILES:
             labels.update(read_labels(p))
-        return rescore(LAB / "search_speed", labels)
+        return rerank_pools(labels) if a.rerank else rescore(LAB / "search_speed", labels)
 
     import search
     from embedding import encode_query
