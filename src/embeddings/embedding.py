@@ -163,11 +163,17 @@ def encode_documents(texts: list[str], batch_size: int | None = None):
     )
 
 
+_last_query: tuple | None = None  # (query, vector): agent encode cùng CV 2 lần (retrieve_jobs, career_advice)
+
+
 def encode_query(query: str):
     """Encode CÂU TRUY VẤN để tìm kiếm — tự động thêm instruction
     prefix theo khuyến nghị BGE-M3 cho tác vụ retrieval bất đối xứng.
     Trả về 1 vector duy nhất (không phải list) để dùng trực tiếp trong
-    câu lệnh SQL search."""
+    câu lệnh SQL search. Nhớ kết quả của câu gần nhất (~4 s/CV trên CPU)."""
+    global _last_query
+    if _last_query is not None and _last_query[0] == query:
+        return list(_last_query[1])
     _debug_step(f"encode_query() — BAT DAU, chuan bi goi get_model() (do dai query={len(query)} ky tu)")
     get_model()
     _debug_step("encode_query() — get_model() xong, chuan bi goi model.encode()")
@@ -179,5 +185,6 @@ def encode_query(query: str):
     )
     _debug_step("encode_query() — model.encode() DA XONG, dang convert sang list")
     out = result.tolist()
+    _last_query = (query, out)
     _debug_step("encode_query() — HOAN TAT, chuan bi return")
-    return out
+    return list(out)

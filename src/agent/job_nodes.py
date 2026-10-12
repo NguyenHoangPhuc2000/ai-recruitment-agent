@@ -12,6 +12,8 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
   explain_jobs  → agent/explain.py: LLM (qwen2.5:3b) trích kỹ năng job (cache theo job_id), code so khớp với CV
                   (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
                   LLM lỗi -> giải thích rule-based.
+  career_advice → agent/career.py: kỹ năng nên học (gom "thiếu" của top-K, gộp gần nghĩa) + chức danh ở cấp
+                  tiếp theo gần CV nhất (job thật trong DB) kèm đã có / còn thiếu
   log_to_db     → nodes.db_logging_node (bảng agent_runs, mode = "cv_to_job")
 """
 
@@ -258,3 +260,40 @@ def explain_jobs_node(state: AgentState) -> Dict:
     n_fb = sum(r["method"] != "llm" for r in results)
     return {"final_ranking_report": report, "token_usage": tokens,
             "execution_logs": _log(state, f"Explained {len(report)} job (model={DEFAULT_MODEL}, {n_fb} fallback)")}
+
+
+# --------------------------------------------------------------------------
+# 5. Career advice
+# --------------------------------------------------------------------------
+def career_advice_node(state: AgentState) -> Dict:
+    """agent/career.py — gợi ý do code chọn từ dữ kiện đã kiểm (không để LLM tự nghĩ kỹ năng / chức danh)."""
+    print("[CV->Job 5] Career advice...")
+    import time
+
+    from agent.career import current_level, next_level, next_paths, skill_gaps
+
+    report = state.get("final_ranking_report") or []
+    cv = state.get("parsed_cv") or {}
+    tokens = _add_tokens(state.get("token_usage"))
+    advice: Dict[str, Any] = {"skill_gaps": [], "current_level": None, "next_level": None, "paths": []}
+    notes, t0 = [], time.perf_counter()
+    try:
+        advice["skill_gaps"] = skill_gaps(report)
+    except Exception as e:
+        notes.append(f"skill_gaps lỗi ({type(e).__name__}: {e})")
+    try:
+        cur = current_level(cv.get("years_experience"), report)
+        nxt = next_level(cur)
+        advice.update(current_level=cur, next_level=nxt)
+        query = build_job_query(cv, state.get("cv_clean_text", ""))
+        if nxt and query:
+            res = next_paths(query, nxt, cv, state.get("cv_clean_text", ""), [r["name"] for r in report])
+            advice["paths"] = res["paths"]
+            tokens = _add_tokens(tokens, res["tokens"])
+    except Exception as e:
+        notes.append(f"next_paths lỗi ({type(e).__name__}: {e})")
+    msg = (f"Career advice: {len(advice['skill_gaps'])} kỹ năng nên học, {len(advice['paths'])} hướng "
+           f"{advice['current_level']} -> {advice['next_level']} [{time.perf_counter() - t0:.1f}s]")
+    if notes:
+        msg += "; " + "; ".join(notes)
+    return {"career_advice": advice, "token_usage": tokens, "execution_logs": _log(state, msg)}

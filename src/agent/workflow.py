@@ -4,7 +4,7 @@ workflow.py
 Hai LangGraph Agent dùng chung node log và cv_guard:
 
   CV -> Job (mặc định, đúng đề bài FA26AI45 — gợi ý việc làm cho ứng viên):
-      parse_cv -> retrieve_jobs -> rank_jobs -> explain_jobs -> log_to_db
+      parse_cv -> retrieve_jobs -> rank_jobs -> explain_jobs -> career_advice -> log_to_db
   JD -> CV (tính năng phụ cho nhà tuyển dụng — "Resume Screening"):
       parse_jd -> retrieve_candidates -> check_cv_integrity -> rank_candidates -> generate_explanation -> log_to_db
 
@@ -33,7 +33,8 @@ from pathlib import Path
 
 from langgraph.graph import END, StateGraph
 
-from agent.job_nodes import explain_jobs_node, parse_cv_node, rank_jobs_node, retrieve_jobs_node
+from agent.job_nodes import (career_advice_node, explain_jobs_node, parse_cv_node, rank_jobs_node,
+                             retrieve_jobs_node)
 from agent.nodes import (
     candidate_retrieval_node,
     cv_integrity_node,
@@ -71,7 +72,7 @@ def build_job_recommendation_agent():
     """CV -> Job (đúng đề bài)."""
     return _linear_graph([("parse_cv", parse_cv_node), ("retrieve_jobs", retrieve_jobs_node),
                           ("rank_jobs", rank_jobs_node), ("explain_jobs", explain_jobs_node),
-                          ("log_to_db", db_logging_node)])
+                          ("career_advice", career_advice_node), ("log_to_db", db_logging_node)])
 
 
 def build_candidate_search_agent():

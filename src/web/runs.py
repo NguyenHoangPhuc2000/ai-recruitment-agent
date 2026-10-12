@@ -21,7 +21,7 @@ UPLOAD_DIR = _ROOT / "logs" / "web_uploads"
 
 # Bước hiển thị cho người dùng (tên node LangGraph -> nhãn tiếng Việt)
 STEPS = [("parse_cv", "Đọc CV"), ("retrieve_jobs", "Tìm việc phù hợp"), ("rank_jobs", "Xếp hạng lại"),
-         ("explain_jobs", "Giải thích kết quả"), ("log_to_db", "Lưu kết quả")]
+         ("explain_jobs", "Giải thích kết quả"), ("career_advice", "Gợi ý phát triển"), ("log_to_db", "Lưu kết quả")]
 
 _runs: Dict[str, Dict[str, Any]] = {}
 _lock = threading.Lock()
@@ -49,7 +49,7 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
             "cv_meta": state.get("cv_meta") or {},
             "integrity": {"level": integ.get("level"), "risk_score": integ.get("risk_score"),
                           "findings": [f.get("type") for f in integ.get("findings") or []]},
-            "jobs": jobs, "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
+            "jobs": jobs, "career": state.get("career_advice") or {}, "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 
 
 def _worker(run_id: str, cv_path: Path, top_k: int) -> None:

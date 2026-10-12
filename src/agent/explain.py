@@ -226,7 +226,10 @@ _NON_SKILL_RE = re.compile(
     r"\b\d+\s*\+?\s*(?:years?|yrs?|months?)\b|^experience$|work ethic|attention to detail|self[- ]?(?:starter|motivat|"
     r"initiative|driven)|team player|positive attitude|reliab|dependab|punctual|flexible schedule|flexibility|"
     r"physical stamina|stamina|ability to (?:lift|stand|work)|lifting|grooming|uniform|professional appearance|"
-    r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias", re.IGNORECASE)
+    r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias|"
+    # thêm 2026-10-12 (gợi ý phát triển nghề): điều kiện làm việc / thái độ, không phải thứ học được
+    r"schedules?\b|weekends?|holidays|may be required|\benvironment$|attitude|authenticity|"
+    r"professionalism|discretion|integrity|honesty|punctuality|oriented$", re.IGNORECASE)
 
 
 # Đuôi chung "Data analysis skills", "Accounting experience" (prompt v2 sinh ~1/3 mục như vậy) làm hỏng khớp nguyên văn

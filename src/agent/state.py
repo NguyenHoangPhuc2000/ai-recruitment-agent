@@ -42,6 +42,7 @@ class AgentState(TypedDict, total=False):
 
     # Output cuối cùng
     final_ranking_report: List[Candidate]
+    career_advice: Dict[str, Any]    # cv_to_job: agent/career.py (skill_gaps, current/next_level, paths)
 
     # Audit & Monitoring
     token_usage: Dict[str, int]

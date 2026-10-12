@@ -53,6 +53,7 @@ function follow(runId) {
   clearInterval(pollTimer);
   $("empty").hidden = true;
   $("jobs").hidden = true;
+  $("career").hidden = true;
   $("run-error").hidden = true;
   $("run-meta").hidden = true;
   $("progress").hidden = false;
@@ -176,12 +177,84 @@ function renderResult(run) {
   void list.offsetWidth;
   list.classList.add("reveal");
 
+  renderCareer(r);
+
   const tok = r.token_usage || {};
   const nTok = (tok.prompt_tokens || 0) + (tok.completion_tokens || 0);
   $("run-meta").textContent = `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
     + "Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.";
   $("run-meta").hidden = false;
   $("results").focus();
+}
+
+function fitStrip(met, missing) {
+  const strip = document.createElement("span");
+  strip.className = "strip";
+  strip.setAttribute("role", "img");
+  strip.setAttribute("aria-label", `Đã có ${met.length} trên ${met.length + missing.length} yêu cầu`);
+  [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok]) => {
+    const c = document.createElement("i");
+    c.className = ok ? "cell met" : "cell";
+    c.title = ok ? `Có: ${s}` : `Thiếu: ${s}`;
+    strip.append(c);
+  });
+  return strip;
+}
+
+// Hướng phát triển (agent/career.py): kỹ năng nên học + chức danh ở cấp tiếp theo — đều chọn bằng code từ dữ kiện đã kiểm
+function renderCareer(r) {
+  const c = r.career || {}, gaps = c.skill_gaps || [], paths = c.paths || [];
+  $("career").hidden = !gaps.length && !paths.length;
+  $("gaps-block").hidden = !gaps.length;
+  $("paths-block").hidden = !paths.length;
+  const k = r.jobs.length;
+
+  $("gaps").replaceChildren(...gaps.map((g) => {
+    const row = document.createElement("li");
+    const name = Object.assign(document.createElement("span"), { className: "gap-name", textContent: g.skill });
+    const strip = document.createElement("span");
+    strip.className = "strip";
+    strip.setAttribute("role", "img");
+    const titles = g.jobs.map((i) => r.jobs[i]?.name).filter(Boolean);
+    strip.setAttribute("aria-label", `${g.n_jobs} trên ${k} việc cần: ${titles.join("; ")}`);
+    for (let i = 0; i < k; i++) {
+      const cell = document.createElement("i");
+      cell.className = g.jobs.includes(i) ? "cell need" : "cell";
+      cell.title = `Việc ${i + 1}: ${r.jobs[i].name}${g.jobs.includes(i) ? " (cần)" : ""}`;
+      strip.append(cell);
+    }
+    const note = document.createElement("span");
+    note.className = "gap-alias";
+    note.textContent = `${g.n_jobs}/${k} việc cần` + (g.aliases.length ? `, cũng ghi là ${g.aliases.join(", ")}` : "");
+    row.append(name, strip, note);
+    return row;
+  }));
+
+  $("paths-title").textContent = `Bước tiếp theo: vị trí cấp ${c.next_level}`;
+  const years = r.cv.years_experience != null ? `${r.cv.years_experience} năm kinh nghiệm, tương ứng cấp ${c.current_level}` : `cấp ${c.current_level}`;
+  $("paths-lede").textContent = c.next_level === c.current_level
+    ? `CV của bạn đã ở cấp cao nhất (${years}). Đây là các vị trí cùng cấp gần với hồ sơ nhất.`
+    : `CV của bạn có ${years}. Đây là các chức danh cấp ${c.next_level} gần với hồ sơ nhất trong số tin tuyển dụng, kèm yêu cầu bạn đã có và cần bổ sung.`;
+  $("paths").replaceChildren(...paths.map((p) => {
+    const row = document.createElement("li");
+    row.className = "path";
+    const title = Object.assign(document.createElement("p"), { className: "path-title", textContent: p.title });
+    const org = Object.assign(document.createElement("p"), { className: "path-org" });
+    org.textContent = [p.company, p.n_similar > 1 ? `${p.n_similar} tin cùng chức danh` : ""].filter(Boolean).join(" · ");
+    const fit = document.createElement("div");
+    fit.className = "fit";
+    const met = p.matched_skills || [], missing = p.missing_skills || [];
+    fit.append(fitStrip(met, missing), Object.assign(document.createElement("span"), {
+      className: "fit-text", textContent: met.length + missing.length ? `Đã có ${met.length}/${met.length + missing.length} yêu cầu` : "Chưa trích được yêu cầu" }));
+    const lists = document.createElement("div");
+    lists.className = "path-lists";
+    if (met.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Đã có:</b> " }));
+    if (met.length) lists.lastChild.append(met.join(", "));
+    if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Cần bổ sung:</b> " }));
+    if (missing.length) lists.lastChild.append(missing.join(", "));
+    row.append(title, org, fit, lists);
+    return row;
+  }));
 }
 
 // Mở lại kết quả cũ qua ?run=<id>

@@ -208,6 +208,31 @@ button, input { font: inherit; color: inherit; }
 .ev-missing li::before { border: 1.5px solid var(--ink); }
 .ev-met li .why { display: block; color: var(--ink-2); }
 .reason { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--step--1); max-width: 70ch; }
+/* Hướng phát triển: cùng dải ô; ở "kỹ năng nên học" mỗi ô là một việc trong top-5, ô đặc mực = việc cần kỹ năng đó */
+.career { margin-top: 64px; }
+.career-h { font-size: var(--step-0); font-weight: 600; }
+#paths-block { margin-top: 40px; }
+.career-lede { margin-top: 4px; color: var(--ink-2); font-size: var(--step--1); max-width: 64ch; }
+.gaps { margin-top: 14px; display: grid; gap: 10px; max-width: 640px; }
+.gaps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.gap-name { font-weight: 500; }
+.gap-alias { grid-column: 1; font-size: var(--step--1); color: var(--ink-2); }
+.gaps .strip { grid-column: 2; grid-row: 1 / span 2; }
+.gaps .cell { width: 14px; height: 14px; }
+.cell.need { background: var(--ink); }
+.paths { margin-top: 14px; display: grid; gap: 22px; }
+.path-title { font-weight: 600; line-height: 1.35; }
+.path-org { color: var(--ink-2); font-size: var(--step--1); }
+.path .fit { margin-top: 8px; }
+.path-lists { margin-top: 8px; display: grid; gap: 4px; font-size: var(--step--1); max-width: 70ch; }
+.path-lists b { font-weight: 600; }
 .run-meta { margin-top: 40px; font-size: var(--step--1); color: var(--ink-2); max-width: 70ch; }
 
 /* Khoảnh khắc chuyển động duy nhất: dải yêu cầu tô dần khi kết quả xuất hiện */
