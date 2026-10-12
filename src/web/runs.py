@@ -50,7 +50,7 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
     jobs = []
     for r in state.get("final_ranking_report") or []:
         jobs.append({k: r.get(k) for k in ("id", "name", "company", "experience_level", "rerank_score", "score",
-                                           "matched_skills", "match_evidence", "missing_skills", "reason")})
+                                           "matched_skills", "match_evidence", "missing_skills", "reason", "n_similar")})
     return {"cv": {k: cv.get(k) for k in ("name", "title", "years_experience", "education", "skills")},
             "cv_meta": state.get("cv_meta") or {},
             "integrity": {"level": integ.get("level"), "risk_score": integ.get("risk_score"),

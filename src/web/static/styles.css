@@ -295,3 +295,62 @@ button, input { font: inherit; color: inherit; }
   .job { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }
   .evidence { grid-template-columns: 1fr; padding: 16px; }
 }
+
+/* ---------- Trang admin ---------- */
+.admin-head { padding-bottom: 16px; }
+.admin-head h1 { font-size: var(--step-2); }
+.crumb { font-size: var(--step--1); margin-bottom: 8px; }
+.crumb a, .data a { color: var(--met); }
+.admin-nav { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px 20px; font-weight: 500; }
+.admin-nav a { color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; }
+.admin-nav a:hover { border-color: var(--mustard); }
+.admin-main { max-width: 1180px; margin: 0 auto; padding: 0 24px 80px; }
+.login { max-width: 360px; display: grid; gap: 12px; }
+.admin-sec { margin-top: 48px; scroll-margin-top: 16px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px; }
+.sec-head h2 { font-size: var(--step-1); font-weight: 600; }
+.sec-lede { color: var(--ink-2); font-size: var(--step--1); margin: 8px 0; max-width: 72ch; }
+.ghost, .link, .danger { font: inherit; cursor: pointer; border-radius: 6px; }
+.ghost { padding: 6px 14px; border: 1.5px solid var(--met); background: none; color: var(--met); font-weight: 600; }
+.ghost:disabled { border-color: var(--rule); color: var(--ink-2); cursor: not-allowed; }
+.link { border: 0; background: none; color: var(--met); text-decoration: underline; padding: 0; }
+.danger { margin-top: 12px; padding: 6px 14px; border: 1.5px solid var(--ink); background: none; color: var(--ink); }
+.danger:hover { background: var(--ink); color: var(--surface); }
+.tiles { margin: 16px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 2px; }
+.tile dt { font-size: var(--step--1); color: var(--ink-2); }
+.tile dd { margin: 0; }
+.tile-v { font-size: var(--step-2); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile-s { font-size: var(--step--1); color: var(--ink-2); }
+table.data { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: var(--step--1); }
+.data th, .data td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.data thead th { color: var(--ink-2); font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+.data tbody th { font-weight: 500; }
+.data .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-col { width: 34%; }
+.bar { display: block; height: 10px; width: var(--w); min-width: 2px; background: var(--met); border-radius: 2px; margin-top: 4px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.inline-form input, .inline-form select, .field select, .field textarea {
+  padding: 7px 10px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--surface); font: inherit; color: inherit;
+}
+.inline-form input[type=search] { flex: 1; min-width: 200px; }
+.inline-form input[type=number] { width: 90px; }
+.form-note { font-size: var(--step--1); color: var(--ink-2); }
+.pager { display: flex; gap: 8px; margin-top: 10px; }
+.job-detail { margin-top: 16px; padding: 18px 20px; background: var(--surface); border-left: 3px solid var(--met); }
+.job-detail h3 { font-size: var(--step-1); }
+.job-detail .desc { margin-top: 12px; font-size: var(--step--1); white-space: pre-line; max-width: 80ch; }
+.add-job { margin-top: 24px; }
+.add-job summary { cursor: pointer; font-weight: 600; color: var(--met); }
+.stack { display: grid; gap: 12px; max-width: 640px; margin-top: 14px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: var(--step--1); }
+.actions { display: grid; gap: 4px; }
+.tasks { display: grid; gap: 8px; margin-top: 12px; max-width: 720px; }
+.task { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: 12px; align-items: center; font-size: var(--step--1); }
+.task .bar { margin-top: 0; }
+.task.error .bar { background: var(--ink-2); }
+@media (max-width: 900px) {
+  .admin-main { padding: 0 16px 64px; }
+  .bar-col { display: none; }
+  .task { grid-template-columns: 1fr; gap: 4px; }
+}

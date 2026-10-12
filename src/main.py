@@ -8,6 +8,9 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
   POST /api/runs/{run_id}/confirm   hồ sơ đã sửa {title, years_experience, education, skills} ({} = giữ nguyên)
                             -> agent chạy tiếp từ retrieve_jobs
   GET  /api/health          trạng thái, có lượt nào đang chạy không
+  GET  /admin               trang admin; API /api/admin/* (header X-Admin-Token = biến môi trường ADMIN_TOKEN):
+                            overview (giám sát), jobs (tìm / xem / thêm / xoá), tasks (nhúng job thiếu vector,
+                            trích sẵn kỹ năng), models/cv-parser (đổi model đọc CV)
   GET  /docs                Swagger (FastAPI tự sinh)
 
 CHẠY (từ src/):  python main.py      -> http://localhost:8000
@@ -19,10 +22,10 @@ import sys
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 # Console Windows mặc định cp1252 -> print tiếng Việt trong các node làm hỏng cả lượt chạy
@@ -34,11 +37,16 @@ _SRC = Path(__file__).resolve().parent
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from web import runs  # noqa: E402
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(_SRC.parent / ".env")  # ADMIN_TOKEN, DB_* (Docker truyền qua env_file, không có file thì bỏ qua)
+
+from web import admin, runs  # noqa: E402
 
 ALLOWED = {".pdf", ".docx", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 10 * 1024 * 1024
 STATIC = _SRC / "web" / "static"
+LEVELS = ("Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive")
 
 app = FastAPI(title="AI Recruitment Agent", description="Gợi ý việc làm từ CV (LangGraph + RAG + rerank)")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -104,6 +112,98 @@ def confirm_run(run_id: str, edits: ProfileEdits):
     if res == "busy":
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau ít phút.")
     return {"run_id": run_id}
+
+
+# --------------------------------------------------------------------------
+# Admin (web/admin.py): giám sát, quản lý job, cập nhật Vector DB, quản lý model. Header X-Admin-Token = ADMIN_TOKEN.
+# --------------------------------------------------------------------------
+def require_admin(x_admin_token: Optional[str] = Header(None)) -> None:
+    st = admin.token_status(x_admin_token)
+    if st == "disabled":
+        raise HTTPException(503, "Trang admin chưa bật: đặt biến môi trường ADMIN_TOKEN rồi khởi động lại server.")
+    if st != "ok":
+        raise HTTPException(401, "Sai mã admin.")
+
+
+class NewJob(BaseModel):
+    title: str = Field(min_length=2, max_length=300)
+    company: str = Field(min_length=1, max_length=300)
+    experience: Optional[str] = Field(None, max_length=50)
+    description: str = Field(min_length=50, max_length=30000)
+    extract_skills: bool = True
+
+
+class TaskRequest(BaseModel):
+    limit: int = Field(50, ge=1, le=5000)  # crawl: số job mới mỗi nguồn
+
+
+class ModelChoice(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(STATIC / "admin.html")
+
+
+@app.get("/api/admin/overview", dependencies=[Depends(require_admin)])
+def admin_overview():
+    return admin.overview()
+
+
+@app.get("/api/admin/jobs", dependencies=[Depends(require_admin)])
+def admin_jobs(q: str = "", limit: int = 20, offset: int = 0):
+    return admin.search_jobs(q, limit, offset)
+
+
+@app.get("/api/admin/jobs/{job_id}", dependencies=[Depends(require_admin)])
+def admin_job(job_id: str):
+    job = admin.get_job(job_id)
+    if job is None:
+        raise HTTPException(404, "Không có job này.")
+    return job
+
+
+@app.post("/api/admin/jobs", status_code=201, dependencies=[Depends(require_admin)])
+def admin_add_job(job: NewJob):
+    if job.experience and job.experience not in LEVELS:
+        raise HTTPException(422, f"Cấp độ phải là một trong: {', '.join(LEVELS)}.")
+    try:
+        return admin.add_job(job.title.strip(), job.company.strip(), job.experience, job.description.strip(), job.extract_skills)
+    except RuntimeError as e:
+        raise HTTPException(429, str(e))
+
+
+@app.delete("/api/admin/jobs/{job_id}", dependencies=[Depends(require_admin)])
+def admin_delete_job(job_id: str):
+    if not admin.delete_job(job_id):
+        raise HTTPException(404, "Không có job này.")
+    return {"deleted": job_id}
+
+
+@app.post("/api/admin/tasks/{kind}", status_code=202, dependencies=[Depends(require_admin)])
+def admin_start_task(kind: str, req: TaskRequest):
+    starters = {"embed-missing": admin.start_embed_missing, "extract-skills": admin.start_extract_skills,
+                "crawl": admin.start_crawl}
+    if kind not in starters:
+        raise HTTPException(404, "Việc không tồn tại.")
+    try:
+        return starters[kind](req.limit)
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.get("/api/admin/tasks", dependencies=[Depends(require_admin)])
+def admin_tasks():
+    return admin.list_tasks()
+
+
+@app.put("/api/admin/models/cv-parser", dependencies=[Depends(require_admin)])
+def admin_set_cv_parser(choice: ModelChoice):
+    try:
+        return {"cv_parser": admin.set_cv_parser_model(choice.name.strip())}
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 if __name__ == "__main__":

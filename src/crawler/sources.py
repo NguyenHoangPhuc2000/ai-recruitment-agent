@@ -1,0 +1,195 @@
+"""
+sources.py
+-----------
+Nguồn job Việt Nam cho crawler. Chỉ dùng trang cho phép crawl (robots.txt) và trả HTML cho bot bình thường:
+
+  itviec        : sitemap twinnings_jobs_desc_{en,vn}.xml -> trang job có JSON-LD schema.org JobPosting.
+  vietnamworks  : sitemap/jobs.xml -> trang job (Next.js); dữ liệu job nằm trong payload React Server Components
+                  (self.__next_f.push) của chính trang đó -> đọc bằng parse_rsc().
+Đã thử và BỎ (kiểm tra 2026-10-13): TopCV, JobsGO trả Cloudflare challenge (HTTP 403) cho bot -> không vượt;
+CareerViet không có sitemap (404).
+
+Mỗi job chuẩn hoá về cùng dạng với job_postings (+ nguồn, url): xem make_job().
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from typing import Dict, Iterator, List, Optional
+
+from crawler.http import PoliteClient, html_to_text
+
+LEVELS = ("Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive")
+
+
+def level_from(text: str = "", years: Optional[float] = None) -> Optional[str]:
+    """Cấp độ theo thang LinkedIn của job_postings.experience, từ nhãn cấp độ / chức danh của trang, rồi số năm."""
+    t = (text or "").lower()
+    rules = [(("non-manager", "experienced (non"), "Associate"),  # VietnamWorks "Experienced (non-manager)"
+             (("intern", "thực tập", "student"), "Internship"),
+             (("fresher", "entry", "mới tốt nghiệp", "junior"), "Entry level"),
+             (("director", "giám đốc", "head of", "vp ", "vice president", "chief", "cto", "ceo", "cfo"), "Director"),
+             (("manager", "trưởng phòng", "senior", "lead", "trưởng nhóm", "giám sát", "supervisor", "principal"), "Mid-Senior level"),
+             (("experienced", "nhân viên", "staff", "middle"), "Associate")]
+    for keys, level in rules:
+        if any(k in t for k in keys):
+            return level
+    if years is not None:
+        for bound, level in ((1, "Entry level"), (3, "Associate"), (10, "Mid-Senior level")):
+            if years < bound:
+                return level
+        return "Director"
+    return None
+
+
+def make_job(source: str, sid: str, url: str, title: str, company: str, description: str, *,
+             experience: Optional[str] = None, location: str = "", salary: str = "", skills: Optional[List[str]] = None,
+             date_posted: str = "", raw_level: str = "") -> Dict:
+    return {"job_id": f"{source}-{sid}", "source": source, "url": url, "title": title.strip(), "company": company.strip(),
+            "experience": experience, "location": location, "salary": salary, "skills": skills or [],
+            "date_posted": date_posted, "raw_level": raw_level, "description": description.strip(),
+            "crawled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def sitemap_urls(client: PoliteClient, url: str) -> List[str]:
+    return re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", client.get(url))
+
+
+# --------------------------------------------------------------------------
+# ITviec — JSON-LD JobPosting
+# --------------------------------------------------------------------------
+class ITviec:
+    name = "itviec"
+    sitemaps = ("https://itviec.com/twinnings_jobs_desc_en.xml",)
+
+    def job_urls(self, client: PoliteClient) -> List[str]:
+        urls: List[str] = []
+        for sm in self.sitemaps:
+            urls += [u for u in sitemap_urls(client, sm) if "/it-jobs/" in u]
+        return list(dict.fromkeys(urls))
+
+    @staticmethod
+    def parse(html: str, url: str) -> Optional[Dict]:
+        for m in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.S):
+            try:
+                d = json.loads(m.group(1))
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(d, dict) or d.get("@type") != "JobPosting":
+                continue
+            org = d.get("hiringOrganization") or {}
+            locs = d.get("jobLocation") or []
+            locs = locs if isinstance(locs, list) else [locs]
+            location = "; ".join(", ".join(x for x in ((l.get("address") or {}).get("addressLocality"),
+                                                       (l.get("address") or {}).get("addressRegion")) if x) for l in locs)
+            sal = ((d.get("baseSalary") or {}).get("value") or {}).get("value")
+            # ITviec gắn cả thẻ tuyển dụng ("Fresher Accepted") vào skills -> bỏ
+            skills = [s.strip() for s in str(d.get("skills") or "").split(",")
+                      if s.strip() and "accepted" not in s.lower()]
+            title = d.get("title") or ""
+            exp_req = d.get("experienceRequirements")
+            months = exp_req.get("monthsOfExperience") if isinstance(exp_req, dict) else None
+            return make_job("itviec", url.rstrip("/").rsplit("/", 1)[-1], url, title, org.get("name") or "",
+                            html_to_text(d.get("description")),
+                            experience=level_from(title, months / 12 if months else None),
+                            location=location, salary=str(sal or ""), skills=skills,
+                            date_posted=d.get("datePosted") or "", raw_level=json.dumps(exp_req, ensure_ascii=False))
+        return None
+
+
+# --------------------------------------------------------------------------
+# VietnamWorks — payload React Server Components
+# --------------------------------------------------------------------------
+def parse_rsc(html: str) -> Dict[str, object]:
+    """Payload RSC (self.__next_f.push([1, "..."])) -> {id: giá trị}. Dòng "id:T<len hex>,<văn bản>" là văn bản
+    (không kết thúc bằng xuống dòng), dòng "id:<json>\\n" là JSON."""
+    flight = "".join(json.loads(m.group(1)) for m in
+                     re.finditer(r'self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)', html))
+    data = flight.encode("utf-8")
+    rows: Dict[str, object] = {}
+    i, n = 0, len(data)
+    while i < n:
+        colon = data.find(b":", i)
+        if colon < 0:
+            break
+        rid = data[i:colon].decode("utf-8", "ignore").strip()
+        if data[colon + 1:colon + 2] == b"T":
+            comma = data.find(b",", colon)
+            size = int(data[colon + 2:comma], 16)
+            rows[rid] = data[comma + 1:comma + 1 + size].decode("utf-8", "ignore")
+            i = comma + 1 + size
+        else:
+            nl = data.find(b"\n", colon)
+            nl = n if nl < 0 else nl
+            raw = data[colon + 1:nl].decode("utf-8", "ignore")
+            try:
+                rows[rid] = json.loads(raw)
+            except json.JSONDecodeError:
+                rows[rid] = raw
+            i = nl + 1
+    return rows
+
+
+def resolve(value, rows: Dict[str, object], depth: int = 0):
+    """Thay tham chiếu "$<id>" bằng giá trị thật (đệ quy, giới hạn độ sâu)."""
+    if depth > 6:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"\$[0-9a-f]+", value):
+        return resolve(rows.get(value[1:]), rows, depth + 1)
+    if isinstance(value, list):
+        return [resolve(v, rows, depth + 1) for v in value]
+    if isinstance(value, dict):
+        return {k: resolve(v, rows, depth + 1) for k, v in value.items()}
+    return value
+
+
+class VietnamWorks:
+    name = "vietnamworks"
+    sitemaps = ("https://www.vietnamworks.com/sitemap/jobs.xml",)
+
+    def job_urls(self, client: PoliteClient) -> List[str]:
+        urls: List[str] = []
+        for sm in self.sitemaps:
+            urls += [u for u in sitemap_urls(client, sm) if u.endswith("-jv")]
+        return list(dict.fromkeys(urls))
+
+    @staticmethod
+    def parse(html: str, url: str) -> Optional[Dict]:
+        rows = parse_rsc(html)
+        job = next((v for v in rows.values() if isinstance(v, dict) and "jobTitle" in v and "jobId" in v), None)
+        if job is None:
+            return None
+        job = resolve(job, rows)
+        desc = html_to_text(job.get("jobDescription") if isinstance(job.get("jobDescription"), str) else "")
+        req = html_to_text(job.get("jobRequirement") if isinstance(job.get("jobRequirement"), str) else "")
+        skills = [s.get("skillName") for s in job.get("skills") or [] if isinstance(s, dict) and s.get("skillName")]
+        locs = [l.get("cityNameVI") or l.get("cityName") or l.get("address") for l in job.get("workingLocations") or []
+                if isinstance(l, dict)]
+        years = job.get("yearsOfExperience")
+        text = desc + ("\n\nYêu cầu công việc:\n" + req if req else "")
+        return make_job("vietnamworks", str(job["jobId"]), url, job.get("jobTitle") or "", job.get("companyName") or "", text,
+                        experience=level_from(str(job.get("jobLevel") or ""), years if isinstance(years, (int, float)) and years > 0 else None),
+                        location="; ".join(x for x in locs if x), salary=str(job.get("prettySalary") or ""), skills=skills,
+                        date_posted=str(job.get("approvedOn") or "")[:10], raw_level=str(job.get("jobLevel") or ""))
+
+
+SOURCES = {s.name: s for s in (ITviec(), VietnamWorks())}
+
+
+def crawl(source, client: PoliteClient, limit: int, skip_ids: set) -> Iterator[Dict]:
+    """Lần lượt lấy tối đa `limit` job MỚI (bỏ job_id đã có) của 1 nguồn. Bị chặn -> crawler.http.Blocked."""
+    got = 0
+    for url in source.job_urls(client):
+        if got >= limit:
+            break
+        sid = url.rstrip("/").rsplit("/", 1)[-1]
+        if source.name == "vietnamworks":
+            sid = sid.rsplit("-", 2)[-2] if sid.endswith("-jv") else sid
+        if f"{source.name}-{sid}" in skip_ids:
+            continue
+        job = source.parse(client.get(url), url)
+        if job and len(job["description"]) >= 100:
+            got += 1
+            yield job

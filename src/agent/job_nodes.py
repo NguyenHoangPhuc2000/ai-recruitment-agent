@@ -29,6 +29,8 @@ from agent.state import AgentState
 
 DEFAULT_TOP_K = 5
 RERANK_POOL = 10  # số ứng viên lấy từ search để rerank (đã đo: top-10 -> top-5)
+# Gộp tin trùng (agent/dedupe.py): lấy rộng DEDUPE_FETCH ứng viên, gộp, giữ RERANK_POOL. Env CV2JOB_DEDUPE=0 để tắt.
+DEDUPE_FETCH = 20
 _MAX_CV_QUERY_CHARS = 2000
 _MAX_JOB_CHARS_FOR_LLM = 1200
 _DEMOTE_LEVELS = {"high", "critical"}
@@ -100,11 +102,21 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     try:
         from search import weighted_hybrid_search_top_k
 
-        jobs = weighted_hybrid_search_top_k(query, k=max(RERANK_POOL, 2 * k))
+        import os
+
+        pool = max(RERANK_POOL, 2 * k)
+        dedupe = os.getenv("CV2JOB_DEDUPE", "1") != "0"
+        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool)
     except Exception as e:
         return {"retrieved_jobs": [], "execution_logs": _log(state, f"search.py lỗi: {type(e).__name__}: {e}")}
-    return {"retrieved_jobs": jobs,
-            "execution_logs": _log(state, f"Retrieved {len(jobs)} job via weighted_hybrid_search_top_k (job_postings)")}
+    msg = f"Retrieved {len(jobs)} job via weighted_hybrid_search_top_k (job_postings)"
+    if dedupe:
+        from agent.dedupe import dedupe_jobs
+
+        n = len(jobs)
+        jobs = dedupe_jobs(jobs)[:pool]
+        msg += f"; gộp tin trùng {n} -> {len(jobs)}"
+    return {"retrieved_jobs": jobs, "execution_logs": _log(state, msg)}
 
 
 # --------------------------------------------------------------------------
@@ -256,7 +268,8 @@ def explain_jobs_node(state: AgentState) -> Dict:
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),
                        "rerank_score": round(j.get("rerank_score", 0.0), 4), "job_skills": r["job_skills"], "matched_skills": r["matched_skills"],
-                       "match_evidence": r["match_evidence"], "missing_skills": r["missing_skills"], "reason": reason})
+                       "match_evidence": r["match_evidence"], "missing_skills": r["missing_skills"], "reason": reason,
+                       "n_similar": len(j.get("duplicates") or [])})
     n_fb = sum(r["method"] != "llm" for r in results)
     return {"final_ranking_report": report, "token_usage": tokens,
             "execution_logs": _log(state, f"Explained {len(report)} job (model={DEFAULT_MODEL}, {n_fb} fallback)")}

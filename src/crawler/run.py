@@ -1,0 +1,140 @@
+"""
+run.py — crawl job từ các trang tuyển dụng Việt Nam (crawler/sources.py) và nạp vào Vector DB (job_postings).
+
+CHẠY (từ src/):
+  python -m crawler.run itviec vietnamworks --limit 20              # chỉ crawl -> data/crawl/<nguồn>.jsonl
+  python -m crawler.run itviec vietnamworks --limit 20 --ingest     # crawl + nhúng bge-m3 + ghi Postgres
+  python -m crawler.run --ingest-only                               # nạp lại các file jsonl đã crawl
+
+Mỗi request cách nhau >= 3 s / host (crawler.http), 20 job/nguồn ~ 1–2 phút. Job đã crawl (jsonl) hoặc đã có trong
+DB thì bỏ qua. Nạp DB: cùng cách với ingestion.py (nhúng mô tả + địa điểm/lương, không kèm tiêu đề; fts_tokens do
+trigger tạo); thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Dict, List
+
+from crawler.http import Blocked, PoliteClient
+from crawler.sources import SOURCES, crawl
+
+OUT_DIR = Path(__file__).resolve().parents[2] / "data" / "crawl"
+_EXTRA_COLS = {"source": "TEXT", "url": "TEXT", "location": "TEXT", "salary": "TEXT", "date_posted": "TEXT",
+               "source_skills": "JSONB", "crawled_at": "TIMESTAMPTZ"}
+
+
+def load_jsonl(path: Path) -> List[Dict]:
+    return [json.loads(l) for l in path.open(encoding="utf-8")] if path.exists() else []
+
+
+def db_job_ids(prefix: str) -> set:
+    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    from db import get_db_connection
+
+    conn = get_db_connection()
+    if conn is None:
+        return set()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT job_id FROM job_postings WHERE job_id LIKE %s;", (f"{prefix}-%",))
+            return {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+def embed_text(job: Dict) -> str:
+    """Như preprocessing.create_combined_text: mô tả + lương + địa điểm."""
+    parts = [job["description"]]
+    if job.get("salary"):
+        parts.append(f"Mức lương: {job['salary']}")
+    if job.get("location"):
+        parts.append(f"Địa điểm: {job['location']}")
+    return ". ".join(parts)
+
+
+def ingest(jobs: List[Dict], batch: int = 8) -> int:
+    import agent.nodes  # noqa: F401
+    from psycopg2.extras import Json
+
+    from db import get_db_connection
+    from embedding import encode_documents
+
+    if not jobs:
+        return 0
+    conn = get_db_connection()
+    if conn is None:
+        raise ConnectionError("Không kết nối được Postgres")
+    try:
+        with conn, conn.cursor() as cur:
+            for col, typ in _EXTRA_COLS.items():
+                cur.execute(f"ALTER TABLE job_postings ADD COLUMN IF NOT EXISTS {col} {typ};")
+        n = 0
+        for i in range(0, len(jobs), batch):
+            part = jobs[i:i + batch]
+            vecs = encode_documents([embed_text(j) for j in part], batch_size=batch)
+            with conn, conn.cursor() as cur:
+                for j, v in zip(part, vecs):
+                    cur.execute(
+                        "INSERT INTO job_postings (job_id, title, company, experience, description, embedding, source, url, "
+                        "location, salary, date_posted, source_skills, crawled_at) "
+                        "VALUES (%s,%s,%s,%s,%s,%s::vector,%s,%s,%s,%s,%s,%s,%s) "
+                        "ON CONFLICT (job_id) DO UPDATE SET title=EXCLUDED.title, company=EXCLUDED.company, "
+                        "experience=EXCLUDED.experience, description=EXCLUDED.description, embedding=EXCLUDED.embedding, "
+                        "location=EXCLUDED.location, salary=EXCLUDED.salary, source_skills=EXCLUDED.source_skills, "
+                        "crawled_at=EXCLUDED.crawled_at, job_skills=NULL, job_skills_model=NULL;",
+                        (j["job_id"], j["title"], j["company"] or "(không rõ)", j.get("experience"), j["description"],
+                         v.tolist(), j["source"], j["url"], j.get("location"), j.get("salary"), j.get("date_posted"),
+                         Json(j.get("skills") or []), j["crawled_at"]))
+            n += len(part)
+            print(f"  nạp DB {n}/{len(jobs)}", flush=True)
+        return n
+    finally:
+        conn.close()
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Crawl job Việt Nam (ITviec, VietnamWorks) -> data/crawl + Vector DB")
+    ap.add_argument("sources", nargs="*", help=f"nguồn: {', '.join(SOURCES)} (mặc định: tất cả)")
+    ap.add_argument("--limit", type=int, default=20, help="số job MỚI tối đa mỗi nguồn")
+    ap.add_argument("--ingest", action="store_true", help="nhúng + ghi Postgres các job vừa crawl")
+    ap.add_argument("--ingest-only", action="store_true", help="không crawl, nạp lại toàn bộ file jsonl")
+    ap.add_argument("--delay", type=float, default=3.0, help="giây tối thiểu giữa 2 request cùng host")
+    a = ap.parse_args()
+    bad = [x for x in a.sources if x not in SOURCES]  # argparse 3.10 lỗi với choices + nargs="*" khi không truyền
+    if bad:
+        ap.error(f"nguồn không hỗ trợ: {bad}; chọn trong {list(SOURCES)}")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    if a.ingest_only:
+        jobs = [j for s in SOURCES for j in load_jsonl(OUT_DIR / f"{s}.jsonl")]
+        print(f"Nạp {ingest(jobs)} job từ {OUT_DIR}")
+        return
+
+    client, new_jobs, t0 = PoliteClient(a.delay), [], time.perf_counter()
+    for name in a.sources or list(SOURCES):
+        src, path = SOURCES[name], OUT_DIR / f"{name}.jsonl"
+        seen = {j["job_id"] for j in load_jsonl(path)} | (db_job_ids(name) if a.ingest else set())
+        print(f"[{name}] đã có {len(seen)} job; crawl tối đa {a.limit} job mới", flush=True)
+        got = []
+        try:
+            with path.open("a", encoding="utf-8") as f:
+                for job in crawl(src, client, a.limit, seen):
+                    f.write(json.dumps(job, ensure_ascii=False) + "\n")
+                    f.flush()
+                    got.append(job)
+                    print(f"  {len(got)}. {job['title'][:60]} — {job['company'][:30]} [{job['experience']}]", flush=True)
+        except Blocked as e:
+            print(f"[{name}] DỪNG: {e}")
+        new_jobs += got
+        print(f"[{name}] +{len(got)} job", flush=True)
+    print(f"Crawl xong: {len(new_jobs)} job, {client.n_requests} request, {time.perf_counter() - t0:.0f}s")
+    if a.ingest:
+        print(f"Đã nạp {ingest(new_jobs)} job vào job_postings")
+
+
+if __name__ == "__main__":
+    main()

@@ -225,7 +225,8 @@ function renderResult(run) {
     node.querySelector(".rank").textContent = i + 1;
     node.querySelector(".job-title").textContent = job.name;
     node.querySelector(".company").textContent = job.company || "";
-    node.querySelector(".level").textContent = job.experience_level ? `Cấp độ: ${job.experience_level}` : "";
+    node.querySelector(".level").textContent = (job.experience_level ? `Cấp độ: ${job.experience_level}` : "")
+      + (job.n_similar ? ` · +${job.n_similar} tin tương tự đã gộp` : "");
     const met = job.matched_skills || [], missing = job.missing_skills || [], total = met.length + missing.length;
     const strip = node.querySelector(".strip");
     strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu`);
