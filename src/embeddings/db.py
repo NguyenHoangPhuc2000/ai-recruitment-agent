@@ -191,6 +191,88 @@ def rebuild_fts_tokens() -> None:
         conn.close()
 
 
+# --------------------------------------------------------------------------
+# Kỹ năng job do LLM trích (agent/explain.py) — lưu cạnh job để mỗi job chỉ trích MỘT lần
+# --------------------------------------------------------------------------
+def ensure_job_skills_columns() -> None:
+    """Thêm cột job_skills (JSONB: danh sách kỹ năng) + job_skills_model (model đã trích) nếu chưa có.
+    Tách riêng khỏi create_job_postings_table() vì hàm đó dựng lại GIN index (chậm)."""
+    conn = get_db_connection()
+    if not conn:
+        return
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("ALTER TABLE job_postings ADD COLUMN IF NOT EXISTS job_skills JSONB;")
+            cur.execute("ALTER TABLE job_postings ADD COLUMN IF NOT EXISTS job_skills_model TEXT;")
+    finally:
+        conn.close()
+
+
+def fetch_job_skills(job_ids: list, model: str) -> dict:
+    """{job_id: [kỹ năng]} cho các job đã trích bằng đúng `model` (một truy vấn cho cả lô)."""
+    if not job_ids:
+        return {}
+    conn = get_db_connection()
+    if not conn:
+        return {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT job_id, job_skills FROM job_postings "
+                        "WHERE job_id = ANY(%s) AND job_skills IS NOT NULL AND job_skills_model = %s;",
+                        ([str(j) for j in job_ids], model))
+            return {str(r[0]): list(r[1]) for r in cur.fetchall()}
+    except psycopg2.Error:  # cột chưa tồn tại (chưa chạy ensure_job_skills_columns) -> coi như chưa có
+        return {}
+    finally:
+        conn.close()
+
+
+def store_job_skills(rows: list, model: str) -> int:
+    """rows = [(job_id, [kỹ năng])]. Trả số dòng đã ghi."""
+    from psycopg2.extras import Json, execute_batch
+
+    if not rows:
+        return 0
+    conn = get_db_connection()
+    if not conn:
+        return 0
+    try:
+        with conn, conn.cursor() as cur:
+            execute_batch(cur, "UPDATE job_postings SET job_skills = %s, job_skills_model = %s WHERE job_id = %s;",
+                          [(Json(skills), model, str(jid)) for jid, skills in rows])
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def jobs_missing_skills(model: str, limit: int) -> list:
+    """Job chưa có kỹ năng của `model` (theo id tăng dần — chạy lại tiếp từ chỗ dừng)."""
+    conn = get_db_connection()
+    if not conn:
+        return []
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT job_id, title, description FROM job_postings "
+                        "WHERE job_skills IS NULL OR job_skills_model IS DISTINCT FROM %s ORDER BY id LIMIT %s;",
+                        (model, limit))
+            return [{"job_id": str(r[0]), "title": r[1], "description": r[2]} for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def count_job_skills(model: str) -> tuple:
+    """(số job đã có kỹ năng của model, tổng số job)."""
+    conn = get_db_connection()
+    if not conn:
+        return (0, 0)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FILTER (WHERE job_skills_model = %s), count(*) FROM job_postings;", (model,))
+            return tuple(cur.fetchone())
+    finally:
+        conn.close()
+
+
 # Cac phase ma pg_stat_progress_create_index co the tra ve, dich sang
 # tieng Viet de log de doc hon. Danh sach nay lay tu tai lieu chinh
 # thuc cua PostgreSQL (khong day du 100% moi phien ban, nhung du cho

@@ -34,6 +34,12 @@ MAX_JOB_CHARS = 2500
 JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
 _cache_lock = threading.Lock()
 _cache: Optional[Dict[str, List[str]]] = None
+
+
+def _ensure_paths() -> None:
+    """db.py / embedding.py nằm ở src/embeddings và import kiểu phẳng; agent.nodes thiết lập sys.path đó.
+    Gọi trước các import đó để explain.py dùng độc lập (ngoài graph) cũng chạy."""
+    import agent.nodes  # noqa: F401
 _URL = "http://localhost:11434/api/generate"
 _TIMEOUT = 180
 
@@ -88,8 +94,43 @@ def _load_cache() -> Dict[str, List[str]]:
     return _cache
 
 
+def prefetch_job_skills(jobs: List[Dict], model: str = DEFAULT_MODEL) -> int:
+    """Nạp kỹ năng đã lưu trong Postgres (cột job_skills, xem db.py) cho cả lô job vào bộ nhớ — MỘT truy vấn.
+    DB lỗi / chưa có cột thì bỏ qua (vẫn còn cache jsonl và LLM). Trả số job lấy được từ DB."""
+    with _cache_lock:
+        cache = _load_cache()
+        need = [str(j.get("job_id")) for j in jobs if f"{model}|{j.get('job_id')}" not in cache]
+    if not need:
+        return 0
+    try:
+        _ensure_paths()
+        from db import fetch_job_skills
+
+        found = fetch_job_skills(need, model)
+    except Exception:
+        return 0
+    with _cache_lock:
+        for jid, skills in found.items():
+            _cache[f"{model}|{jid}"] = skills
+    return len(found)
+
+
+def _persist(job_id: str, skills: List[str], model: str) -> None:
+    """Ghi kỹ năng vừa trích: Postgres (dùng chung mọi máy/lần chạy) + jsonl (dự phòng khi không có DB)."""
+    try:
+        _ensure_paths()
+        from db import store_job_skills
+
+        store_job_skills([(job_id, skills)], model)
+    except Exception:
+        pass
+    JOB_SKILLS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": f"{model}|{job_id}", "skills": skills}, ensure_ascii=False) + "\n")
+
+
 def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float, bool]:
-    """(skills, tokens, giây, hit). Ghi cache jsonl append-only."""
+    """(skills, tokens, giây, hit). Thứ tự tra: bộ nhớ (gồm cả phần prefetch từ DB) -> LLM rồi ghi DB + jsonl."""
     key = f"{model}|{job.get('job_id')}"
     with _cache_lock:
         hit = _load_cache().get(key)
@@ -98,9 +139,7 @@ def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str],
     skills, tokens, sec = extract_job_skills(job, model)
     with _cache_lock:
         _cache[key] = skills
-        JOB_SKILLS_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        with JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"key": key, "skills": skills}, ensure_ascii=False) + "\n")
+    _persist(str(job.get("job_id")), skills, model)
     return skills, tokens, sec, False
 
 
@@ -125,6 +164,7 @@ class SkillMatcher:
     @staticmethod
     @lru_cache(maxsize=1)
     def _model():
+        _ensure_paths()
         from embedding import get_model  # src/embeddings/embedding.py (bge-m3, dùng chung với search.py)
 
         return get_model()
@@ -218,6 +258,7 @@ def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] 
         verbalize = os.getenv("CV2JOB_VERBALIZE", "0") == "1"
     model = model or DEFAULT_MODEL
     matcher = SkillMatcher()
+    prefetch_job_skills(jobs, model)  # 1 truy vấn DB cho cả lô; job chưa có mới gọi LLM
     # 1) kỹ năng từng job (cache / LLM)  2) encode MỘT lô mọi cụm (CV + mọi job)  3) so khớp từng job
     pre, toks, methods = [], [], []
     for j in jobs:
