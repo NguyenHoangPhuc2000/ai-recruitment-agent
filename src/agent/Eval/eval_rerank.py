@@ -204,7 +204,7 @@ def stage_eval(cands: Dict[str, Dict], labels: Dict[tuple, int], n_boot: int, se
             row = {"method": name, "thr": thr}
             for m in ("p@5", "mrr", "ndcg@5", "hit@5", "judged@5"):
                 row[m] = np.mean([per[c][m] for c in cids])
-            for m in ("p@5", "ndcg@5"):
+            for m in ("p@5", "mrr", "ndcg@5"):
                 d = np.array([per[c][m] - base[c][m] for c in cids])
                 lo, hi = np.percentile(d[idx].mean(axis=1), [2.5, 97.5])
                 row[f"Δ{m}"] = d.mean()
