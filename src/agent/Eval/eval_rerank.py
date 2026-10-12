@@ -131,11 +131,32 @@ def _z(x: np.ndarray) -> np.ndarray:
     return (x - x.mean()) / (x.std() + 1e-9)
 
 
+YEARS_MODE = "rule"  # "rule": parsers/experience.py (như cv_parser hiện tại) | "llm": số năm LLM trả lúc tạo fixture
+
+
+def cv_years(c: Dict):
+    """Số năm KN dùng cho yếu tố cấp độ. CV Resume.csv viết ~2018-2019 nên "Current" tính tới năm muộn nhất
+    ghi trong CV (không phải hôm nay, sẽ cộng dư ~7 năm)."""
+    import re
+    from datetime import date
+
+    from parsers.experience import years_of_experience
+
+    llm = c["cv"]["parsed"].get("years_experience")
+    if YEARS_MODE == "llm":
+        return llm
+    yrs = [int(y) for y in re.findall(r"(?<!\d)(19[5-9]\d|20[0-2]\d)(?!\d)", c["cv"]["text"])]
+    as_of = date(max(yrs), 12, 1) if yrs else None
+    return years_of_experience(c["cv"]["text"], llm, as_of=as_of)[0]
+
+
 def cv_matrix(cid: str, c: Dict, feats: Dict[tuple, Dict]) -> Dict[str, np.ndarray]:
     n = len(c["jobs"])
     get = lambda key, d: np.array([feats.get((cid, j["job_id"]), {}).get(key, d) for j in c["jobs"]], dtype=float)
+    years = cv_years(c)
     return {"hybrid": _z(np.arange(n, 0, -1, dtype=float)), "ce": _z(get("ce", 0.0)),
-            "skill": _z(get("skill_cov", 0.5)), "exp": _z(get("exp_fit", 0.5))}
+            "skill": _z(get("skill_cov", 0.5)),
+            "exp": _z(np.array([exp_fit(years, j.get("experience")) for j in c["jobs"]], dtype=float))}
 
 
 def rank_ids(c: Dict, m: Dict[str, np.ndarray], w: Dict[str, float]) -> List[str]:
@@ -252,7 +273,10 @@ def main():
                                                     str(LAB / "weights" / "fit_labels_supplement.csv")])
     ap.add_argument("--bootstrap", type=int, default=5000)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--years", choices=["rule", "llm"], default="rule", help="Nguồn số năm KN cho yếu tố cấp độ")
     a = ap.parse_args()
+    global YEARS_MODE
+    YEARS_MODE = a.years
     cands = load_candidates()
     if a.stage == "ce":
         stage_ce(cands)

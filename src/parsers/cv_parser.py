@@ -114,8 +114,7 @@ def _normalize_llm(data: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def extract_fields(text: str) -> Dict[str, Any]:
-    """{'fields', 'method': 'llm'|'fallback', 'llm_s'}"""
+def _llm_or_fallback(text: str) -> Dict[str, Any]:
     t0 = time.perf_counter()
     try:
         r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS, json={
@@ -127,6 +126,19 @@ def extract_fields(text: str) -> Dict[str, Any]:
     except Exception as e:
         print(f"[cv_parser][FALLBACK] LLM lỗi ({type(e).__name__}: {e}) — dùng rule-based")
         return {"fields": _fallback_fields(text), "method": "fallback", "llm_s": time.perf_counter() - t0}
+
+
+def extract_fields(text: str) -> Dict[str, Any]:
+    """{'fields', 'method': 'llm'|'fallback', 'llm_s', 'years_source'}.
+    Số năm kinh nghiệm tính lại bằng code (parsers/experience.py): câu nêu thẳng > cộng khoảng thời gian làm việc
+    > giá trị LLM. LLM hay tự cộng mọi mốc thời gian (CV ghi "2 years" -> 25)."""
+    from parsers.experience import years_of_experience
+
+    res = _llm_or_fallback(text)
+    years, src = years_of_experience(text, res["fields"].get("years_experience"))
+    res["fields"]["years_experience"] = years
+    res["years_source"] = src
+    return res
 
 
 def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False) -> Dict[str, Any]:
