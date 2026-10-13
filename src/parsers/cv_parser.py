@@ -32,9 +32,9 @@ from PIL import Image
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
 from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, LOCAL_LLM_URL, _KNOWN_SKILLS, _extract_json
 
-# Model đọc CV: mặc định như JD parser (qwen2.5:3b); bản fine-tune QLoRA đăng ký trong Ollama là "cv-parser"
-# (src/finetune/Modelfile.cv-parser). Đổi bằng biến môi trường CV_PARSER_MODEL.
-CV_PARSER_MODEL = os.getenv("CV_PARSER_MODEL", LOCAL_LLM_MODEL)
+# Model đọc CV = LLM lõi duy nhất CV2JOB_LLM (vd "cv2job-core", src/finetune/Modelfile.cv2job-core); mặc định như
+# JD parser (qwen2.5:3b). CV_PARSER_MODEL ghi đè riêng bước này (so sánh / admin đổi model).
+CV_PARSER_MODEL = os.getenv("CV_PARSER_MODEL") or os.getenv("CV2JOB_LLM") or LOCAL_LLM_MODEL
 from security.cv_guard import UNTRUSTED_NOTICE, inspect_cv, inspect_text, wrap_untrusted
 
 MIN_TEXT_LAYER_CHARS = 200     # ít hơn -> coi là PDF scan, chuyển sang OCR

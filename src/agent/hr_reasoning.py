@@ -129,8 +129,9 @@ import os  # noqa: E402
 from functools import lru_cache  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-# Model viết giải thích / tư vấn. Để trống = chỉ dùng câu mẫu (an toàn khi LLM lõi chưa được fine-tune cho việc này).
-HR_MODEL = os.getenv("CV2JOB_HR_LLM", "")
+# Model viết giải thích / tư vấn: CV2JOB_HR_LLM, không có thì LLM lõi CV2JOB_LLM (model fine-tune 4 nhiệm vụ).
+# Cả hai trống = chỉ dùng câu mẫu (an toàn khi LLM lõi là model gốc chưa fine-tune cho việc này).
+HR_MODEL = os.getenv("CV2JOB_HR_LLM", os.getenv("CV2JOB_LLM", ""))
 MAX_WORDS = {"explain": 90, "career": 130}
 _VI = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
 VOCAB_FILE = Path(__file__).resolve().parent / "resources" / "hr_vocab.json"
