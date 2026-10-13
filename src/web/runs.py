@@ -167,6 +167,7 @@ def clean_edits(edits: Dict[str, Any]) -> Dict[str, Any]:
                 seen.add(s.lower())
                 skills.append(s)
         out["skills"] = skills[:MAX_SKILLS]
+    out["allow_training"] = bool(edits.get("allow_training"))
     return out
 
 

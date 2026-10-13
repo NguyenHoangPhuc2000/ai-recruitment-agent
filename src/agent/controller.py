@@ -101,16 +101,35 @@ def review_profile_node(state: AgentState) -> Dict:
     t0 = time.time()
     edits = interrupt({"cv": {k: cv.get(k) for k in ("name",) + EDITABLE}, "cv_meta": state.get("cv_meta") or {},
                        "decisions": state.get("agent_decisions") or []}) or {}
-    original = {k: cv.get(k) for k in EDITABLE}
+    original = {k: cv.get(k) for k in ("name", "email", "phone") + EDITABLE}  # đủ trường để làm nhãn SFT
     new_cv = {**cv, **{k: v for k, v in edits.items() if k in EDITABLE}}
     changed = [k for k in EDITABLE if k in edits and edits[k] != original.get(k)]
     meta = dict(state.get("cv_meta") or {})
     if "years_experience" in changed:
         meta["years_source"] = "user"
-    review = {"original": original, "edited": {k: new_cv.get(k) for k in EDITABLE}, "changed": changed,
+    review = {"original": original, "edited": {k: new_cv.get(k) for k in ("name", "email", "phone") + EDITABLE},
+              "changed": changed,
               "seconds": round(float(edits.get("_seconds", time.time() - t0)), 1) if isinstance(edits, dict) else None}
     return {"parsed_cv": new_cv, "cv_meta": meta, "review": review,
+            "feedback_consent": bool(edits.get("allow_training")) if isinstance(edits, dict) else False,
             "execution_logs": _log(state, "Người dùng kiểm tra hồ sơ: " + (f"sửa {', '.join(changed)}" if changed else "giữ nguyên"))}
+
+
+def record_feedback_node(state: AgentState) -> Dict:
+    """Lưu bản máy đọc / bản người dùng sửa (agent/feedback.py) — chỉ khi có bước người dùng kiểm tra. Lỗi DB không
+    chặn lượt gợi ý."""
+    if not state.get("review") or state.get("persist") is False:
+        return {}
+    from agent.feedback import record
+    from agent.nodes import _log
+
+    try:
+        s = record(state)
+    except Exception as e:
+        return {"execution_logs": _log(state, f"Không lưu được phản hồi ({type(e).__name__}: {e})")}
+    msg = (f"Lưu phản hồi #{s['id']} ({'có' if s['consent'] else 'không'} đồng ý dùng CV): parser bỏ sót "
+           f"{s['parser_missed']}, bịa {s['parser_invented']} kỹ năng; {s['user_claims']} kỹ năng người dùng tự khai")
+    return {"execution_logs": _log(state, msg)}
 
 
 # --------------------------------------------------------------------------

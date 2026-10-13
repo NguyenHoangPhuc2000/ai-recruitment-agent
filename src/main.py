@@ -97,6 +97,7 @@ class ProfileEdits(BaseModel):
     years_experience: Optional[float] = None
     education: Optional[str] = None
     skills: Optional[List[str]] = None
+    allow_training: bool = False      # cho phép lưu text CV làm dữ liệu cải thiện mô hình (agent/feedback.py)
 
 
 @app.post("/api/runs/{run_id}/confirm", status_code=202)

@@ -61,6 +61,8 @@ function renderOverview(ov) {
     ["Người dùng sửa hồ sơ", r.review.n ? `${vn(r.review.n_edited, 0)}/${vn(r.review.n, 0)}` : "—", fields || "chưa có lượt sửa"],
     ["Lượt agent tự điều chỉnh", vn(r.agent?.n_runs_adjusted ?? 0, 0),
       Object.entries(r.agent?.actions || {}).map(([k, n]) => `${k} ${n}`).join(", ") || "chưa có"],
+    ["Đọc CV trên CV thật", ov.feedback?.n ? `P ${vn(ov.feedback.skill_precision, 2)} · R ${vn(ov.feedback.skill_recall, 2)}` : "—",
+      ov.feedback?.n ? `kỹ năng, từ ${vn(ov.feedback.n, 0)} lượt người dùng kiểm tra (${vn(ov.feedback.n_consent, 0)} đồng ý lưu CV); chức danh giữ nguyên ${vn(100 * ov.feedback.field_unchanged.title, 0)}%` : "chưa có phản hồi"],
     ["Job trong Vector DB", vn(db.total, 0), db.error ? db.error : `${vn(db.with_embedding, 0)} có vector`],
   ];
   $("tiles").replaceChildren(...tiles.map(([k, v, s]) => el("div", { className: "tile" },

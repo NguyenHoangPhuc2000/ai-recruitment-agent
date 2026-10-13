@@ -155,6 +155,7 @@ $("review").addEventListener("submit", async (e) => {
   if ($("r-new-skill").value.trim()) addSkill();  // chữ đang gõ dở cũng tính
   const years = $("r-years").value.trim();
   const body = { title: $("r-title").value.trim(), education: $("r-edu").value.trim(), skills,
+                 allow_training: $("r-consent").checked,
                  years_experience: years === "" ? null : Number(years.replace(",", ".")) };
   if (years !== "" && !(body.years_experience >= 0 && body.years_experience <= 60)) {
     $("review-error").textContent = "Số năm kinh nghiệm cần là số từ 0 đến 60.";

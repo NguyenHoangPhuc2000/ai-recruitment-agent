@@ -172,6 +172,12 @@ def overview() -> Dict[str, Any]:
     out: Dict[str, Any] = {"busy": runs.busy(), "runs": run_stats(), "ollama": ollama_status(), "models": models(),
                            "tasks": list_tasks()}
     try:
+        from agent.feedback import stats as feedback_stats
+
+        out["feedback"] = feedback_stats()
+    except Exception as e:
+        out["feedback"] = {"error": f"{type(e).__name__}: {e}"}
+    try:
         out["db"] = db_stats()
     except Exception as e:
         out["db"] = {"error": f"{type(e).__name__}: {e}"}

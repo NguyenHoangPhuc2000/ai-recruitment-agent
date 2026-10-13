@@ -74,17 +74,20 @@ def build_job_recommendation_agent(skip_parse: bool = False, checkpointer=None):
 
         parse_cv ─┬─(LLM lỗi / thiếu hồ sơ, ≤1 lần)─► reparse_cv ─┐
                   └──────────────────────────────────────────────┴─► review_profile (interrupt nếu human_review)
+                                                                      ─► record_feedback (bản máy đọc vs bản sửa)
         retrieve_jobs ─┬─(lỗi DB / 0 job / khớp kém)─► adjust_retrieval ─► retrieve_jobs
                        ├─(hết cách)─► accept_result ─► rank_jobs | explain_jobs (khi 0 job)
                        └─(ok)─► rank_jobs ─► explain_jobs ─► verify_explanations ─► career_advice ─► log_to_db
 
     checkpointer: bắt buộc khi state["human_review"] = True (web: InMemorySaver, resume bằng Command(resume=...)).
     skip_parse=True: vào thẳng retrieve_jobs (giữ cho code / eval cũ)."""
-    from agent.controller import (accept_result_node, adjust_retrieval_node, reparse_cv_node, review_profile_node,
+    from agent.controller import (accept_result_node, adjust_retrieval_node, record_feedback_node, reparse_cv_node,
+                                  review_profile_node,
                                   route_after_accept, route_after_parse, route_after_retrieve, verify_explanations_node)
 
     g = StateGraph(AgentState)
     for name, fn in [("parse_cv", parse_cv_node), ("reparse_cv", reparse_cv_node), ("review_profile", review_profile_node),
+                     ("record_feedback", record_feedback_node),
                      ("retrieve_jobs", retrieve_jobs_node), ("adjust_retrieval", adjust_retrieval_node),
                      ("accept_result", accept_result_node), ("rank_jobs", rank_jobs_node),
                      ("explain_jobs", explain_jobs_node), ("verify_explanations", verify_explanations_node),
@@ -93,7 +96,8 @@ def build_job_recommendation_agent(skip_parse: bool = False, checkpointer=None):
     g.set_entry_point("retrieve_jobs" if skip_parse else "parse_cv")
     g.add_conditional_edges("parse_cv", route_after_parse, ["reparse_cv", "review_profile"])
     g.add_conditional_edges("reparse_cv", route_after_parse, ["reparse_cv", "review_profile"])
-    g.add_edge("review_profile", "retrieve_jobs")
+    g.add_edge("review_profile", "record_feedback")
+    g.add_edge("record_feedback", "retrieve_jobs")
     g.add_conditional_edges("retrieve_jobs", route_after_retrieve, ["adjust_retrieval", "accept_result", "rank_jobs"])
     g.add_edge("adjust_retrieval", "retrieve_jobs")
     g.add_conditional_edges("accept_result", route_after_accept, ["rank_jobs", "explain_jobs"])
