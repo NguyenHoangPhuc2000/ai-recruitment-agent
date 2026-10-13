@@ -136,7 +136,7 @@ button, input { font: inherit; color: inherit; }
 .review-lede, .review-src { font-size: var(--step--1); color: var(--ink-2); }
 .review-lede { margin-top: -8px; }
 .field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.field > span, .field legend { font-size: var(--step--1); font-weight: 600; padding: 0; }
+.field > span, .field > label, .field legend { font-size: var(--step--1); font-weight: 600; padding: 0; }
 .field input {
   width: 100%;
   padding: 9px 12px;
@@ -172,6 +172,66 @@ button, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .review .primary { margin-top: 4px; }
+
+/* Gợi ý khi gõ (combobox) */
+.ac { position: relative; flex: 1; min-width: 0; }
+.ac-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(27 39 34 / 0.14);
+}
+.ac-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ac-list li:hover, .ac-list li[aria-selected="true"] { background: var(--met-soft); }
+.ac-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-meta { flex: none; font-size: var(--step--1); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* Kỹ năng chưa thấy trong tin tuyển dụng nào: viền đứt + nút sửa nhanh */
+.tags.editable li.unknown { background: var(--surface); color: var(--ink); outline: 2px dashed var(--mustard); }
+.tags.editable button.fix {
+  width: auto;
+  padding: 0 8px;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink);
+  background: rgb(212 167 44 / 0.22);
+}
+.tags.editable button.fix:hover { background: rgb(212 167 44 / 0.4); }
+.skills-note { font-size: var(--step--1); color: var(--ink-2); border-left: 3px solid var(--mustard); padding-left: 10px; }
+
+/* Kỹ năng hay đi kèm chức danh */
+.related { margin-top: 6px; padding: 12px; border-radius: 6px; background: var(--met-soft); }
+.related-h { font-size: var(--step--1); color: var(--ink-2); }
+.related-list { margin-top: 8px; }
+.related-list li { padding: 0; background: none; }
+.related-list button {
+  padding: 4px 10px;
+  border: 1.5px solid var(--met);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--met);
+  font-size: var(--step--1);
+  cursor: pointer;
+}
+.related-list button:hover { background: var(--met); color: var(--surface); }
 .edited-note { margin-top: 12px; font-size: var(--step--1); color: var(--ink-2); }
 .progress li.waiting { color: var(--ink); font-weight: 600; }
 

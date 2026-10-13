@@ -266,6 +266,9 @@ def warm_up() -> None:
                 from search import weighted_hybrid_search_top_k
 
                 weighted_hybrid_search_top_k("customer service manager with sales experience", k=10)
+                from web.suggest import vocab
+
+                vocab("skill")  # từ điển gợi ý khi người dùng sửa hồ sơ (~4 s)
                 print(f"[web] nạp sẵn model xong ({time.perf_counter() - t:.0f}s)")
             except Exception as e:
                 print(f"[web] nạp sẵn model lỗi ({type(e).__name__}: {e}) — lượt đầu sẽ tự nạp")

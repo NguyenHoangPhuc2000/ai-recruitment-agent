@@ -355,6 +355,10 @@ def start_crawl(limit: int) -> Dict[str, Any]:
                 with runs._busy:
                     ingest(jobs[i:i + BATCH], batch=BATCH)
             t["total"] = t["done"] = len(jobs)
+            if jobs:
+                from web import suggest
+
+                suggest.reset()  # chức danh / kỹ năng mới vào từ điển gợi ý
             t["label"] = t["label"].replace("đang nhúng", "đã nạp DB")
             _finish(t, t["error"] if not jobs and t["error"] else None)
         except Exception as e:

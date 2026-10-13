@@ -106,27 +106,171 @@ function renderProgress(run) {
 // ---------- Kiểm tra hồ sơ trước khi tìm việc (human-in-the-loop) ----------
 let reviewRun = null, skills = [], parsedSkills = [];
 
+const key = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().trim();
+const skillCheck = new Map();   // key -> {known, canonical?, suggestion?} từ /api/suggest/check
+const getJSON = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+
+// Ô gợi ý (combobox ARIA): gõ -> /api/suggest, ↑↓ chọn, Enter lấy, Esc đóng. Không phân biệt dấu / hoa-thường,
+// gõ sai vẫn ra gợi ý gần đúng; con số = số tin tuyển dụng dùng đúng cách gọi đó.
+function combobox(input, list, kind, { exclude = () => [], onPick }) {
+  let items = [], active = -1, seq = 0, timer = null;
+  const close = () => {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  };
+  const highlight = (i) => {
+    active = i;
+    [...list.children].forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
+    if (i >= 0) {
+      input.setAttribute("aria-activedescendant", list.children[i].id);
+      list.children[i].scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  };
+  const pick = (i) => { const it = items[i]; close(); if (it) onPick(it.text, it); };
+  const render = () => {
+    if (!items.length || document.activeElement !== input) return close();
+    list.replaceChildren(...items.map((it, i) => {
+      const li = document.createElement("li");
+      li.id = `${list.id}-${i}`;
+      li.setAttribute("role", "option");
+      const t = Object.assign(document.createElement("span"), { className: "ac-text", textContent: it.text });
+      const meta = Object.assign(document.createElement("span"), { className: "ac-meta",
+        textContent: (it.match === "fuzzy" ? "gần đúng · " : "") + `${it.count.toLocaleString("vi-VN")} tin` });
+      li.append(t, meta);
+      li.addEventListener("mousedown", (e) => e.preventDefault());  // giữ focus ở ô nhập
+      li.addEventListener("click", () => pick(i));
+      return li;
+    }));
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    highlight(-1);
+  };
+  const load = async () => {
+    const q = input.value.trim(), my = ++seq;
+    if (!q) { items = []; return close(); }
+    try {
+      const ex = exclude().join("|");
+      const data = await getJSON(`/api/suggest?kind=${kind}&limit=8&q=${encodeURIComponent(q)}`
+        + (ex ? `&exclude=${encodeURIComponent(ex)}` : ""));
+      if (my !== seq) return;      // đã có lần gõ mới hơn
+      items = data.items;
+      render();
+    } catch { close(); }
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 140); });
+  input.addEventListener("focus", () => { if (input.value.trim()) load(); });
+  input.addEventListener("blur", () => setTimeout(close, 100));
+  input.addEventListener("keydown", (e) => {
+    const open = !list.hidden && items.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) { load(); return; }
+      const n = items.length + 1;   // thêm vị trí -1 = quay về chữ đang gõ
+      highlight(((active + 1 + (e.key === "ArrowDown" ? 1 : -1) + n) % n) - 1);
+    } else if (e.key === "Enter" && open && active >= 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pick(active);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      close();
+    }
+  });
+}
+
+async function checkSkills() {
+  const todo = skills.filter((s) => !skillCheck.has(key(s)));
+  if (!todo.length) return;
+  try {
+    const data = await getJSON(`/api/suggest/check?items=${encodeURIComponent(todo.join("|"))}`);
+    data.items.forEach((r) => skillCheck.set(key(r.text), r));
+    renderSkillChips();
+  } catch { /* gợi ý là phụ, lỗi thì bỏ qua */ }
+}
+
 function renderSkillChips() {
+  const unknown = [];
   $("r-skills").replaceChildren(...skills.map((s, i) => {
-    const li = document.createElement("li");
-    if (!parsedSkills.includes(s.toLowerCase())) li.className = "added";
+    const li = document.createElement("li"), info = skillCheck.get(key(s));
+    if (!parsedSkills.includes(s.toLowerCase())) li.classList.add("added");
     li.append(s);
-    const x = Object.assign(document.createElement("button"), { type: "button", textContent: "×" });
+    if (info && !info.known) {
+      li.classList.add("unknown");
+      li.title = "Chưa thấy trong tin tuyển dụng nào — kiểm tra chính tả";
+      unknown.push(s);
+      if (info.suggestion) {
+        const fix = Object.assign(document.createElement("button"),
+          { type: "button", className: "fix", textContent: `→ ${info.suggestion}` });
+        fix.setAttribute("aria-label", `Sửa ${s} thành ${info.suggestion}`);
+        fix.addEventListener("click", () => {
+          if (skills.some((x, j) => j !== i && key(x) === key(info.suggestion))) skills.splice(i, 1);
+          else skills[i] = info.suggestion;
+          skillCheck.set(key(info.suggestion), { known: true });
+          renderSkillChips();
+          loadRelated();
+        });
+        li.append(fix);
+      }
+    }
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "rm", textContent: "×" });
     x.setAttribute("aria-label", `Xoá kỹ năng ${s}`);
-    x.addEventListener("click", () => { skills.splice(i, 1); renderSkillChips(); $("r-new-skill").focus(); });
+    x.addEventListener("click", () => { skills.splice(i, 1); renderSkillChips(); loadRelated(); $("r-new-skill").focus(); });
     li.append(x);
     return li;
   }));
+  const note = $("r-skills-note");
+  note.hidden = !unknown.length;
+  note.textContent = unknown.length
+    ? `${unknown.length} kỹ năng (viền đứt) chưa thấy trong tin tuyển dụng nào nên khó khớp việc. `
+      + "Sửa chính tả, bấm gợi ý “→”, hoặc giữ nguyên nếu đúng."
+    : "";
 }
 
-function addSkill() {
-  const input = $("r-new-skill"), s = input.value.trim();
-  if (s && !skills.some((x) => x.toLowerCase() === s.toLowerCase())) { skills.push(s); renderSkillChips(); }
+function addSkill(text, known = false) {
+  const input = $("r-new-skill"), s = (text ?? input.value).trim();
+  if (s && !skills.some((x) => key(x) === key(s))) {
+    skills.push(s);
+    if (known) skillCheck.set(key(s), { known: true });
+    renderSkillChips();
+    checkSkills();
+    loadRelated();
+  }
   input.value = "";
   input.focus();
 }
-$("r-add").addEventListener("click", addSkill);
+combobox($("r-new-skill"), $("r-skill-list"), "skill", { exclude: () => skills, onPick: (t) => addSkill(t, true) });
+$("r-add").addEventListener("click", () => addSkill());
 $("r-new-skill").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addSkill(); } });
+combobox($("r-title"), $("r-title-list"), "title", { onPick: (t) => { $("r-title").value = t; loadRelated(); } });
+$("r-title").addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });  // Enter không gửi form khi đang gõ
+let relatedTimer = null;
+$("r-title").addEventListener("input", () => { clearTimeout(relatedTimer); relatedTimer = setTimeout(loadRelated, 700); });
+
+// Kỹ năng hay đi kèm chức danh (đếm trên tin tuyển dụng thật) -> bấm để thêm: hồ sơ đủ hơn, khớp yêu cầu job hơn
+let relatedSeq = 0;
+async function loadRelated() {
+  const title = $("r-title").value.trim(), my = ++relatedSeq, box = $("r-related");
+  if (title.length < 3) { box.hidden = true; return; }
+  try {
+    const data = await getJSON(`/api/suggest/related-skills?limit=10&title=${encodeURIComponent(title)}`
+      + `&exclude=${encodeURIComponent(skills.join("|"))}`);
+    if (my !== relatedSeq) return;
+    if (!data.items.length) { box.hidden = true; return; }
+    $("r-related-h").textContent = `Hay gặp trong tin “${title}” (${data.items[0].of} tin) — bấm để thêm nếu bạn có:`;
+    $("r-related-list").replaceChildren(...data.items.map((it) => {
+      const li = document.createElement("li");
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: `+ ${it.text}` });
+      b.title = `${it.count}/${it.of} tin yêu cầu`;
+      b.setAttribute("aria-label", `Thêm kỹ năng ${it.text}`);
+      b.addEventListener("click", () => addSkill(it.text, true));
+      li.append(b);
+      return li;
+    }));
+    box.hidden = false;
+  } catch { box.hidden = true; }
+}
 
 function renderReview(run) {
   if (reviewRun === run.id) return;
@@ -145,6 +289,8 @@ function renderReview(run) {
   skills = [...(cv.skills || [])];
   parsedSkills = skills.map((s) => s.toLowerCase());
   renderSkillChips();
+  checkSkills();
+  loadRelated();
   $("r-submit").disabled = false;
   $("r-submit").textContent = "Tìm việc với hồ sơ này";
   $("review-error").hidden = true;

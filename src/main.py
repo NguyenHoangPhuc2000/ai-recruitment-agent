@@ -9,6 +9,9 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
   POST /api/runs/{run_id}/career-advice        lời tư vấn nghề (LLM viết khi danh sách việc đã hiện, cache)
   POST /api/runs/{run_id}/confirm   hồ sơ đã sửa {title, years_experience, education, skills} ({} = giữ nguyên)
                             -> agent chạy tiếp từ retrieve_jobs
+  GET  /api/suggest?kind=skill|title&q=   gợi ý khi sửa hồ sơ (đúng chính tả / cách gọi của nhà tuyển dụng)
+  GET  /api/suggest/check?items=a|b       kỹ năng có trong tin tuyển dụng không, cách viết chuẩn / gợi ý sửa
+  GET  /api/suggest/related-skills?title= kỹ năng hay đi kèm chức danh
   GET  /api/health          trạng thái, có lượt nào đang chạy không
   GET  /admin               trang admin; API /api/admin/* (header X-Admin-Token = biến môi trường ADMIN_TOKEN):
                             overview (giám sát), jobs (tìm / xem / thêm / xoá), tasks (nhúng job thiếu vector,
@@ -43,7 +46,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(_SRC.parent / ".env")  # ADMIN_TOKEN, DB_* (Docker truyền qua env_file, không có file thì bỏ qua)
 
-from web import admin, runs  # noqa: E402
+from web import admin, runs, suggest  # noqa: E402
 
 ALLOWED = {".pdf", ".docx", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 10 * 1024 * 1024
@@ -141,6 +144,27 @@ def confirm_run(run_id: str, edits: ProfileEdits):
     if res == "busy":
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau ít phút.")
     return {"run_id": run_id}
+
+
+def _split(x: Optional[str]) -> List[str]:
+    return [t for t in (x or "").split("|") if t.strip()][:100]
+
+
+@app.get("/api/suggest")
+def suggest_terms(kind: str = "skill", q: str = "", limit: int = 8, exclude: Optional[str] = None):
+    if kind not in ("skill", "title"):
+        raise HTTPException(422, "kind = skill | title")
+    return {"items": suggest.suggest(kind, q[:80], max(1, min(limit, 20)), _split(exclude))}
+
+
+@app.get("/api/suggest/check")
+def check_skills(items: str = ""):
+    return {"items": [suggest.check("skill", t[:60]) for t in _split(items)]}
+
+
+@app.get("/api/suggest/related-skills")
+def related_skills(title: str = "", exclude: Optional[str] = None, limit: int = 10):
+    return {"items": suggest.related_skills(title, max(1, min(limit, 20)), _split(exclude))}
 
 
 # --------------------------------------------------------------------------

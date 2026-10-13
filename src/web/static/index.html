@@ -59,10 +59,16 @@
         <p class="review-lede">Máy có thể đọc sai, nhất là với ảnh chụp. Sửa những chỗ chưa đúng, thêm kỹ năng còn thiếu, rồi tìm việc. Kỹ năng và số năm kinh nghiệm được dùng để so với yêu cầu của từng việc.</p>
         <p class="review-src" id="review-src"></p>
 
-        <label class="field">
-          <span>Chức danh</span>
-          <input id="r-title" type="text" maxlength="200" autocomplete="off">
-        </label>
+        <div class="field">
+          <label for="r-title">Chức danh</label>
+          <div class="ac">
+            <input id="r-title" type="text" maxlength="200" autocomplete="off" role="combobox" aria-autocomplete="list"
+                   aria-expanded="false" aria-controls="r-title-list" aria-describedby="r-title-hint"
+                   placeholder="VD: Data Analyst, Kế toán tổng hợp">
+            <ul class="ac-list" id="r-title-list" role="listbox" aria-label="Chức danh gợi ý" hidden></ul>
+          </div>
+          <small id="r-title-hint">Chọn cách gọi phổ biến trong tin tuyển dụng để khớp việc tốt hơn.</small>
+        </div>
         <label class="field">
           <span>Số năm kinh nghiệm</span>
           <input id="r-years" type="number" min="0" max="60" step="0.5" inputmode="decimal">
@@ -75,10 +81,20 @@
 
         <fieldset class="field">
           <legend>Kỹ năng</legend>
-          <ul class="tags editable" id="r-skills"></ul>
+          <ul class="tags editable" id="r-skills" aria-describedby="r-skills-note"></ul>
+          <p class="skills-note" id="r-skills-note" hidden></p>
           <div class="add-skill">
-            <input id="r-new-skill" type="text" maxlength="60" placeholder="Thêm kỹ năng, nhấn Enter" aria-label="Thêm kỹ năng" autocomplete="off">
+            <div class="ac">
+              <input id="r-new-skill" type="text" maxlength="60" placeholder="Thêm kỹ năng, VD: SQL, Excel, Giao tiếp"
+                     aria-label="Thêm kỹ năng" autocomplete="off" role="combobox" aria-autocomplete="list"
+                     aria-expanded="false" aria-controls="r-skill-list">
+              <ul class="ac-list" id="r-skill-list" role="listbox" aria-label="Kỹ năng gợi ý" hidden></ul>
+            </div>
             <button type="button" id="r-add">Thêm</button>
+          </div>
+          <div class="related" id="r-related" hidden>
+            <p class="related-h" id="r-related-h"></p>
+            <ul class="tags related-list" id="r-related-list"></ul>
           </div>
         </fieldset>
 
