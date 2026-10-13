@@ -70,7 +70,13 @@ def health():
 
 
 @app.post("/api/runs", status_code=202)
-async def create_run(file: UploadFile = File(...), top_k: int = Form(5)):
+async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form(""), lang: str = Form(""),
+                     level: str = Form(""), max_age_days: int = Form(0)):
+    """Bộ lọc (tuỳ chọn): market vn = tin mới crawl ITviec / VietnamWorks, intl = LinkedIn; lang vi | en;
+    level = cấp độ; max_age_days = tin đăng trong N ngày (chỉ job crawl có ngày đăng)."""
+    if market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS)             or not 0 <= max_age_days <= 365:
+        raise HTTPException(422, "Bộ lọc không hợp lệ.")
+    filters = {k: v for k, v in {"market": market, "lang": lang, "level": level, "max_age_days": max_age_days}.items() if v}
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
         raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG hoặc JPG (file đang là '{ext or 'không rõ'}').")
@@ -79,7 +85,7 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5)):
         raise HTTPException(413, "CV lớn hơn 10 MB. Hãy xuất lại PDF nhẹ hơn hoặc chụp ảnh trang đầu.")
     if not data:
         raise HTTPException(400, "File rỗng.")
-    run_id = runs.start(file.filename, data, max(1, min(10, top_k)))
+    run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
     return {"run_id": run_id}

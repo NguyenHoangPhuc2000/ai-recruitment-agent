@@ -84,11 +84,16 @@ def _base_title(title: str) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
-def jobs_at_level(query: str, level: str, k: int = PATH_POOL) -> List[Dict]:
+def jobs_at_level(query: str, level: str, k: int = PATH_POOL, filters: Optional[Dict] = None) -> List[Dict]:
+    """Tin ở cấp `level` gần CV nhất, trong phạm vi bộ lọc của người dùng (market / lang; xem search._filter_sql).
+    Ép dùng index IVFFlat như search.py (planner tự chọn quét cả bảng: chậm 20–30 s); tập VN nhỏ -> tìm chính xác."""
     _ensure_paths()
     from config import settings
     from db import get_db_connection
     from embedding import encode_query
+    from search import _filter_sql
+
+    where, fparams, exact = _filter_sql({k2: v for k2, v in (filters or {}).items() if k2 in ("market", "lang")})
 
     conn = get_db_connection()
     if not conn:
@@ -96,19 +101,26 @@ def jobs_at_level(query: str, level: str, k: int = PATH_POOL) -> List[Dict]:
     try:
         with conn.cursor() as cur:
             cur.execute("SET ivfflat.probes = %s;", (settings.ivfflat_probes,))
-            cur.execute("SELECT job_id, title, company, experience, description FROM job_postings "
-                        "WHERE experience = %s ORDER BY embedding <=> %s::vector LIMIT %s;",
-                        (level, encode_query(query), k))
+            v = encode_query(query)
+            cond = "experience = %s" + (f" AND {where}" if where else "")
+            if exact:
+                cur.execute("SELECT job_id, title, company, experience, description FROM (SELECT *, embedding <=> %s::vector "
+                            f"AS d FROM job_postings WHERE {cond}) x ORDER BY d LIMIT %s;", (v, level, *fparams, k))
+            else:
+                cur.execute("SET enable_seqscan = off;")
+                cur.execute(f"SELECT job_id, title, company, experience, description FROM job_postings WHERE {cond} "
+                            "ORDER BY embedding <=> %s::vector LIMIT %s;", (level, *fparams, v, k))
             return [dict(zip(("job_id", "title", "company", "experience", "description"), r)) for r in cur.fetchall()]
     finally:
         conn.close()
 
 
-def next_paths(query: str, level: str, cv: Dict, cv_text: str, exclude_titles: List[str]) -> Dict:
+def next_paths(query: str, level: str, cv: Dict, cv_text: str, exclude_titles: List[str],
+               filters: Optional[Dict] = None) -> Dict:
     """Tối đa MAX_PATHS chức danh khác nhau ở `level`, gần CV nhất (ưu tiên tin có >= MIN_REQS yêu cầu).
     Trả {"paths": [...], "tokens": {...}}."""
     seen, picked, counts = {_base_title(t) for t in exclude_titles}, [], Counter()
-    pool = jobs_at_level(query, level)
+    pool = jobs_at_level(query, level, filters=filters)
     for j in pool:
         counts[_base_title(j["title"])] += 1
     for j in pool:

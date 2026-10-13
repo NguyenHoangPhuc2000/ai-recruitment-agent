@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Dict, List
 
 from crawler.http import Blocked, PoliteClient
-from crawler.sources import SOURCES, crawl
+from crawler.sources import SOURCES, crawl, detect_lang
 
 OUT_DIR = Path(__file__).resolve().parents[2] / "data" / "crawl"
 _EXTRA_COLS = {"source": "TEXT", "url": "TEXT", "location": "TEXT", "salary": "TEXT", "date_posted": "TEXT",
-               "source_skills": "JSONB", "crawled_at": "TIMESTAMPTZ"}
+               "source_skills": "JSONB", "crawled_at": "TIMESTAMPTZ", "lang": "TEXT"}
 
 
 def load_jsonl(path: Path) -> List[Dict]:
@@ -80,18 +80,37 @@ def ingest(jobs: List[Dict], batch: int = 8) -> int:
                 for j, v in zip(part, vecs):
                     cur.execute(
                         "INSERT INTO job_postings (job_id, title, company, experience, description, embedding, source, url, "
-                        "location, salary, date_posted, source_skills, crawled_at) "
-                        "VALUES (%s,%s,%s,%s,%s,%s::vector,%s,%s,%s,%s,%s,%s,%s) "
+                        "location, salary, date_posted, source_skills, crawled_at, lang) "
+                        "VALUES (%s,%s,%s,%s,%s,%s::vector,%s,%s,%s,%s,%s,%s,%s,%s) "
                         "ON CONFLICT (job_id) DO UPDATE SET title=EXCLUDED.title, company=EXCLUDED.company, "
                         "experience=EXCLUDED.experience, description=EXCLUDED.description, embedding=EXCLUDED.embedding, "
                         "location=EXCLUDED.location, salary=EXCLUDED.salary, source_skills=EXCLUDED.source_skills, "
-                        "crawled_at=EXCLUDED.crawled_at, job_skills=NULL, job_skills_model=NULL;",
+                        "crawled_at=EXCLUDED.crawled_at, lang=EXCLUDED.lang, job_skills=NULL, job_skills_model=NULL;",
                         (j["job_id"], j["title"], j["company"] or "(không rõ)", j.get("experience"), j["description"],
                          v.tolist(), j["source"], j["url"], j.get("location"), j.get("salary"), j.get("date_posted"),
-                         Json(j.get("skills") or []), j["crawled_at"]))
+                         Json(j.get("skills") or []), j["crawled_at"], j.get("lang") or detect_lang(j["title"] + " " + j["description"])))
             n += len(part)
             print(f"  nạp DB {n}/{len(jobs)}", flush=True)
         return n
+    finally:
+        conn.close()
+
+
+def ensure_filter_support() -> int:
+    """Index theo nguồn (bộ lọc "tin VN mới crawl" tìm chính xác trên tập nhỏ) + bổ sung lang cho job crawl chưa có."""
+    import agent.nodes  # noqa: F401
+    from db import get_db_connection
+
+    conn = get_db_connection()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("ALTER TABLE job_postings ADD COLUMN IF NOT EXISTS lang TEXT;")
+            cur.execute("CREATE INDEX IF NOT EXISTS job_postings_source_idx ON job_postings (source);")
+            cur.execute("SELECT job_id, title, description FROM job_postings WHERE source IS NOT NULL AND lang IS NULL;")
+            rows = cur.fetchall()
+            for jid, title, desc in rows:
+                cur.execute("UPDATE job_postings SET lang = %s WHERE job_id = %s;", (detect_lang(f"{title} {desc}"), jid))
+        return len(rows)
     finally:
         conn.close()
 
@@ -103,12 +122,16 @@ def main():
     ap.add_argument("--ingest", action="store_true", help="nhúng + ghi Postgres các job vừa crawl")
     ap.add_argument("--ingest-only", action="store_true", help="không crawl, nạp lại toàn bộ file jsonl")
     ap.add_argument("--delay", type=float, default=3.0, help="giây tối thiểu giữa 2 request cùng host")
+    ap.add_argument("--fix-filters", action="store_true", help="tạo index nguồn + bổ sung cột lang cho job crawl cũ")
     a = ap.parse_args()
     bad = [x for x in a.sources if x not in SOURCES]  # argparse 3.10 lỗi với choices + nargs="*" khi không truyền
     if bad:
         ap.error(f"nguồn không hỗ trợ: {bad}; chọn trong {list(SOURCES)}")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    if a.fix_filters:
+        print(f"Bổ sung lang cho {ensure_filter_support()} job crawl")
+        return
     if a.ingest_only:
         jobs = [j for s in SOURCES for j in load_jsonl(OUT_DIR / f"{s}.jsonl")]
         print(f"Nạp {ingest(jobs)} job từ {OUT_DIR}")
@@ -134,6 +157,7 @@ def main():
     print(f"Crawl xong: {len(new_jobs)} job, {client.n_requests} request, {time.perf_counter() - t0:.0f}s")
     if a.ingest:
         print(f"Đã nạp {ingest(new_jobs)} job vào job_postings")
+        ensure_filter_support()
 
 
 if __name__ == "__main__":

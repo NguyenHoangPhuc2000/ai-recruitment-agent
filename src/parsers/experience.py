@@ -21,7 +21,7 @@ from typing import List, Optional, Tuple
 
 _MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _DATE = r"(?:\d{1,2}/\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+\d{4}|\d{4})"
-_END = _DATE + r"|current|present|now|today|date"
+_END = _DATE + r"|current|present|now|today|date|hiện tại|hiện nay|nay"  # CV tiếng Việt: "03/2022 – nay"
 RANGE_RE = re.compile(rf"\b({_DATE})\s*(?:to|-|–|—|until)\s*({_END})\b", re.IGNORECASE)
 # Chịu nhiễu OCR: "2years", "0f" thay "of", dính chữ ("ofexperience").
 # Giữa số năm và "experience" chỉ cho phép tính từ chỉ loại kinh nghiệm (không bắt "8 years painting learning
@@ -30,6 +30,8 @@ STATEMENT_RE = re.compile(r"(?<!\d)(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s*(?:[o0]f\
                           r"(?:(?:professional|work|working|relevant|related|industry|hands-on|combined|total|"
                           r"progressive|proven|practical|extensive|solid|direct)\s*){0,2}experience",
                           re.IGNORECASE)
+# CV tiếng Việt: "4 năm kinh nghiệm", "hơn 5 năm kinh nghiệm làm việc"
+STATEMENT_VI_RE = re.compile(r"(?<!\d)(\d{1,2})\s*\+?\s*năm\s+kinh\s+nghiệm", re.IGNORECASE)
 # Tiêu đề mục CV (Title-case, theo sau là >= 2 dấu cách / xuống dòng / ":" như trong Resume.csv và text PDF/OCR).
 # Khoảng thời gian nằm trong mục học vấn / đào tạo (tới tiêu đề kế tiếp) không tính là kinh nghiệm làm việc.
 # Không dùng từ khoá quanh khoảng thời gian: "School"/"University" hay là nơi làm việc, còn "B.S." của dòng học vấn
@@ -37,15 +39,18 @@ STATEMENT_RE = re.compile(r"(?<!\d)(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s*(?:[o0]f\
 _HEADING_RE = re.compile(r"(?<![A-Za-z])(Education and Training|Education|Training|Certifications?|Experience|"
                          r"Professional Experience|Work Experience|Work History|Employment History|Skills|Summary|"
                          r"Professional Summary|Highlights|Accomplishments|Qualifications|Affiliations|Interests|"
-                         r"Additional Information|Languages|Awards|Profile)(?=\s{2,}|\s*\n|\s*:)")
-_EDU_HEADINGS = {"Education and Training", "Education", "Training", "Certification", "Certifications"}
+                         r"Additional Information|Languages|Awards|Profile|"
+                         r"Trình độ học vấn|Học vấn|Đào tạo|Chứng chỉ|Kinh nghiệm làm việc|Kinh nghiệm|Kỹ năng|Tóm tắt|"
+                         r"Mục tiêu nghề nghiệp|Hoạt động|Ngoại ngữ)(?=\s{2,}|\s*\n|\s*:)")
+_EDU_HEADINGS = {"Education and Training", "Education", "Training", "Certification", "Certifications",
+                 "Trình độ học vấn", "Học vấn", "Đào tạo", "Chứng chỉ"}
 MAX_YEARS = 50
 
 
 def _to_months(token: str, as_of: date) -> Optional[int]:
     """'05/2009' | 'Jan 2010' | '2015' | 'Current' -> số tháng kể từ năm 0 (năm*12 + tháng-1)."""
     t = token.strip().lower().rstrip(".,")
-    if t in ("current", "present", "now", "today", "date"):
+    if t in ("current", "present", "now", "today", "date", "hiện tại", "hiện nay", "nay"):
         return as_of.year * 12 + as_of.month - 1
     if "/" in t:
         m, y = t.split("/")
@@ -93,7 +98,7 @@ def merged_years(intervals: List[Tuple[int, int]]) -> float:
 
 def years_of_experience(text: str, llm_value=None, as_of: Optional[date] = None) -> Tuple[Optional[int], str]:
     """(số năm, nguồn: 'statement' | 'date_ranges' | 'llm' | 'none')."""
-    m = STATEMENT_RE.search(text or "")
+    m = STATEMENT_RE.search(text or "") or STATEMENT_VI_RE.search(text or "")
     if m and 0 < int(m.group(1)) <= MAX_YEARS:
         return int(m.group(1)), "statement"
     iv = work_intervals(text, as_of)

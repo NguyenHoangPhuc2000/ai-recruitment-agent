@@ -44,12 +44,22 @@ def level_from(text: str = "", years: Optional[float] = None) -> Optional[str]:
     return None
 
 
+_VI_CHARS = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
+
+
+def detect_lang(text: str) -> str:
+    """"vi" nếu >= 3% chữ cái là chữ có dấu tiếng Việt, ngược lại "en" (JD tiếng Việt có dấu dày đặc)."""
+    letters = sum(c.isalpha() for c in text or "")
+    return "vi" if letters and len(_VI_CHARS.findall(text)) / letters >= 0.03 else "en"
+
+
 def make_job(source: str, sid: str, url: str, title: str, company: str, description: str, *,
              experience: Optional[str] = None, location: str = "", salary: str = "", skills: Optional[List[str]] = None,
              date_posted: str = "", raw_level: str = "") -> Dict:
     return {"job_id": f"{source}-{sid}", "source": source, "url": url, "title": title.strip(), "company": company.strip(),
             "experience": experience, "location": location, "salary": salary, "skills": skills or [],
             "date_posted": date_posted, "raw_level": raw_level, "description": description.strip(),
+            "lang": detect_lang(f"{title} {description}"),
             "crawled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 

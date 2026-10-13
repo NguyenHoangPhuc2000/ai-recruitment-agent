@@ -95,13 +95,9 @@ def semantic_search_top_k(query: str, k: int | None = None) -> list[dict]:
 
 # Như nhánh semantic của câu SQL trong weighted_hybrid_search_top_k(), nhưng điểm keyword chỉ tính cho N ứng viên
 # semantic (chuẩn hoá theo max trong N ứng viên đó) -> ts_rank_cd chạy trên 100 dòng thay vì hàng chục nghìn.
-_SEMANTIC_SCOPED_SQL = sql.SQL(
-    """
+_SCOPED_TEMPLATE = """
     WITH semantic_raw AS (
-        SELECT id, (embedding <=> %s::vector) AS dist
-        FROM job_postings
-        ORDER BY embedding <=> %s::vector ASC
-        LIMIT %s
+        __SEMANTIC_RAW__
     ),
     semantic_results AS (
         SELECT id, dist,
@@ -129,7 +125,47 @@ _SEMANTIC_SCOPED_SQL = sql.SQL(
     ORDER BY hybrid_score DESC
     LIMIT %s;
     """
-)
+_SEMANTIC_SCOPED_SQL = sql.SQL(_SCOPED_TEMPLATE.replace("__SEMANTIC_RAW__", """SELECT id, (embedding <=> %s::vector) AS dist
+        FROM job_postings
+        ORDER BY embedding <=> %s::vector ASC
+        LIMIT %s"""))
+
+
+def _filter_sql(filters: dict | None) -> tuple:
+    """Bộ lọc của người dùng -> (điều kiện SQL, tham số, có nên tìm CHÍNH XÁC không).
+    filters: market "vn" (tin mới crawl ITviec / VietnamWorks) | "intl" (LinkedIn); lang "vi" | "en"; level (cấp độ
+    LinkedIn); max_age_days (tin đăng trong N ngày, chỉ job crawl có ngày đăng).
+    Tập VN chỉ ~1–2 nghìn / 95 nghìn job: tìm bằng IVFFlat rồi lọc sẽ gần như không còn job nào -> tìm chính xác
+    trên tập đã lọc (nhỏ, nhanh). Bộ lọc rộng (intl, level, en) vẫn dùng index, lấy rộng hơn rồi lọc."""
+    f = filters or {}
+    cond, params = [], []
+    if f.get("market") == "vn":
+        cond.append("source IS NOT NULL")
+    elif f.get("market") == "intl":
+        cond.append("source IS NULL")
+    if f.get("lang") == "vi":
+        cond.append("lang = 'vi'")
+    elif f.get("lang") == "en":
+        cond.append("(lang = 'en' OR source IS NULL)")
+    if f.get("level"):
+        cond.append("experience = %s")
+        params.append(f["level"])
+    if f.get("max_age_days"):
+        cond.append("date_posted >= to_char(current_date - %s::int, 'YYYY-MM-DD')")
+        params.append(int(f["max_age_days"]))
+    exact = f.get("market") == "vn" or f.get("lang") == "vi" or bool(f.get("max_age_days"))
+    return " AND ".join(cond), params, exact
+
+
+def _scoped_sql(where: str, exact: bool) -> sql.SQL:
+    """_SEMANTIC_SCOPED_SQL với bộ lọc. exact: tính khoảng cách cho mọi job thoả điều kiện (không qua IVFFlat)."""
+    if exact:
+        raw = f"""SELECT id, dist FROM (SELECT id, (embedding <=> %s::vector) AS dist FROM job_postings
+                 WHERE {where}) x ORDER BY dist LIMIT %s"""
+    else:
+        raw = f"""SELECT id, (embedding <=> %s::vector) AS dist FROM job_postings WHERE {where}
+                 ORDER BY embedding <=> %s::vector ASC LIMIT %s"""
+    return sql.SQL(_SCOPED_TEMPLATE.replace("__SEMANTIC_RAW__", raw))
 
 
 def weighted_hybrid_search_top_k(
@@ -140,6 +176,7 @@ def weighted_hybrid_search_top_k(
     candidate_pool_size: int = 100,
     keyword_scope: str | None = None,
     raise_errors: bool = False,
+    filters: dict | None = None,
 ) -> list[dict]:
     """Tương đương hàm hybrid_search() ở cell 24 của notebook mới nhất:
     Hybrid Search kiểu WEIGHTED SCORE, thực hiện hoàn toàn trong 1 câu
@@ -250,7 +287,17 @@ def weighted_hybrid_search_top_k(
             """
         )
 
-        if scope == "semantic":
+        where, fparams, exact = _filter_sql(filters)
+        if where:  # bộ lọc của người dùng (luôn dùng nhánh keyword chỉ chấm ứng viên semantic)
+            if exact:
+                cur.execute("SET enable_seqscan = on;")  # tập đã lọc nhỏ: để planner tự chọn
+                search_query = _scoped_sql(where, True)
+                params = (query_embedding, *fparams, candidate_pool_size, or_query, semantic_weight, keyword_weight, k)
+            else:
+                search_query = _scoped_sql(where, False)
+                params = (query_embedding, *fparams, query_embedding, max(candidate_pool_size, 400), or_query,
+                          semantic_weight, keyword_weight, k)
+        elif scope == "semantic":
             search_query, params = _SEMANTIC_SCOPED_SQL, (
                 query_embedding, query_embedding, candidate_pool_size, or_query,
                 semantic_weight, keyword_weight, k)

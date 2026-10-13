@@ -28,6 +28,28 @@
           <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB</span>
         </label>
         <p class="file-name" id="file-name" hidden></p>
+        <fieldset class="filters">
+          <legend>Bộ lọc việc làm</legend>
+          <label class="field"><span>Phạm vi</span>
+            <select name="market">
+              <option value="">Tất cả</option>
+              <option value="vn">Tin mới crawl tại Việt Nam (ITviec, VietnamWorks)</option>
+              <option value="intl">Quốc tế (LinkedIn)</option>
+            </select>
+          </label>
+          <label class="field"><span>Ngôn ngữ tin tuyển dụng</span>
+            <select name="lang"><option value="">Tất cả</option><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select>
+          </label>
+          <label class="field"><span>Cấp độ</span>
+            <select name="level">
+              <option value="">Tất cả</option><option>Internship</option><option>Entry level</option><option>Associate</option>
+              <option>Mid-Senior level</option><option>Director</option><option>Executive</option>
+            </select>
+          </label>
+          <label class="field"><span>Đăng trong</span>
+            <select name="max_age_days"><option value="0">Không giới hạn</option><option value="30">30 ngày</option><option value="60">60 ngày</option><option value="90">90 ngày</option></select>
+          </label>
+        </fieldset>
         <button type="submit" class="primary" id="submit" disabled>Tìm việc phù hợp</button>
         <p class="form-error" id="form-error" role="alert" hidden></p>
       </form>

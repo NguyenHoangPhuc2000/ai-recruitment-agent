@@ -115,13 +115,14 @@ def _state(run_id: str) -> Dict[str, Any]:
     return _agent().get_state({"configurable": {"thread_id": run_id}}).values
 
 
-def _worker(run_id: str, cv_path: Path, top_k: int) -> None:
+def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, Any]] = None) -> None:
     """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra)."""
     run = _runs[run_id]
     with _busy:
         run["status"], run["started_at"] = "running", time.time()
         try:
-            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": True}
+            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": True,
+                     "filters": filters or {}}
             pause = _stream(run, state)
             if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
                 run["result"], run["status"] = _result(_state(run_id)), "done"
@@ -213,7 +214,7 @@ def confirm(run_id: str, edits: Dict[str, Any]) -> str:
     return "ok"
 
 
-def start(filename: str, data: bytes, top_k: int = 5) -> Optional[str]:
+def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """Tạo lượt chạy; None nếu đang có lượt khác chạy."""
     if _busy.locked() and not _warming.is_set():
         return None
@@ -224,8 +225,8 @@ def start(filename: str, data: bytes, top_k: int = 5) -> Optional[str]:
     steps = [{"node": n, "label": lab, "status": "running" if i == 0 else "pending", "seconds": None}
              for i, (n, lab) in enumerate(STEPS)]
     _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": steps, "result": None,
-                     "error": None, "created_at": time.time(), "started_at": None, "seconds": None}
-    threading.Thread(target=_worker, args=(run_id, cv_path, top_k), daemon=True).start()
+                     "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {}}
+    threading.Thread(target=_worker, args=(run_id, cv_path, top_k, filters), daemon=True).start()
     return run_id
 
 

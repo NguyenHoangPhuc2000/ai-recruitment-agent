@@ -36,6 +36,7 @@ form.addEventListener("submit", async (e) => {
   submit.textContent = "Đang gửi CV…";
   const body = new FormData();
   body.append("file", file);
+  for (const name of ["market", "lang", "level", "max_age_days"]) body.append(name, form.elements[name].value);
   try {
     const res = await fetch("/api/runs", { method: "POST", body });
     const data = await res.json();
@@ -280,7 +281,11 @@ function renderResult(run) {
 
   const tok = r.token_usage || {};
   const nTok = (tok.prompt_tokens || 0) + (tok.completion_tokens || 0);
-  $("run-meta").textContent = `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
+  const F = run.filters || {};
+  const fdesc = [F.market === "vn" ? "tin tại Việt Nam" : F.market === "intl" ? "tin quốc tế" : "",
+                 F.lang === "vi" ? "tin tiếng Việt" : F.lang === "en" ? "tin tiếng Anh" : "",
+                 F.level ? `cấp ${F.level}` : "", F.max_age_days ? `đăng trong ${F.max_age_days} ngày` : ""].filter(Boolean);
+  $("run-meta").textContent = (fdesc.length ? `Bộ lọc: ${fdesc.join(", ")}. ` : "") + `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
     + "Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.";
   $("run-meta").hidden = false;
   $("results").focus();

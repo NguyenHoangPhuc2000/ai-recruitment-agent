@@ -120,7 +120,8 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     try:
         from search import weighted_hybrid_search_top_k
 
-        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool, raise_errors=True)
+        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool, raise_errors=True,
+                                            filters=state.get("filters"))
     except Exception as e:
         return {"retrieved_jobs": [], "retrieve_status": "error", "retrieve_attempts": attempts,
                 "execution_logs": _log(state, f"search.py lỗi ({strategy}): {type(e).__name__}: {e}")}
@@ -322,7 +323,8 @@ def career_advice_node(state: AgentState) -> Dict:
         advice.update(current_level=cur, next_level=nxt)
         query = build_job_query(cv, state.get("cv_clean_text", ""))
         if nxt and query:
-            res = next_paths(query, nxt, cv, state.get("cv_clean_text", ""), [r["name"] for r in report])
+            res = next_paths(query, nxt, cv, state.get("cv_clean_text", ""), [r["name"] for r in report],
+                             filters=state.get("filters"))
             advice["paths"] = res["paths"]
             tokens = _add_tokens(tokens, res["tokens"])
     except Exception as e:
