@@ -229,7 +229,10 @@ _NON_SKILL_RE = re.compile(
     r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias|"
     # thêm 2026-10-12 (gợi ý phát triển nghề): điều kiện làm việc / thái độ, không phải thứ học được
     r"schedules?\b|weekends?|holidays|may be required|\benvironment$|attitude|authenticity|"
-    r"professionalism|discretion|integrity|honesty|punctuality|oriented$", re.IGNORECASE)
+    r"professionalism|discretion|integrity|honesty|punctuality|oriented$|"
+    # thêm 2026-10-14: yêu cầu bằng cấp (tư vấn từng khuyên "phát triển kỹ năng Cao đẳng")
+    r"^(?:trung cấp|cao đẳng|đại học|tốt nghiệp|bằng (?:cấp|cử nhân|đại học|cao đẳng))|"
+    r"^(?:bachelor|master|associate|high school|ph\.?d|doctorate)\b|\bdegree$|\bdiploma$", re.IGNORECASE)
 
 
 # Đuôi chung "Data analysis skills", "Accounting experience" (prompt v2 sinh ~1/3 mục như vậy) làm hỏng khớp nguyên văn
