@@ -265,6 +265,7 @@ function renderResult(run) {
       ev.hidden = !open;
       btn.setAttribute("aria-expanded", String(open));
       btn.textContent = open ? "Ẩn bằng chứng" : "Xem bằng chứng";
+      if (open) loadLLM(`/api/runs/${run.id}/jobs/${i}/explain`, node.querySelector(".llm-reason"), "Đang viết giải thích…");
     });
     return node;
   }));
@@ -275,6 +276,7 @@ function renderResult(run) {
 
   renderCareer(r);
   renderDecisions(r);
+  if (r.career && r.career.facts) loadLLM(`/api/runs/${run.id}/career-advice`, $("career-llm"), "Đang viết lời tư vấn…");
 
   const tok = r.token_usage || {};
   const nTok = (tok.prompt_tokens || 0) + (tok.completion_tokens || 0);
@@ -296,6 +298,24 @@ function fitStrip(met, missing) {
     strip.append(c);
   });
   return strip;
+}
+
+// Giải thích / tư vấn do LLM lõi viết THEO YÊU CẦU từ dữ kiện đã kiểm (agent/hr_reasoning.py); sai -> câu mẫu.
+const llmCache = new Map();
+async function loadLLM(url, box, waitText) {
+  if (!box) return;
+  const text = box.querySelector(".llm-text"), src = box.querySelector(".llm-src");
+  box.hidden = false;
+  if (!llmCache.has(url)) {
+    text.textContent = waitText; src.textContent = "";
+    llmCache.set(url, fetch(url, { method: "POST" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  }
+  const res = await llmCache.get(url);
+  if (!res) { box.hidden = true; llmCache.delete(url); return; }
+  text.textContent = res.text;
+  src.textContent = res.source === "llm"
+    ? `Mô hình ngôn ngữ viết từ các dữ kiện ở trên (${res.seconds} giây).`
+    : `Câu mẫu dựng từ dữ kiện${res.note ? ` (${res.note})` : ""}.`;
 }
 
 // Quyết định của agent (agent/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích

@@ -89,6 +89,7 @@ def _key(s: str) -> str:
 def allowed_terms(f: Dict) -> List[str]:
     """Mọi kỹ năng / chức danh có trong dữ kiện."""
     out = list(f.get("cv_skills") or []) + [f.get("cv_title") or "", f.get("job_title") or ""]
+    out += [f.get(k) or "" for k in ("job_level", "current_level", "next_level")]  # cấp độ có trong dữ kiện
     out += [s for s, _ in f.get("matched") or []] + [e for _, e in f.get("matched") or []] + list(f.get("missing") or [])
     for g in f.get("gaps") or []:
         out += [g["skill"]] + list(g.get("jobs") or [])
@@ -119,3 +120,82 @@ def parse_output(raw: str, key: str) -> Optional[str]:
         return None
     val = str(val or "").strip()
     return val or None
+
+
+# --------------------------------------------------------------------------
+# Lúc agent chạy: sinh theo yêu cầu (web gọi khi người dùng mở "Xem bằng chứng" / khi danh sách việc đã hiện)
+# --------------------------------------------------------------------------
+import os  # noqa: E402
+from functools import lru_cache  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+# Model viết giải thích / tư vấn. Để trống = chỉ dùng câu mẫu (an toàn khi LLM lõi chưa được fine-tune cho việc này).
+HR_MODEL = os.getenv("CV2JOB_HR_LLM", "")
+MAX_WORDS = {"explain": 90, "career": 130}
+_VI = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
+VOCAB_FILE = Path(__file__).resolve().parent / "resources" / "hr_vocab.json"
+
+
+@lru_cache(maxsize=1)
+def base_vocab() -> tuple:
+    """Từ vựng kỹ năng để bắt câu nhắc kỹ năng ngoài dữ kiện (kỹ năng job do thầy trích + kỹ năng CV tổng hợp)."""
+    try:
+        return tuple(json.loads(VOCAB_FILE.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        return ()
+
+
+def template_explain(f: Dict) -> str:
+    matched = [s for s, _ in f["matched"]]
+    parts = [f"Bạn đáp ứng {len(matched)}/{len(matched) + len(f['missing'])} yêu cầu của vị trí {f['job_title']}"
+             + (f", gồm {_lines(matched[:4])}." if matched else ".")]
+    if f["missing"]:
+        parts.append(f"Còn thiếu {_lines(f['missing'][:4])}.")
+    return " ".join(parts)
+
+
+def template_career(f: Dict) -> str:
+    parts = []
+    if f["gaps"]:
+        top = f["gaps"][:2]
+        parts.append("Nên ưu tiên học " + " và ".join(f"{g['skill']} ({g['n_jobs']}/{g['of']} việc phù hợp cần)" for g in top) + ".")
+    if f["paths"]:
+        p = f["paths"][0]
+        parts.append(f"Bước tiếp theo có thể là vị trí {p['title']}"
+                     + (f"; cần bổ sung {_lines(p['needs'][:3])}." if p["needs"] else "."))
+    return " ".join(parts) or "Chưa đủ dữ kiện để tư vấn hướng phát triển."
+
+
+def check(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str] = ()) -> str:
+    """"" nếu đạt; không thì lý do (dùng câu mẫu thay)."""
+    if not text:
+        return "LLM không trả lời đúng định dạng"
+    if len(text.split()) > MAX_WORDS[task]:
+        return "quá dài"
+    if not _VI.search(text):
+        return "không phải tiếng Việt"
+    bad = grounding_violations(text, f, set(base_vocab()) | set(extra_vocab))
+    return f"nhắc kỹ năng ngoài dữ kiện: {', '.join(bad[:3])}" if bad else ""
+
+
+def generate(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: Optional[str] = None) -> Dict:
+    """{text, source: llm|template, note, seconds}. task = explain | career."""
+    import time
+
+    model = model if model is not None else HR_MODEL
+    fallback = template_explain(f) if task == "explain" else template_career(f)
+    if not model:
+        return {"text": fallback, "source": "template", "note": "chưa bật LLM viết (CV2JOB_HR_LLM)", "seconds": 0.0}
+    from agent.explain import llm_json
+
+    t0 = time.perf_counter()
+    try:
+        out, _, _ = llm_json(render_explain(f) if task == "explain" else render_career(f), model)
+        text = str(out.get("summary" if task == "explain" else "advice") or "").strip() or None
+    except Exception as e:
+        return {"text": fallback, "source": "template", "note": f"LLM lỗi ({type(e).__name__})",
+                "seconds": round(time.perf_counter() - t0, 1)}
+    why = check(text, f, task, extra_vocab)
+    if why:
+        return {"text": fallback, "source": "template", "note": why, "seconds": round(time.perf_counter() - t0, 1)}
+    return {"text": text, "source": "llm", "note": model, "seconds": round(time.perf_counter() - t0, 1)}

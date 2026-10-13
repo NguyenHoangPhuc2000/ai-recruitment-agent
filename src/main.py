@@ -5,6 +5,8 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
   POST /api/runs            tải CV (PDF / DOCX / PNG / JPG, <= 10 MB) -> {"run_id"}; agent chạy nền
   GET  /api/runs/{run_id}   tiến độ từng bước + kết quả khi xong (xem lại được sau khi khởi động lại server);
                             đọc CV xong -> status "review" + "profile" (hồ sơ máy đọc) chờ người dùng kiểm tra
+  POST /api/runs/{run_id}/jobs/{idx}/explain   giải thích job thứ idx (LLM viết theo yêu cầu, cache)
+  POST /api/runs/{run_id}/career-advice        lời tư vấn nghề (LLM viết khi danh sách việc đã hiện, cache)
   POST /api/runs/{run_id}/confirm   hồ sơ đã sửa {title, years_experience, education, skills} ({} = giữ nguyên)
                             -> agent chạy tiếp từ retrieve_jobs
   GET  /api/health          trạng thái, có lượt nào đang chạy không
@@ -89,6 +91,26 @@ def get_run(run_id: str):
     if run is None:
         raise HTTPException(404, "Không tìm thấy lượt chạy này.")
     return run
+
+
+@app.post("/api/runs/{run_id}/jobs/{idx}/explain")
+def explain_run_job(run_id: str, idx: int):
+    """Giải thích độ phù hợp của job thứ idx do LLM lõi viết từ dữ kiện đã kiểm (sinh khi người dùng mở chi tiết,
+    cache theo lượt). LLM nhắc kỹ năng ngoài dữ kiện / sai định dạng -> câu mẫu (source = "template")."""
+    res = runs.explain_job_text(run_id, idx)
+    if res is None:
+        raise HTTPException(404, "Không có job này trong lượt đã xong.")
+    return res
+
+
+@app.post("/api/runs/{run_id}/career-advice")
+def run_career_advice(run_id: str):
+    """Lời tư vấn nghề nghiệp do LLM lõi viết từ dữ kiện (kỹ năng nên học, vị trí cấp tiếp theo); web gọi ngay khi
+    danh sách việc đã hiện nên không làm chậm lượt chạy."""
+    res = runs.career_text(run_id)
+    if res is None:
+        raise HTTPException(404, "Lượt này chưa có dữ kiện tư vấn.")
+    return res
 
 
 class ProfileEdits(BaseModel):

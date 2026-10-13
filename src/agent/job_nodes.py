@@ -327,6 +327,9 @@ def career_advice_node(state: AgentState) -> Dict:
             tokens = _add_tokens(tokens, res["tokens"])
     except Exception as e:
         notes.append(f"next_paths lỗi ({type(e).__name__}: {e})")
+    from agent.hr_reasoning import career_facts
+
+    advice["facts"] = career_facts(cv, advice, report)  # cho LLM viết lời tư vấn khi web đã hiện danh sách việc
     msg = (f"Career advice: {len(advice['skill_gaps'])} kỹ năng nên học, {len(advice['paths'])} hướng "
            f"{advice['current_level']} -> {advice['next_level']} [{time.perf_counter() - t0:.1f}s]")
     if notes:

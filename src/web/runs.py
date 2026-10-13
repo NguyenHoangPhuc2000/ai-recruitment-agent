@@ -67,7 +67,8 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
     jobs = []
     for r in state.get("final_ranking_report") or []:
         jobs.append({k: r.get(k) for k in ("id", "name", "company", "experience_level", "rerank_score", "score",
-                                           "matched_skills", "match_evidence", "missing_skills", "reason", "n_similar")})
+                                           "matched_skills", "match_evidence", "missing_skills", "reason", "n_similar",
+                                           "hr_facts", "job_skills")})
     return {"cv": {k: cv.get(k) for k in ("name", "title", "years_experience", "education", "skills")},
             "cv_meta": state.get("cv_meta") or {},
             "integrity": {"level": integ.get("level"), "risk_score": integ.get("risk_score"),
@@ -270,3 +271,65 @@ def warm_up() -> None:
             finally:
                 _warming.clear()
     threading.Thread(target=_run, daemon=True).start()
+
+
+# --------------------------------------------------------------------------
+# Giải thích / tư vấn viết bằng LLM THEO YÊU CẦU (agent/hr_reasoning.py): không làm chậm lượt chạy agent.
+#   - giải thích 1 job: khi người dùng mở "Xem bằng chứng"
+#   - tư vấn nghề: web gọi ngay khi danh sách việc đã hiện
+# Kết quả cache trong lượt (bộ nhớ + logs/web_runs/<id>.json).
+# --------------------------------------------------------------------------
+_gen_lock = threading.Lock()
+
+
+def _load_for_update(run_id: str) -> Optional[Dict[str, Any]]:
+    if run_id in _runs:
+        return _runs[run_id]
+    run = get(run_id)
+    if run is not None:
+        _runs[run_id] = run  # nạp lại từ đĩa để cập nhật cache
+    return run
+
+
+def _extra_vocab(result: Dict[str, Any]) -> list:
+    out = list((result.get("cv") or {}).get("skills") or [])
+    for j in result.get("jobs") or []:
+        out += list(j.get("job_skills") or [])
+    return out
+
+
+def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
+    """{text, source, note, seconds} cho job thứ idx (0-based) của lượt; None nếu không có."""
+    from agent.hr_reasoning import generate
+
+    run = _load_for_update(run_id)
+    if not run or run.get("status") != "done":
+        return None
+    jobs = (run.get("result") or {}).get("jobs") or []
+    if not 0 <= idx < len(jobs) or not jobs[idx].get("hr_facts"):
+        return None
+    if jobs[idx].get("llm_explain"):
+        return jobs[idx]["llm_explain"]
+    with _gen_lock:  # 1 lời gọi LLM mỗi lúc (GPU 4 GB)
+        if not jobs[idx].get("llm_explain"):
+            jobs[idx]["llm_explain"] = generate("explain", jobs[idx]["hr_facts"], _extra_vocab(run["result"]))
+            _save(run)
+    return jobs[idx]["llm_explain"]
+
+
+def career_text(run_id: str) -> Optional[Dict[str, Any]]:
+    from agent.hr_reasoning import generate
+
+    run = _load_for_update(run_id)
+    if not run or run.get("status") != "done":
+        return None
+    career = (run.get("result") or {}).get("career") or {}
+    if not career.get("facts"):
+        return None
+    if career.get("llm_advice"):
+        return career["llm_advice"]
+    with _gen_lock:
+        if not career.get("llm_advice"):
+            career["llm_advice"] = generate("career", career["facts"], _extra_vocab(run["result"]))
+            _save(run)
+    return career["llm_advice"]

@@ -296,6 +296,12 @@ button, input { font: inherit; color: inherit; }
   .evidence { grid-template-columns: 1fr; padding: 16px; }
 }
 
+/* Giải thích / tư vấn do LLM viết theo yêu cầu */
+.llm-reason { grid-column: 1 / -1; border-top: 1px dashed var(--rule); padding-top: 12px; }
+.llm-advice { margin: 0 0 20px; max-width: 72ch; padding: 14px 16px; background: var(--surface); border-left: 3px solid var(--met); }
+.llm-text { font-size: var(--step-0); line-height: 1.6; }
+.llm-src { margin-top: 6px; font-size: var(--step--1); color: var(--ink-2); }
+
 /* Quyết định của agent trên trang kết quả */
 .agent-notes { margin: 0 0 28px; font-size: var(--step--1); color: var(--ink-2); max-width: 72ch; }
 .agent-warn { color: var(--ink); border-left: 3px solid var(--mustard); padding: 6px 0 6px 12px; margin-bottom: 8px; }

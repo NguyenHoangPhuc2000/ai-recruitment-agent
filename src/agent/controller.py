@@ -215,6 +215,13 @@ def verify_explanations_node(state: AgentState) -> Dict:
         keep = [s for s in r.get("missing_skills") or [] if grounded(s, text)]
         dropped += len(r.get("missing_skills") or []) - len(keep)
         r["missing_skills"] = keep
+    # Dữ kiện cho LLM viết giải thích THEO YÊU CẦU (web gọi khi người dùng mở "Xem bằng chứng"; agent/hr_reasoning.py)
+    from agent.hr_reasoning import explain_facts
+
+    cv = state.get("parsed_cv") or {}
+    for r in report:
+        j = jobs.get(str(r["id"])) or {"title": r.get("name"), "experience": r.get("experience_level")}
+        r["hr_facts"] = explain_facts(cv, j, r.get("match_evidence") or [], r.get("missing_skills") or [])
     if dropped:
         decisions = decisions + [{"node": "explain_jobs", "action": "drop_ungrounded",
                                   "reason": f"bỏ {dropped} mục 'còn thiếu' không có căn cứ trong JD", "t": round(time.time(), 1)}]
