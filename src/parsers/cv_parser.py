@@ -84,10 +84,11 @@ def ocr_pages(path: Path, max_pages: int = 3, dpi: int = 150) -> str:
     return "\n\n".join(_ocr_engine().text(p) for p in pages)
 
 
-def get_cv_text(path: str | Path, jd_text: str = "") -> Dict[str, Any]:
-    """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict)."""
+def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) -> Dict[str, Any]:
+    """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict).
+    force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/controller.py)."""
     path = Path(path)
-    if path.suffix.lower() in (".pdf", ".docx", ".dotx"):
+    if path.suffix.lower() in (".pdf", ".docx", ".dotx") and not (force_ocr and path.suffix.lower() == ".pdf"):
         rep = inspect_cv(str(path), jd_text)
         if len(rep.clean_text.strip()) >= MIN_TEXT_LAYER_CHARS or path.suffix.lower() != ".pdf":
             return {"text": rep.clean_text, "source": "text_layer", "integrity": rep.to_dict()}
@@ -150,13 +151,13 @@ def extract_fields(text: str) -> Dict[str, Any]:
     return res
 
 
-def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False) -> Dict[str, Any]:
-    """Entry point cho Agent. is_text=True: đầu vào đã là text CV (vd Resume.csv)."""
+def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False, force_ocr: bool = False) -> Dict[str, Any]:
+    """Entry point cho Agent. is_text=True: đầu vào đã là text CV (vd Resume.csv). force_ocr: xem get_cv_text."""
     if is_text:
         got = {"text": str(path_or_text), "source": "text",
                "integrity": inspect_text(str(path_or_text), jd_text).to_dict()}
     else:
-        got = get_cv_text(path_or_text, jd_text)
+        got = get_cv_text(path_or_text, jd_text, force_ocr=force_ocr)
     ext = extract_fields(got["text"])
     return {**got, **ext}
 

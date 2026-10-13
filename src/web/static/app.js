@@ -55,6 +55,7 @@ function follow(runId) {
   $("empty").hidden = true;
   $("jobs").hidden = true;
   $("career").hidden = true;
+  $("agent-notes").hidden = true;
   $("review").hidden = true;
   $("cv").hidden = true;
   $("run-error").hidden = true;
@@ -272,6 +273,7 @@ function renderResult(run) {
   list.classList.add("reveal");
 
   renderCareer(r);
+  renderDecisions(r);
 
   const tok = r.token_usage || {};
   const nTok = (tok.prompt_tokens || 0) + (tok.completion_tokens || 0);
@@ -293,6 +295,24 @@ function fitStrip(met, missing) {
     strip.append(c);
   });
   return strip;
+}
+
+// Quyết định của agent (agent/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích
+const ACTION_VN = { reparse: "Đọc lại CV", reparse_ocr: "Đọc lại CV bằng OCR", reparse_failed: "Đọc lại CV thất bại",
+  "retry:cv_text": "Tìm lại", "retry:profile": "Tìm lại bằng hồ sơ", accept_result: "Dùng kết quả hiện có",
+  re_extract: "Trích lại yêu cầu job", drop_ungrounded: "Bỏ mục không có căn cứ" };
+function renderDecisions(r) {
+  const ds = r.decisions || [];
+  $("agent-notes").hidden = !ds.length;
+  if (!ds.length) return;
+  const weak = ds.find((d) => d.action === "accept_result");
+  $("agent-warn").hidden = !weak;
+  $("agent-warn").textContent = weak
+    ? "Hồ sơ có ít thông tin nên các việc dưới đây chỉ khớp ở mức thấp. Hãy bổ sung chức danh và kỹ năng rồi tìm lại để có kết quả tốt hơn."
+    : "";
+  $("agent-sum").textContent = `Agent đã tự điều chỉnh ${ds.length} lần trong lượt này`;
+  $("agent-list").replaceChildren(...ds.map((d) => Object.assign(document.createElement("li"),
+    { textContent: `${ACTION_VN[d.action] || d.action}: ${d.reason}` })));
 }
 
 // Hướng phát triển (agent/career.py): kỹ năng nên học + chức danh ở cấp tiếp theo — đều chọn bằng code từ dữ kiện đã kiểm

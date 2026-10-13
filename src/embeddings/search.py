@@ -104,7 +104,7 @@ _SEMANTIC_SCOPED_SQL = sql.SQL(
         LIMIT %s
     ),
     semantic_results AS (
-        SELECT id,
+        SELECT id, dist,
                (MAX(dist) OVER() - dist)
                / (MAX(dist) OVER() - MIN(dist) OVER() + 0.0001) AS s_score
         FROM semantic_raw
@@ -121,7 +121,8 @@ _SEMANTIC_SCOPED_SQL = sql.SQL(
         j.job_id, j.title, j.company, j.experience, j.description,
         (s.s_score * %s + nk.k_score * %s) AS hybrid_score,
         true AS in_semantic,
-        nk.k_score > 0 AS in_keyword
+        nk.k_score > 0 AS in_keyword,
+        1 - s.dist AS semantic_sim
     FROM semantic_results s
     JOIN normalized_keywords nk ON nk.id = s.id
     JOIN job_postings j ON j.id = s.id
@@ -138,6 +139,7 @@ def weighted_hybrid_search_top_k(
     keyword_weight: float | None = None,
     candidate_pool_size: int = 100,
     keyword_scope: str | None = None,
+    raise_errors: bool = False,
 ) -> list[dict]:
     """Tương đương hàm hybrid_search() ở cell 24 của notebook mới nhất:
     Hybrid Search kiểu WEIGHTED SCORE, thực hiện hoàn toàn trong 1 câu
@@ -164,6 +166,9 @@ def weighted_hybrid_search_top_k(
         semantic_weight, keyword_weight: mặc định lấy từ
             settings.semantic_weight / settings.keyword_weight (0.8/0.2),
             có thể override tại chỗ khi gọi hàm để thử nghiệm.
+        raise_errors: True = ném lỗi (vd statement_timeout) thay vì trả [] — agent cần phân biệt "DB lỗi" với
+            "không có job phù hợp" để chọn cách xử lý (agent/job_nodes.py). Mỗi job có thêm semantic_sim = cosine
+            thô với query (hybrid_score đã chuẩn hoá min-max trong lượt nên không cho biết lượt tìm tốt hay kém).
         candidate_pool_size: số ứng viên lấy từ MỖI nhánh (semantic,
             keyword) trước khi hợp nhất — mặc định 100 theo notebook gốc.
         keyword_scope: "semantic" (mặc định, env KEYWORD_SCOPE) = chỉ chấm ts_rank_cd cho N ứng viên semantic
@@ -190,6 +195,11 @@ def weighted_hybrid_search_top_k(
     _debug_step("weighted_hybrid_search_top_k() — dang SET statement_timeout='30s'")
     cur.execute("SET statement_timeout = '30s';")
     cur.execute("SET ivfflat.probes = %s;", (settings.ivfflat_probes,))
+    # pgvector ước lượng chi phí index IVFFlat rất cao (535k so với 31k của seq scan) nên planner tự chọn Parallel
+    # Seq Scan đọc cả 94k vector (~437k block, 3,4 GB): 18,6 s khi cache ấm, vượt statement_timeout 30 s khi cache
+    # lạnh (nguồn các lượt "0 job"). Ép dùng index: 20,5k block, 1,3–2,5 s (EXPLAIN ANALYZE 2026-10-13).
+    # Chỉ áp cho phiên của hàm này; các join còn lại vẫn dùng index pkey / GIN như cũ.
+    cur.execute("SET enable_seqscan = off;")
     _debug_step("weighted_hybrid_search_top_k() — SET statement_timeout xong")
 
     try:
@@ -209,7 +219,7 @@ def weighted_hybrid_search_top_k(
                 LIMIT %s
             ),
             semantic_results AS (
-                SELECT id,
+                SELECT id, dist,
                        (MAX(dist) OVER() - dist)
                        / (MAX(dist) OVER() - MIN(dist) OVER() + 0.0001) AS s_score
                 FROM semantic_raw
@@ -229,7 +239,8 @@ def weighted_hybrid_search_top_k(
                 j.job_id, j.title, j.company, j.experience, j.description,
                 (COALESCE(s.s_score, 0) * %s + COALESCE(nk.k_score, 0) * %s) as hybrid_score,
                 CASE WHEN s.id IS NOT NULL THEN true ELSE false END as in_semantic,
-                CASE WHEN nk.id IS NOT NULL THEN true ELSE false END as in_keyword
+                CASE WHEN nk.id IS NOT NULL THEN true ELSE false END as in_keyword,
+                1 - s.dist AS semantic_sim
             FROM job_postings j
             LEFT JOIN semantic_results s ON j.id = s.id
             LEFT JOIN normalized_keywords nk ON j.id = nk.id
@@ -264,11 +275,14 @@ def weighted_hybrid_search_top_k(
                     "hybrid_score": float(row[5]),
                     "in_semantic": row[6],
                     "in_keyword": row[7],
+                    "semantic_sim": float(row[8]) if row[8] is not None else None,
                 }
             )
         return formatted_results
     except Exception as e:
         print(f"Lỗi Hybrid Search: {e}")
+        if raise_errors:
+            raise
         return []
     finally:
         cur.close()

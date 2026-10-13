@@ -5,9 +5,10 @@ Chạy Agent CV -> Job cho web app ở thread nền, ghi tiến độ THẬT t�
 trong lúc chờ (1–5 phút trên máy 4 GB VRAM). Mỗi lượt xong được lưu logs/web_runs/<id>.json -> xem lại bằng id,
 kể cả sau khi khởi động lại server. Chỉ chạy MỘT lượt mỗi lúc (máy không đủ RAM/VRAM cho 2 lượt song song).
 
-Human-in-the-loop: đọc CV xong lượt dừng ở status "review" (nhả khoá máy) để người dùng sửa chức danh / số năm /
-học vấn / kỹ năng; confirm() chạy tiếp từ retrieve_jobs với hồ sơ đã sửa. Bản máy đọc và bản đã sửa được lưu
-("review") -> dùng làm nhãn đo cv_parser. Hồ sơ chờ duyệt chỉ nằm trong bộ nhớ (khởi động lại server thì tải lại CV).
+Human-in-the-loop bằng interrupt của LangGraph: graph dừng ở node review_profile (agent/controller.py), lượt chuyển
+status "review" (nhả khoá máy) để người dùng sửa chức danh / số năm / học vấn / kỹ năng; confirm() chạy tiếp
+CÙNG thread bằng Command(resume=hồ sơ đã sửa). Checkpoint ở bộ nhớ (InMemorySaver): khởi động lại server thì tải lại CV.
+Bản máy đọc / bản đã sửa ("review") và các quyết định của agent ("decisions") được lưu cùng kết quả.
 """
 
 from __future__ import annotations
@@ -24,8 +25,24 @@ RUN_DIR = _ROOT / "logs" / "web_runs"
 UPLOAD_DIR = _ROOT / "logs" / "web_uploads"
 
 # Bước hiển thị cho người dùng (tên node LangGraph -> nhãn tiếng Việt)
-STEPS = [("parse_cv", "Đọc CV"), ("review", "Bạn kiểm tra hồ sơ"), ("retrieve_jobs", "Tìm việc phù hợp"), ("rank_jobs", "Xếp hạng lại"),
-         ("explain_jobs", "Giải thích kết quả"), ("career_advice", "Gợi ý phát triển"), ("log_to_db", "Lưu kết quả")]
+STEPS = [("parse_cv", "Đọc CV"), ("review_profile", "Bạn kiểm tra hồ sơ"), ("retrieve_jobs", "Tìm việc phù hợp"),
+         ("rank_jobs", "Xếp hạng lại"), ("explain_jobs", "Giải thích kết quả"), ("verify_explanations", "Tự kiểm giải thích"),
+         ("career_advice", "Gợi ý phát triển"), ("log_to_db", "Lưu kết quả")]
+_app = None
+_app_lock = threading.Lock()
+
+
+def _agent():
+    """1 graph dùng chung cho mọi lượt, checkpoint trong bộ nhớ (thread_id = run_id)."""
+    global _app
+    with _app_lock:
+        if _app is None:
+            from langgraph.checkpoint.memory import InMemorySaver
+
+            from agent.workflow import build_job_recommendation_agent
+
+            _app = build_job_recommendation_agent(checkpointer=InMemorySaver())
+        return _app
 
 _runs: Dict[str, Dict[str, Any]] = {}
 _lock = threading.Lock()
@@ -55,7 +72,8 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
             "cv_meta": state.get("cv_meta") or {},
             "integrity": {"level": integ.get("level"), "risk_score": integ.get("risk_score"),
                           "findings": [f.get("type") for f in integ.get("findings") or []]},
-            "jobs": jobs, "career": state.get("career_advice") or {}, "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
+            "jobs": jobs, "career": state.get("career_advice") or {}, "decisions": state.get("agent_decisions") or [],
+            "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 
 
 def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
@@ -64,9 +82,10 @@ def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
         steps = run["steps"]
         for i, s in enumerate(steps):
             if s["node"] == node:
-                s.update(status="done", seconds=round(seconds, 1))
+                if not (node == "review_profile" and s["status"] == "done"):  # giữ thời gian người dùng sửa (confirm)
+                    s.update(status="done", seconds=round(seconds, 1))
                 if i + 1 < len(steps) and steps[i + 1]["status"] == "pending":
-                    steps[i + 1]["status"] = "waiting" if steps[i + 1]["node"] == "review" else "running"
+                    steps[i + 1]["status"] = "waiting" if steps[i + 1]["node"] == "review_profile" else "running"
 
 
 def _fail(run: Dict[str, Any], e: Exception) -> None:
@@ -78,26 +97,45 @@ def _fail(run: Dict[str, Any], e: Exception) -> None:
     _save(run)
 
 
+def _stream(run: Dict[str, Any], payload) -> Optional[Dict[str, Any]]:
+    """Chạy graph tới khi xong hoặc gặp interrupt; trả payload của interrupt (None nếu chạy hết)."""
+    config = {"configurable": {"thread_id": run["id"]}}
+    t = time.perf_counter()
+    for upd in _agent().stream(payload, config, stream_mode="updates"):
+        for node, out in upd.items():
+            if node == "__interrupt__":
+                return out[0].value
+            _mark(run, node, time.perf_counter() - t)
+        t = time.perf_counter()
+    return None
+
+
+def _state(run_id: str) -> Dict[str, Any]:
+    return _agent().get_state({"configurable": {"thread_id": run_id}}).values
+
+
 def _worker(run_id: str, cv_path: Path, top_k: int) -> None:
-    """Pha 1: đọc CV rồi dừng ở status "review" (nhả _busy trong lúc người dùng kiểm tra)."""
+    """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra)."""
     run = _runs[run_id]
     with _busy:
         run["status"], run["started_at"] = "running", time.time()
         try:
-            from agent.job_nodes import parse_cv_node
-
-            state: Dict[str, Any] = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True}
-            t = time.perf_counter()
-            state.update(parse_cv_node(state))
-            _mark(run, "parse_cv", time.perf_counter() - t)
-            r = _result(state)
-            run["profile"] = {"cv": r["cv"], "cv_meta": r["cv_meta"], "integrity": r["integrity"]}
-            run["_state"], run["_review_started"], run["status"] = state, time.time(), "review"
+            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": True}
+            pause = _stream(run, state)
+            if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
+                run["result"], run["status"] = _result(_state(run_id)), "done"
+                run["seconds"] = round(time.time() - run["started_at"], 1)
+                _save(run)
+                return
+            r = _result(_state(run_id))
+            run["profile"] = {"cv": pause["cv"], "cv_meta": pause.get("cv_meta") or {}, "integrity": r["integrity"],
+                              "decisions": pause.get("decisions") or []}
+            run["_review_started"], run["status"] = time.time(), "review"
         except Exception as e:  # lỗi hiển thị cho người dùng, không làm sập server
             _fail(run, e)
         finally:
             try:
-                cv_path.unlink()  # không giữ file CV của người dùng (text đã đọc nằm trong state, chỉ trong bộ nhớ)
+                cv_path.unlink()  # không giữ file CV của người dùng (text đã đọc nằm trong checkpoint, chỉ trong bộ nhớ)
             except OSError:
                 pass
 
@@ -132,62 +170,44 @@ def clean_edits(edits: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def _continue(run_id: str) -> None:
-    """Pha 2: chạy tiếp agent từ retrieve_jobs với hồ sơ người dùng đã xác nhận."""
+def _continue(run_id: str, edits: Dict[str, Any]) -> None:
+    """Resume graph sau interrupt với hồ sơ người dùng đã xác nhận."""
+    from langgraph.types import Command
+
     run = _runs[run_id]
     with _busy:
-        state = run["_state"]
         try:
-            from agent.workflow import build_job_recommendation_agent  # nạp nặng (model) -> chỉ khi chạy lượt đầu
-
-            t = time.perf_counter()
-            for upd in build_job_recommendation_agent(skip_parse=True).stream(state, stream_mode="updates"):
-                for node, out in upd.items():
-                    state.update(out or {})
-                    _mark(run, node, time.perf_counter() - t)
-                t = time.perf_counter()
+            _stream(run, Command(resume=edits))
+            state = _state(run_id)
             run["result"] = _result(state)
+            run["review"] = state.get("review")
             run["status"] = "done"
             # thời gian máy xử lý, không tính lúc người dùng đọc / sửa hồ sơ
-            run["seconds"] = round(time.time() - run["started_at"] - run["review"]["seconds"], 1)
+            run["seconds"] = round(time.time() - run["started_at"] - float(edits.get("_seconds") or 0), 1)
             _save(run)
         except Exception as e:
             _fail(run, e)
-        finally:
-            run.pop("_state", None)
 
 
 def confirm(run_id: str, edits: Dict[str, Any]) -> str:
-    """Nhận hồ sơ đã sửa ({} = giữ nguyên) và chạy tiếp. Trả "ok" | "not_found" | "not_review" | "busy"."""
+    """Nhận hồ sơ đã sửa ({} = giữ nguyên) và chạy tiếp graph. Trả "ok" | "not_found" | "not_review" | "busy"."""
     run = _runs.get(run_id)
     if run is None:
         return "not_found" if get(run_id) is None else "not_review"  # lượt đã xong (đọc lại từ đĩa)
     if run["status"] != "review":
         return "not_review"
-    if "_state" not in run:
-        return "not_found"
     if busy():
         return "busy"
     clean = clean_edits(edits)
-    state = run["_state"]
-    original = {k: (state.get("parsed_cv") or {}).get(k) for k in EDITABLE}
-    state["parsed_cv"] = {**(state.get("parsed_cv") or {}), **clean}
-    changed = [k for k in clean if clean[k] != original.get(k)]
-    if "years_experience" in changed:
-        state["cv_meta"] = {**(state.get("cv_meta") or {}), "years_source": "user"}
-    review_s = round(time.time() - run.pop("_review_started", time.time()), 1)
-    run["review"] = {"original": original, "edited": {k: state["parsed_cv"].get(k) for k in EDITABLE},
-                     "changed": changed, "seconds": review_s}
-    state["execution_logs"] = list(state.get("execution_logs") or []) + [
-        f"Người dùng kiểm tra hồ sơ ({review_s}s): " + (f"sửa {', '.join(changed)}" if changed else "giữ nguyên")]
+    clean["_seconds"] = round(time.time() - run.pop("_review_started", time.time()), 1)
     with _lock:
         for s in run["steps"]:
-            if s["node"] == "review":
-                s.update(status="done", seconds=review_s)
+            if s["node"] == "review_profile":
+                s.update(status="done", seconds=clean["_seconds"])
             elif s["node"] == "retrieve_jobs":
                 s["status"] = "running"
         run["status"] = "running"
-    threading.Thread(target=_continue, args=(run_id,), daemon=True).start()
+    threading.Thread(target=_continue, args=(run_id, clean), daemon=True).start()
     return "ok"
 
 
@@ -231,11 +251,10 @@ def warm_up() -> None:
             try:
                 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
                 from agent.rerank import _cross_encoder
-                from agent.workflow import build_job_recommendation_agent
                 from embedding import encode_query
                 from parsers.cv_parser import _ocr_engine
 
-                build_job_recommendation_agent()
+                _agent()
                 encode_query("warm up")
                 _cross_encoder()
                 _ocr_engine()

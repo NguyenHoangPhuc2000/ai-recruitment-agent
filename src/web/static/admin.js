@@ -59,6 +59,8 @@ function renderOverview(ov) {
     ["Không ra việc nào", vn(r.n_empty, 0), "lượt xong nhưng danh sách trống"],
     ["Thời gian / CV", r.total_s.p50 != null ? `${vn(r.total_s.p50)} giây` : "—", `trung vị; p95 ${vn(r.total_s.p95)} giây`],
     ["Người dùng sửa hồ sơ", r.review.n ? `${vn(r.review.n_edited, 0)}/${vn(r.review.n, 0)}` : "—", fields || "chưa có lượt sửa"],
+    ["Lượt agent tự điều chỉnh", vn(r.agent?.n_runs_adjusted ?? 0, 0),
+      Object.entries(r.agent?.actions || {}).map(([k, n]) => `${k} ${n}`).join(", ") || "chưa có"],
     ["Job trong Vector DB", vn(db.total, 0), db.error ? db.error : `${vn(db.with_embedding, 0)} có vector`],
   ];
   $("tiles").replaceChildren(...tiles.map(([k, v, s]) => el("div", { className: "tile" },

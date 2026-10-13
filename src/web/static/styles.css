@@ -296,6 +296,12 @@ button, input { font: inherit; color: inherit; }
   .evidence { grid-template-columns: 1fr; padding: 16px; }
 }
 
+/* Quyết định của agent trên trang kết quả */
+.agent-notes { margin: 0 0 28px; font-size: var(--step--1); color: var(--ink-2); max-width: 72ch; }
+.agent-warn { color: var(--ink); border-left: 3px solid var(--mustard); padding: 6px 0 6px 12px; margin-bottom: 8px; }
+.agent-notes summary { cursor: pointer; color: var(--met); font-weight: 500; }
+.agent-notes ul { margin-top: 6px; padding-left: 18px; list-style: disc; display: grid; gap: 2px; }
+
 /* ---------- Trang admin ---------- */
 .admin-head { padding-bottom: 16px; }
 .admin-head h1 { font-size: var(--step-2); }

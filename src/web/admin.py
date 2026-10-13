@@ -87,6 +87,13 @@ def run_stats(limit: int = 200) -> Dict[str, Any]:
     for r in edited:
         for f in r["review"]["changed"]:
             field_counts[f] = field_counts.get(f, 0) + 1
+    actions: Dict[str, int] = {}
+    n_adjusted = 0
+    for r in done:
+        ds = (r.get("result") or {}).get("decisions") or []
+        n_adjusted += bool(ds)
+        for d in ds:
+            actions[d["action"]] = actions.get(d["action"], 0) + 1
     labels = dict(runs.STEPS)
     recent = [{"id": r["id"], "filename": r.get("filename"), "status": r.get("status"), "seconds": r.get("seconds"),
                "created_at": r.get("created_at"), "n_jobs": len((r.get("result") or {}).get("jobs") or []),
@@ -99,6 +106,7 @@ def run_stats(limit: int = 200) -> Dict[str, Any]:
         "steps": [{"node": n, "label": labels.get(n, n), "n": len(v), "p50": _pct(v, .5), "p95": _pct(v, .95),
                    "mean": round(statistics.mean(v), 1)} for n, v in steps.items()],
         "review": {"n": len(reviewed), "n_edited": len(edited), "fields": field_counts},
+        "agent": {"n_runs_adjusted": n_adjusted, "actions": actions},
         "recent": recent,
     }
 

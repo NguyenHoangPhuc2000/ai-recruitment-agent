@@ -24,6 +24,16 @@ class AgentState(TypedDict, total=False):
     retrieved_jobs: List[Dict]       # search.py trên job_postings
     ranked_jobs: List[Dict]
 
+    # Bộ điều khiển agent (agent/controller.py): nhánh điều kiện + thử lại, mỗi quyết định ghi vào agent_decisions
+    human_review: bool               # True = dừng ở review_profile (interrupt) chờ người dùng sửa hồ sơ (web)
+    review: Dict[str, Any]           # bản máy đọc / bản đã sửa / trường đổi (do review_profile ghi)
+    parse_attempts: int
+    retrieve_attempts: int
+    retrieve_strategy: str           # "cv_text" (mặc định, đã đo tốt nhất) | "profile" (chức danh + kỹ năng + học vấn)
+    retrieve_status: str             # ok | weak | empty | error
+    retrieve_top_sim: float          # cosine top-1 (semantic_sim) của lượt tìm gần nhất
+    agent_decisions: List[Dict[str, Any]]
+
     # Tuỳ chọn chung
     top_k: int                       # số kết quả trả về, mặc định 5
     persist: bool                    # False = không ghi agent_runs (vd khi eval)

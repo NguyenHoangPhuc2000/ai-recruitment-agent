@@ -93,30 +93,52 @@ def parsed_prefix_query(parsed_cv: Dict[str, Any], cv_text: str) -> str:
     return f"{head}. {body}".strip(". ") if head else body
 
 
+def profile_query(parsed_cv: Dict[str, Any]) -> str:
+    """Truy vấn dự phòng của agent: hồ sơ đã chuẩn hoá (có thể người dùng đã sửa) thay cho text CV thô."""
+    parts = [parsed_cv.get("title") or "", ", ".join(parsed_cv.get("skills") or []), parsed_cv.get("education") or ""]
+    return ". ".join(p for p in parts if p)
+
+
 def retrieve_jobs_node(state: AgentState) -> Dict:
+    """Tìm job theo retrieve_strategy ("cv_text" mặc định | "profile" do agent đổi khi khớp kém) và đánh giá kết quả:
+    retrieve_status = ok | weak (cosine top-1 < controller.WEAK_SIM) | empty | error (lỗi DB) -> controller quyết định."""
     print("[CV->Job 2] Retrieving jobs...")
+    import os
+
+    from agent.controller import WEAK_SIM
+
     k = int(state.get("top_k") or DEFAULT_TOP_K)
-    query = build_job_query(state.get("parsed_cv") or {}, state.get("cv_clean_text", ""))
+    strategy = state.get("retrieve_strategy") or "cv_text"
+    cv = state.get("parsed_cv") or {}
+    query = profile_query(cv) if strategy == "profile" else build_job_query(cv, state.get("cv_clean_text", ""))
+    attempts = int(state.get("retrieve_attempts") or 0) + 1
     if not query:
-        return {"retrieved_jobs": [], "execution_logs": _log(state, "CV rỗng — bỏ qua truy xuất")}
+        return {"retrieved_jobs": [], "retrieve_status": "empty", "retrieve_attempts": attempts,
+                "execution_logs": _log(state, "CV rỗng — bỏ qua truy xuất")}
+    pool = max(RERANK_POOL, 2 * k)
+    dedupe = os.getenv("CV2JOB_DEDUPE", "1") != "0"
     try:
         from search import weighted_hybrid_search_top_k
 
-        import os
-
-        pool = max(RERANK_POOL, 2 * k)
-        dedupe = os.getenv("CV2JOB_DEDUPE", "1") != "0"
-        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool)
+        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool, raise_errors=True)
     except Exception as e:
-        return {"retrieved_jobs": [], "execution_logs": _log(state, f"search.py lỗi: {type(e).__name__}: {e}")}
-    msg = f"Retrieved {len(jobs)} job via weighted_hybrid_search_top_k (job_postings)"
-    if dedupe:
+        return {"retrieved_jobs": [], "retrieve_status": "error", "retrieve_attempts": attempts,
+                "execution_logs": _log(state, f"search.py lỗi ({strategy}): {type(e).__name__}: {e}")}
+    sims = [j["semantic_sim"] for j in jobs if j.get("semantic_sim") is not None]
+    top_sim = max(sims) if sims else 0.0
+    status = "empty" if not jobs else ("weak" if top_sim < WEAK_SIM else "ok")
+    msg = f"Retrieved {len(jobs)} job ({strategy}, top-1 cosine {top_sim:.3f}, {status})"
+    if dedupe and jobs:
         from agent.dedupe import dedupe_jobs
 
         n = len(jobs)
         jobs = dedupe_jobs(jobs)[:pool]
         msg += f"; gộp tin trùng {n} -> {len(jobs)}"
-    return {"retrieved_jobs": jobs, "execution_logs": _log(state, msg)}
+    prev = state.get("retrieved_jobs") or []
+    if status != "ok" and prev and state.get("retrieve_top_sim", 0) >= top_sim:
+        jobs, msg = prev, msg + "; giữ kết quả lần trước (tốt hơn)"  # đổi truy vấn không cải thiện -> không thay
+    return {"retrieved_jobs": jobs, "retrieve_status": status, "retrieve_attempts": attempts,
+            "retrieve_top_sim": max(top_sim, float(state.get("retrieve_top_sim") or 0)), "execution_logs": _log(state, msg)}
 
 
 # --------------------------------------------------------------------------
