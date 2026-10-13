@@ -347,9 +347,9 @@ def start_crawl(limit: int) -> Dict[str, Any]:
                             f.write(json.dumps(job, ensure_ascii=False) + "\n")
                             jobs.append(job)
                             t["done"] = len(jobs)
-                except Blocked as e:
+                except Exception as e:  # bị chặn / sitemap lỗi ở 1 nguồn: ghi lại, vẫn nạp job đã tải
                     t["failed"] += 1
-                    t["error"] = str(e)
+                    t["error"] = f"{name}: {type(e).__name__}: {e}"
             t["label"] += f" — tải {len(jobs)} job, đang nhúng"
             for i in range(0, len(jobs), BATCH):
                 with runs._busy:

@@ -133,7 +133,9 @@ def main():
         print(f"Bổ sung lang cho {ensure_filter_support()} job crawl")
         return
     if a.ingest_only:
-        jobs = [j for s in SOURCES for j in load_jsonl(OUT_DIR / f"{s}.jsonl")]
+        done = set().union(*(db_job_ids(s) for s in SOURCES))
+        jobs = [j for s in SOURCES for j in load_jsonl(OUT_DIR / f"{s}.jsonl") if j["job_id"] not in done]
+        print(f"Bỏ qua {len(done)} job đã có trong DB; nạp {len(jobs)} job", flush=True)
         print(f"Nạp {ingest(jobs)} job từ {OUT_DIR}")
         return
 
@@ -152,6 +154,8 @@ def main():
                     print(f"  {len(got)}. {job['title'][:60]} — {job['company'][:30]} [{job['experience']}]", flush=True)
         except Blocked as e:
             print(f"[{name}] DỪNG: {e}")
+        except Exception as e:  # lỗi 1 nguồn (vd sitemap 404) không làm mất job đã tải của nguồn khác
+            print(f"[{name}] LỖI, bỏ qua nguồn: {type(e).__name__}: {e}")
         new_jobs += got
         print(f"[{name}] +{len(got)} job", flush=True)
     print(f"Crawl xong: {len(new_jobs)} job, {client.n_requests} request, {time.perf_counter() - t0:.0f}s")

@@ -19,7 +19,9 @@ import re
 from datetime import datetime, timezone
 from typing import Dict, Iterator, List, Optional
 
-from crawler.http import PoliteClient, html_to_text
+from pathlib import Path
+
+from crawler.http import Blocked, PoliteClient, html_to_text
 
 LEVELS = ("Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive")
 
@@ -63,8 +65,26 @@ def make_job(source: str, sid: str, url: str, title: str, company: str, descript
             "crawled_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
-def sitemap_urls(client: PoliteClient, url: str) -> List[str]:
-    return re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", client.get(url))
+CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "crawl"
+
+
+def sitemap_urls(client: PoliteClient, url: str, cache_name: str = "") -> List[str]:
+    """URL trong sitemap. Lấy được thì lưu bản sao (data/crawl/<cache_name>); sitemap trực tuyến lỗi (vd VietnamWorks
+    gỡ sitemap ngày 2026-10-13, trả 404 dù trang job vẫn 200) thì dùng bản đã lưu lần trước."""
+    cache = CACHE_DIR / cache_name if cache_name else None
+    try:
+        xml = client.get(url)
+        if cache:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(xml, encoding="utf-8")
+    except Blocked:
+        raise
+    except Exception as e:
+        if not (cache and cache.exists()):
+            raise
+        print(f"  sitemap {url} lỗi ({type(e).__name__}) -> dùng bản đã lưu {cache.name}", flush=True)
+        xml = cache.read_text(encoding="utf-8")
+    return re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", xml)
 
 
 # --------------------------------------------------------------------------
@@ -77,7 +97,7 @@ class ITviec:
     def job_urls(self, client: PoliteClient) -> List[str]:
         urls: List[str] = []
         for sm in self.sitemaps:
-            urls += [u for u in sitemap_urls(client, sm) if "/it-jobs/" in u]
+            urls += [u for u in sitemap_urls(client, sm, "itviec_sitemap_jobs.xml") if "/it-jobs/" in u]
         return list(dict.fromkeys(urls))
 
     @staticmethod
@@ -162,7 +182,7 @@ class VietnamWorks:
     def job_urls(self, client: PoliteClient) -> List[str]:
         urls: List[str] = []
         for sm in self.sitemaps:
-            urls += [u for u in sitemap_urls(client, sm) if u.endswith("-jv")]
+            urls += [u for u in sitemap_urls(client, sm, "vietnamworks_sitemap_jobs.xml") if u.endswith("-jv")]
         return list(dict.fromkeys(urls))
 
     @staticmethod
