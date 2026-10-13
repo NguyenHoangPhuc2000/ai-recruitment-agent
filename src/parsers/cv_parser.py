@@ -120,6 +120,63 @@ def _normalize_llm(data: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+_DEGREE = re.compile(r"\b(?:bachelor|master(?:'s)? (?:of|in|degree)|ph\.?\s?d|doctor(?:ate| of)|associate(?:'s)? (?:degree|of|in)"
+                     r"|diploma|b\.?sc|m\.?sc|mba|cử nhân|thạc sĩ|tiến sĩ|kỹ sư|cao đẳng)", re.I)
+
+
+def _fold(s: str) -> str:
+    """Chỉ giữ chữ-số, chữ thường, bỏ dấu (OCR hay mất khoảng trắng: "CustomerService")."""
+    import unicodedata
+
+    s = unicodedata.normalize("NFD", str(s).replace("đ", "d").replace("Đ", "D"))
+    return re.sub(r"[^0-9a-z]", "", "".join(c for c in s if unicodedata.category(c) != "Mn").lower())
+
+
+def _in_text(value: str, folded_text: str, min_score: int = 90) -> bool:
+    """value có trong text CV không (khớp nguyên văn sau khi gập, hoặc gần đúng >= min_score cho lỗi OCR)."""
+    v = _fold(value)
+    if not v:
+        return True
+    if v in folded_text:
+        return True
+    from rapidfuzz import fuzz
+
+    return len(v) >= 6 and fuzz.partial_ratio(v, folded_text) >= min_score
+
+
+def _degree_line(text: str) -> str:
+    """Dòng ghi bằng cấp trong CV (bỏ năm / tên trường phía sau) — thay cho học vấn LLM bịa."""
+    for line in (l.strip() for l in text.splitlines()):
+        m = _DEGREE.search(line)
+        if m and len(line) <= 160:
+            return re.split(r"\s*,\s+|\s+[-–|]\s+|\s+\(?(?:19|20)\d{2}", line[m.start():])[0].strip(" .,;:")
+    return ""
+
+
+def ground_fields(fields: Dict[str, Any], text: str) -> Dict[str, Dict[str, str]]:
+    """Agent tự kiểm kết quả đọc CV: chức danh / học vấn / kỹ năng phải có căn cứ trong text CV.
+    Đo trên 60 CV ảnh (2026-10-14): model 4 nhiệm vụ trả "Bachelor of Science in Nursing" — đúng ví dụ trong prompt —
+    cho 8 CV layout 2 cột ghi MBA / Associate Degree. Sửa tại chỗ `fields`; trả {trường: {llm, action, value}}."""
+    ft, fixes = _fold(text), {}
+    edu = str(fields.get("education") or "")
+    if edu and not _in_text(edu, ft):
+        new = _degree_line(text)
+        fixes["education"] = {"llm": edu, "action": "replaced" if new else "cleared", "value": new}
+        fields["education"] = new
+    title = str(fields.get("title") or "")
+    if title and not _in_text(title, ft):
+        fixes["title"] = {"llm": title, "action": "cleared", "value": ""}
+        fields["title"] = ""
+    skills = list(fields.get("skills") or [])
+    # Kỹ năng: mỗi TỪ có trong text là đủ — OCR layout 2 cột đọc xen cột nên "Customer ... Service" bị tách
+    # (kiểm cả cụm liền nhau bỏ nhầm 15 kỹ năng đúng trên 60 CV ảnh)
+    keep = [s for s in skills if all(_in_text(w, ft, 88) for w in re.findall(r"\w+", str(s)) if len(w) > 1)]
+    if len(keep) < len(skills):
+        fixes["skills"] = {"llm": ", ".join(s for s in skills if s not in keep), "action": "dropped", "value": ""}
+        fields["skills"] = keep
+    return fixes
+
+
 def _llm_or_fallback(text: str) -> Dict[str, Any]:
     t0 = time.perf_counter()
     try:
@@ -141,10 +198,12 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
 def extract_fields(text: str) -> Dict[str, Any]:
     """{'fields', 'method': 'llm'|'fallback', 'llm_s', 'tokens', 'years_source'}.
     Số năm kinh nghiệm tính lại bằng code (parsers/experience.py): câu nêu thẳng > cộng khoảng thời gian làm việc
-    > giá trị LLM. LLM hay tự cộng mọi mốc thời gian (CV ghi "2 years" -> 25)."""
+    > giá trị LLM. LLM hay tự cộng mọi mốc thời gian (CV ghi "2 years" -> 25).
+    Chức danh / học vấn / kỹ năng không có căn cứ trong text bị sửa hoặc bỏ (ground_fields -> 'grounding')."""
     from parsers.experience import years_of_experience
 
     res = _llm_or_fallback(text)
+    res["grounding"] = ground_fields(res["fields"], text) if os.getenv("CV_GROUNDING", "1") == "1" else {}
     years, src = years_of_experience(text, res["fields"].get("years_experience"))
     res["fields"]["years_experience"] = years
     res["years_source"] = src

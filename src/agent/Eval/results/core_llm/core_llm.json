@@ -1,0 +1,123 @@
+{
+ "qwen2.5:3b": {
+  "n_pairs": 120,
+  "n_cv": 24,
+  "job_skills_per_job": [
+   7.8,
+   7.15,
+   8.4
+  ],
+  "grounded": [
+   0.933,
+   0.914,
+   0.95
+  ],
+  "contradict": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "skill_s": [
+   8.22,
+   6.911,
+   9.835
+  ],
+  "explain_llm_ok": [
+   0.842,
+   0.775,
+   0.908
+  ],
+  "explain_words": [
+   60.426,
+   57.359,
+   63.476
+  ],
+  "explain_s": [
+   4.553,
+   4.486,
+   4.632
+  ],
+  "career_llm_ok": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "career_words": [
+   77.5,
+   70.208,
+   85.502
+  ],
+  "career_s": [
+   4.862,
+   4.675,
+   5.079
+  ],
+  "explain_fail": {
+   "quá dài": 13,
+   "nhắc kỹ năng ngoài dữ kiện": 4,
+   "LLM lỗi (HTTPError)": 2
+  },
+  "career_fail": {}
+ },
+ "cv2job-core": {
+  "n_pairs": 120,
+  "n_cv": 24,
+  "job_skills_per_job": [
+   11.0,
+   10.708,
+   11.258
+  ],
+  "grounded": [
+   0.958,
+   0.934,
+   0.975
+  ],
+  "contradict": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "skill_s": [
+   7.989,
+   6.75,
+   9.677
+  ],
+  "explain_llm_ok": [
+   0.9,
+   0.8,
+   0.975
+  ],
+  "explain_words": [
+   58.583,
+   54.956,
+   62.478
+  ],
+  "explain_s": [
+   4.866,
+   4.753,
+   4.983
+  ],
+  "career_llm_ok": [
+   0.917,
+   0.792,
+   1.0
+  ],
+  "career_words": [
+   56.636,
+   51.682,
+   63.001
+  ],
+  "career_s": [
+   4.7,
+   4.479,
+   5.012
+  ],
+  "explain_fail": {
+   "quá dài": 6,
+   "nhắc kỹ năng ngoài dữ kiện": 6
+  },
+  "career_fail": {
+   "nhắc kỹ năng ngoài dữ kiện": 2
+  }
+ }
+}
