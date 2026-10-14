@@ -32,7 +32,9 @@ from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels, write_supple
 
 # (probes, terms, scope); (1, "tf", "all") = cấu hình cũ
 CONFIGS = [(1, "tf", "all"), (1, "idf", "all"), (1, "idf", "semantic"), (10, "idf", "semantic")]
-LABEL_FILES = [LAB / "fit_labels.csv", LAB / "weights" / "fit_labels_supplement.csv",
+# fit_labels_dedup.csv ĐẦU TIÊN: nhãn kế thừa từ bản sao (job_postings_dup, gộp trùng 2026-10-14) sang tin đại diện —
+# nhãn gán trực tiếp cho tin đại diện ở các file sau luôn ghi đè.
+LABEL_FILES = [LAB / "fit_labels_dedup.csv", LAB / "fit_labels.csv",LAB / "weights" / "fit_labels_supplement.csv",
                LAB / "rerank" / "fit_labels_rerank.csv", LAB / "search_speed" / "fit_labels_supplement2.csv",
                LAB / "search_speed" / "top10" / "fit_labels_supplement3.csv"]
 

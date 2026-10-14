@@ -312,6 +312,28 @@ def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) 
         conn.close()
 
 
+def _archived_duplicates(ids: List[str]) -> List[List[Dict]]:
+    """Bản sao của từng job trong job_postings_dup (gộp trùng 2026-10-14); bảng chưa có -> danh sách rỗng."""
+    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    from db import get_db_connection
+
+    conn = get_db_connection()
+    if not conn:
+        raise ConnectionError("Postgres không kết nối được (get_db_connection trả None)")
+    by: Dict[str, List[Dict]] = {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT to_regclass('job_postings_dup') IS NOT NULL;")
+            if cur.fetchone()[0]:
+                cur.execute("SELECT rep_job_id, job_id, title, company FROM job_postings_dup "
+                            "WHERE rep_job_id = ANY(%s) ORDER BY id;", (ids,))
+                for rep, jid, title, company in cur.fetchall():
+                    by.setdefault(rep, []).append({"job_id": jid, "title": title, "company": company})
+    finally:
+        conn.close()
+    return [by.get(i, []) for i in ids]
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -325,6 +347,8 @@ def main():
     a = ap.parse_args()
     ids = json.load(open(a.job_ids_file, encoding="utf-8")) if a.job_ids_file else None
     jobs = _jobs_from_db(ids, a.limit)
+    for j, dups in zip(jobs, _archived_duplicates([j["job_id"] for j in jobs])):
+        j["duplicates"] = dups  # bản sao đã chuyển sang job_postings_dup -> vẫn vào payload khi nạp lại
     if not a.keep_duplicates:  # chống trùng trước khi nạp: 1 đại diện / nhóm (cùng luật agent/dedupe.py), bản sao vào payload
         from agent.dedupe import dedupe_jobs
 
