@@ -5,8 +5,9 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
 
   parse_cv      → parsers/cv_parser.py: PDF/DOCX (text layer, lọc chữ ẩn qua cv_guard) hoặc ảnh/scan (PP-OCR)
                   → Qwen trích JSON {name, email, phone, title, years_experience, education, skills}
-  retrieve_jobs → embeddings/search.py::weighted_hybrid_search_top_k() trên bảng job_postings (pgvector + FTS),
-                  lấy RERANK_POOL (>= 10) ứng viên
+  retrieve_jobs → SEARCH_BACKEND=qdrant (mặc định): embeddings/qdrant_jobs.py::hybrid_search() — collection "jobs",
+                  bge-m3 dense + sparse; Qdrant lỗi hoặc SEARCH_BACKEND=pgvector -> search.py::weighted_hybrid_search_top_k()
+                  (pgvector + FTS). Lấy RERANK_POOL (>= 10) ứng viên
   rank_jobs     → agent/rerank.py (R3): 0,5·cross-encoder + 1·độ phủ kỹ năng + 0,5·khớp cấp độ -> top_k;
                   nhãn fit thật: P@5 0,83 -> 0,89, MRR 0,835 -> 0,975. Cảnh báo nếu cv_guard đánh giá CV high/critical
   explain_jobs  → agent/explain.py: LLM (qwen2.5:3b) trích kỹ năng job (cache theo job_id), code so khớp với CV
@@ -117,18 +118,29 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
                 "execution_logs": _log(state, "CV rỗng — bỏ qua truy xuất")}
     pool = max(RERANK_POOL, 2 * k)
     dedupe = os.getenv("CV2JOB_DEDUPE", "1") != "0"
-    try:
-        from search import weighted_hybrid_search_top_k
+    fetch = max(DEDUPE_FETCH, pool) if dedupe else pool
+    backend = os.getenv("SEARCH_BACKEND", "qdrant")
+    jobs = None
+    if backend == "qdrant":
+        try:
+            from qdrant_jobs import hybrid_search
 
-        jobs = weighted_hybrid_search_top_k(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool, raise_errors=True,
-                                            filters=state.get("filters"))
+            jobs = hybrid_search(query, k=fetch, filters=state.get("filters"))
+        except Exception as e:  # Qdrant tắt / chưa nạp -> vẫn tìm được bằng pgvector
+            print(f"[CV->Job 2] Qdrant lỗi ({type(e).__name__}: {e}) -> pgvector")
+            backend = "pgvector (Qdrant lỗi)"
+    try:
+        if jobs is None:
+            from search import weighted_hybrid_search_top_k
+
+            jobs = weighted_hybrid_search_top_k(query, k=fetch, raise_errors=True, filters=state.get("filters"))
     except Exception as e:
         return {"retrieved_jobs": [], "retrieve_status": "error", "retrieve_attempts": attempts,
                 "execution_logs": _log(state, f"search.py lỗi ({strategy}): {type(e).__name__}: {e}")}
     sims = [j["semantic_sim"] for j in jobs if j.get("semantic_sim") is not None]
     top_sim = max(sims) if sims else 0.0
     status = "empty" if not jobs else ("weak" if top_sim < WEAK_SIM else "ok")
-    msg = f"Retrieved {len(jobs)} job ({strategy}, top-1 cosine {top_sim:.3f}, {status})"
+    msg = f"Retrieved {len(jobs)} job ({strategy}, {backend}, top-1 cosine {top_sim:.3f}, {status})"
     if dedupe and jobs:
         from agent.dedupe import dedupe_jobs
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))  # cuối: không che src/main.py
 from job_sections import _YEARS_RE, parse_salary_column  # noqa: E402
 
 M = 1e6

@@ -37,7 +37,7 @@ def dedupe_jobs(jobs: List[Dict]) -> List[Dict]:
         keys = (f"d:{desc_key(job)}", f"t:{title_company_key(job)}")
         rep = next((owner[k] for k in keys if k in owner), None)
         if rep is None:
-            job = {**job, "duplicates": []}
+            job = {**job, "duplicates": list(job.get("duplicates") or [])}  # giữ bản sao đã gộp lúc nạp Qdrant
             kept.append(job)
             rep = job
         else:

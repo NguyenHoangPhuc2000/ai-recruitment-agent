@@ -13,9 +13,12 @@ Tìm kiếm (search_jobs): CV -> dense + sparse -> Qdrant Query API, hợp nhấ
 0,9/0,1 của Postgres: min-max mỗi nhánh rồi cộng có trọng số), gom theo job_id (điểm đoạn cao nhất) -> top-K job.
 Nhánh sparse thay cho Postgres FTS (từ khoá có trọng số do bge-m3 học, không cần stopword / tsvector).
 
+Agent dùng collection "jobs" = 1 vector / job (--chunk-mode whole, 1024 token): eval_chunking cho thấy chia đoạn
+không hơn nhúng nguyên bài (whole+sparse c_nDCG@10 0,668 = whole). hybrid_search() = điểm vào cho agent/job_nodes.
+
 CHẠY nạp (từ src/, cần Postgres + Qdrant: docker compose --profile qdrant up -d vector-db):
+  python -m embeddings.qdrant_jobs ingest --limit 200000 --chunk-mode whole --collection jobs --recreate  # agent
   python -m embeddings.qdrant_jobs ingest --job-ids-file <json> --collection job_chunks_eval
-  python -m embeddings.qdrant_jobs ingest --limit 1000                     # job đầu bảng
 """
 
 from __future__ import annotations
@@ -25,12 +28,13 @@ import json
 import os
 import time
 import uuid
+from functools import lru_cache
 from typing import Dict, Iterable, List, Optional
 
 import numpy as np
 
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
-COLLECTION = os.getenv("QDRANT_JOB_COLLECTION", "job_chunks")
+COLLECTION = os.getenv("QDRANT_JOB_COLLECTION", "jobs")
 DENSE_DIM = 1024
 _NS = uuid.UUID("6f1f1b2e-6c43-4b8e-9a51-7f2a1a9e0c11")  # id point ổn định theo (job_id, số thứ tự đoạn)
 
@@ -38,16 +42,22 @@ _NS = uuid.UUID("6f1f1b2e-6c43-4b8e-9a51-7f2a1a9e0c11")  # id point ổn định
 class M3Encoder:
     """bge-m3 dense + sparse trong 1 lượt forward (giống BGEM3FlagModel của FlagEmbedding, không cần cài thêm)."""
 
-    def __init__(self, device: Optional[str] = None, max_length: int = 512, fp16: bool = True):
+    def __init__(self, device: Optional[str] = None, max_length: int = 512, fp16: bool = True, st_model=None):
+        """st_model: SentenceTransformer bge-m3 đã nạp (embedding.get_model) -> dùng chung trọng số, không nạp lần 2."""
         import torch
         from huggingface_hub import hf_hub_download
         from transformers import AutoModel, AutoTokenizer
 
         name = os.getenv("EMBEDDING_MODEL_NAME", "BAAI/bge-m3")
-        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.tok = AutoTokenizer.from_pretrained(name)
-        dtype = torch.float16 if (fp16 and self.device == "cuda") else torch.float32
-        self.model = AutoModel.from_pretrained(name, torch_dtype=dtype).to(self.device).eval()
+        if st_model is not None:
+            self.device = str(st_model.device)
+            self.tok, self.model = st_model[0].tokenizer, st_model[0].auto_model.eval()
+            dtype = next(self.model.parameters()).dtype
+        else:
+            self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+            self.tok = AutoTokenizer.from_pretrained(name)
+            dtype = torch.float16 if (fp16 and self.device == "cuda") else torch.float32
+            self.model = AutoModel.from_pretrained(name, torch_dtype=dtype).to(self.device).eval()
         self.sparse = torch.nn.Linear(DENSE_DIM, 1)
         self.sparse.load_state_dict(torch.load(hf_hub_download(name, "sparse_linear.pt"), map_location="cpu",
                                                weights_only=True))
@@ -113,7 +123,8 @@ def job_points(job: Dict, chunk_mode: str = "section"):
 
     secs = split_sections(job.get("description") or "")
     meta = extract_metadata(job.get("title") or "", job.get("description") or "", secs)
-    base = {"job_id": str(job["job_id"]), "title": job.get("title"), "company": job.get("company"),
+    # duplicates: tin trùng đã gộp trước khi nạp (main -> agent/dedupe.py), chỉ đại diện có point
+    base = {"job_id": str(job["job_id"]), "duplicates": job.get("duplicates") or [], "title": job.get("title"), "company": job.get("company"),
             "experience": job.get("experience"), "location": job.get("location"), "source": job.get("source"),
             "market": "vn" if job.get("source") in ("itviec", "vietnamworks") else "intl", "lang": job.get("lang"),
             "date_posted": job.get("date_posted") or None, **{k: v for k, v in meta.items() if k != "salary"}}
@@ -125,15 +136,33 @@ def job_points(job: Dict, chunk_mode: str = "section"):
                                         for i, c in enumerate(chunks)]
 
 
+def existing_job_ids(qc, collection: str) -> set:
+    """job_id đã nạp (checkpoint). Lô upsert có wait=True nên job đã có point = đã nạp đủ các đoạn."""
+    ids, offset = set(), None
+    while True:
+        pts, offset = qc.scroll(collection, limit=10000, offset=offset, with_payload=["job_id"], with_vectors=False)
+        ids.update(p.payload["job_id"] for p in pts)
+        if offset is None:
+            return ids
+
+
 def ingest(jobs: Iterable[Dict], collection: str = COLLECTION, chunk_mode: str = "section", recreate: bool = False,
            encoder: Optional[M3Encoder] = None, batch_jobs: int = 64) -> Dict:
-    """Tách + metadata + nhúng + upsert. Trả số job / đoạn / thời gian từng phần."""
+    """Tách + metadata + nhúng + upsert. Trả số job / đoạn / thời gian từng phần.
+    Checkpoint: không --recreate thì bỏ qua job_id đã có trong collection (chạy lại sau khi bị ngắt = nạp tiếp).
+    Tin trùng gộp trước khi gọi (main) nên không cần cache nhúng theo văn bản."""
     from qdrant_client import models as m
 
     qc = client()
     ensure_collection(qc, collection, recreate)
-    enc = encoder or M3Encoder()
-    stats = {"jobs": 0, "chunks": 0, "prep_s": 0.0, "encode_s": 0.0, "upsert_s": 0.0}
+    done = set() if recreate else existing_job_ids(qc, collection)
+    jobs = [j for j in jobs if str(j["job_id"]) not in done]
+    if not jobs:
+        return {"jobs": 0, "chunks": 0, "skipped_existing": len(done)}
+    # whole: 1024 token như vector pgvector (cos = 1,0 đo trong eval_chunking); batch nhỏ cho VRAM 4 GB
+    enc = encoder or M3Encoder(max_length=1024 if chunk_mode == "whole" else 512)
+    bs = 8 if chunk_mode == "whole" else 16
+    stats = {"jobs": 0, "chunks": 0, "skipped_existing": len(done), "prep_s": 0.0, "encode_s": 0.0, "upsert_s": 0.0}
     buf: List[Dict] = []
 
     def flush():
@@ -145,7 +174,7 @@ def ingest(jobs: Iterable[Dict], collection: str = COLLECTION, chunk_mode: str =
             payloads += pl
         stats["prep_s"] += time.perf_counter() - t
         t = time.perf_counter()
-        dense, sparse = enc.encode(texts)
+        dense, sparse = enc.encode(texts, batch_size=bs)
         stats["encode_s"] += time.perf_counter() - t
         t = time.perf_counter()
         pts = [m.PointStruct(id=str(uuid.uuid5(_NS, f"{p['job_id']}|{chunk_mode}|{p['chunk']}")),
@@ -176,31 +205,87 @@ def _minmax(x: Dict[str, float]) -> Dict[str, float]:
 
 
 def search_jobs(dense_q: np.ndarray, sparse_q: Dict[int, float], k: int = 10, pool: int = 200,
-                dense_w: float = 0.9, collection: str = COLLECTION, qfilter=None, qc=None) -> List[Dict]:
-    """Top-k job: mỗi nhánh lấy `pool` đoạn, gộp theo job (điểm đoạn cao nhất), min-max trong nhánh, cộng có trọng số
-    (như weighted hybrid của search.py). Trả [{job_id, score, dense, sparse, section}]."""
+                dense_w: float = 0.9, collection: str = COLLECTION, qfilter=None, qc=None,
+                group_by: str = "job_id") -> List[Dict]:
+    """Top-k: mỗi nhánh lấy `pool` job (Qdrant group_by job_id: đoạn cao nhất đại diện job), min-max trong nhánh,
+    cộng có trọng số (như weighted hybrid của search.py). Trả [{job_id, score, dense, sparse, section, duplicates}]."""
     from qdrant_client import models as m
 
     qc = qc or client()
-    res_d = qc.query_points(collection, query=dense_q.tolist(), using="dense", limit=pool, query_filter=qfilter,
-                            with_payload=["job_id", "section"]).points
-    best_d, sec = {}, {}
-    for p in res_d:
-        j = p.payload["job_id"]
-        if p.score > best_d.get(j, -1):
-            best_d[j], sec[j] = p.score, p.payload["section"]
-    best_s = {}
-    if dense_w < 1 and sparse_q:
-        res_s = qc.query_points(collection, query=m.SparseVector(indices=list(sparse_q), values=list(sparse_q.values())),
-                                using="sparse", limit=pool, query_filter=qfilter, with_payload=["job_id"]).points
-        for p in res_s:
-            j = p.payload["job_id"]
-            best_s[j] = max(best_s.get(j, 0.0), p.score)
-    nd, ns = _minmax(best_d), _minmax(best_s)
-    score = {j: dense_w * nd.get(j, 0.0) + (1 - dense_w) * ns.get(j, 0.0) for j in set(nd) | set(ns)}
-    top = sorted(score, key=lambda j: -score[j])[:k]
-    return [{"job_id": j, "score": score[j], "dense": best_d.get(j), "sparse": best_s.get(j), "section": sec.get(j)}
-            for j in top]
+
+    def branch(query, using):
+        res = qc.query_points_groups(collection, query=query, using=using, group_by=group_by, limit=pool,
+                                     group_size=1, query_filter=qfilter, with_payload=["job_id", "section", "duplicates"]).groups
+        return {g.id: g.hits[0] for g in res}
+
+    hit_d = branch(dense_q.tolist(), "dense")
+    hit_s = (branch(m.SparseVector(indices=list(sparse_q), values=list(sparse_q.values())), "sparse")
+             if dense_w < 1 and sparse_q else {})
+    nd = _minmax({g: p.score for g, p in hit_d.items()})
+    ns = _minmax({g: p.score for g, p in hit_s.items()})
+    score = {g: dense_w * nd.get(g, 0.0) + (1 - dense_w) * ns.get(g, 0.0) for g in set(nd) | set(ns)}
+    top = sorted(score, key=lambda g: -score[g])[:k]
+    return [{"job_id": (hit_d.get(g) or hit_s[g]).payload["job_id"], "score": score[g],
+             "dense": hit_d[g].score if g in hit_d else None, "sparse": hit_s[g].score if g in hit_s else None,
+             "section": (hit_d.get(g) or hit_s[g]).payload.get("section"),
+             "duplicates": (hit_d.get(g) or hit_s[g]).payload.get("duplicates") or []} for g in top]
+
+
+def qdrant_filter(filters: Optional[Dict]):
+    """Bộ lọc người dùng (như search._filter_sql: market, lang, level, max_age_days) -> Filter của Qdrant."""
+    from datetime import date, timedelta
+
+    from qdrant_client import models as m
+
+    f = filters or {}
+    must, should = [], []
+    if f.get("market") in ("vn", "intl"):
+        must.append(m.FieldCondition(key="market", match=m.MatchValue(value=f["market"])))
+    if f.get("lang") == "vi":
+        must.append(m.FieldCondition(key="lang", match=m.MatchValue(value="vi")))
+    elif f.get("lang") == "en":  # LinkedIn không có cột lang -> coi là tiếng Anh
+        should = [m.FieldCondition(key="lang", match=m.MatchValue(value="en")),
+                  m.FieldCondition(key="market", match=m.MatchValue(value="intl"))]
+    if f.get("level"):
+        must.append(m.FieldCondition(key="experience", match=m.MatchValue(value=f["level"])))
+    if f.get("max_age_days"):
+        since = (date.today() - timedelta(days=int(f["max_age_days"]))).isoformat()
+        must.append(m.FieldCondition(key="date_posted", range=m.DatetimeRange(gte=since)))
+    return m.Filter(must=must or None, should=should or None) if (must or should) else None
+
+
+_enc: Optional[M3Encoder] = None
+
+
+@lru_cache(maxsize=32)
+def encode_query(query: str) -> tuple:
+    """(dense có instruction, sparse văn bản trơn) — như eval_chunking. Cache: chạy lại cùng CV / web warm-up không
+    nhúng lại (~3 s trên CPU)."""
+    global _enc
+    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    from config import settings
+    from embedding import get_model
+
+    if _enc is None:
+        _enc = M3Encoder(max_length=settings.max_seq_length, st_model=get_model())
+    dense, _ = _enc.encode([settings.embedding_instruction + query], batch_size=1)
+    _, sparse = _enc.encode([query], batch_size=1)
+    return dense[0], sparse[0]
+
+
+def hybrid_search(query: str, k: int = 10, filters: Optional[Dict] = None, collection: str = COLLECTION) -> List[Dict]:
+    """Thay search.weighted_hybrid_search_top_k cho agent: cùng khoá trả về (title, company, experience, description,
+    hybrid_score, in_semantic, in_keyword, semantic_sim); nhánh keyword = sparse bge-m3. Tin trùng đã gộp lúc nạp
+    (chỉ đại diện có trong Qdrant, bản sao ở "duplicates"). Chi tiết job đọc từ Postgres."""
+    from config import settings
+
+    dense, sparse = encode_query(query)
+    hits = search_jobs(dense, sparse, k=k, pool=max(100, k), dense_w=settings.semantic_weight,
+                       collection=collection, qfilter=qdrant_filter(filters))
+    rows = {j["job_id"]: j for j in _jobs_from_db([h["job_id"] for h in hits])}
+    return [{**{c: rows[h["job_id"]][c] for c in ("job_id", "title", "company", "experience", "description")},
+             "hybrid_score": h["score"], "in_semantic": h["dense"] is not None, "in_keyword": h["sparse"] is not None,
+             "semantic_sim": h["dense"], "duplicates": h["duplicates"]} for h in hits if h["job_id"] in rows]
 
 
 def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) -> List[Dict]:
@@ -212,7 +297,7 @@ def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) 
     try:
         with conn.cursor() as cur:
             if ids is not None:
-                cur.execute(f"SELECT {cols} FROM job_postings WHERE job_id = ANY(%s);", (ids,))
+                cur.execute(f"SELECT {cols} FROM job_postings WHERE job_id = ANY(%s) ORDER BY id;", (ids,))
             else:
                 cur.execute(f"SELECT {cols} FROM job_postings ORDER BY id LIMIT %s;", (limit,))
             names = [c.strip() for c in cols.split(",")]
@@ -228,11 +313,18 @@ def main():
     g.add_argument("--job-ids-file", help="json: danh sách job_id (vd tập con 10k của eval)")
     g.add_argument("--limit", type=int, default=1000)
     g.add_argument("--collection", default=COLLECTION)
-    g.add_argument("--chunk-mode", choices=("section", "window", "whole"), default="section")
+    g.add_argument("--chunk-mode", choices=("section", "window", "whole"), default="whole")
     g.add_argument("--recreate", action="store_true")
+    g.add_argument("--keep-duplicates", action="store_true", help="nạp cả tin trùng (mặc định gộp trước khi nạp)")
     a = ap.parse_args()
     ids = json.load(open(a.job_ids_file, encoding="utf-8")) if a.job_ids_file else None
     jobs = _jobs_from_db(ids, a.limit)
+    if not a.keep_duplicates:  # chống trùng trước khi nạp: 1 đại diện / nhóm (cùng luật agent/dedupe.py), bản sao vào payload
+        from agent.dedupe import dedupe_jobs
+
+        n = len(jobs)
+        jobs = dedupe_jobs(jobs)
+        print(f"[qdrant] gộp tin trùng {n} -> {len(jobs)} job", flush=True)
     t = time.perf_counter()
     st = ingest(jobs, a.collection, a.chunk_mode, a.recreate)
     print(json.dumps({**st, "total_s": round(time.perf_counter() - t, 1)}, ensure_ascii=False))

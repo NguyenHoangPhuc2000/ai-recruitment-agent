@@ -14,6 +14,7 @@ Bản máy đọc / bản đã sửa ("review") và các quyết định của a
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import uuid
@@ -263,9 +264,11 @@ def warm_up() -> None:
                 _ocr_engine()
                 # Nạp trang bảng / index job_postings vào cache Postgres: container DB vừa khởi động thì lượt tìm
                 # đầu tiên đọc đĩa lạnh và vượt statement_timeout 30 s (đo trong Docker 2026-10-13)
-                from search import weighted_hybrid_search_top_k
-
-                weighted_hybrid_search_top_k("customer service manager with sales experience", k=10)
+                if os.getenv("SEARCH_BACKEND", "qdrant") == "qdrant":  # cùng backend với retrieve_jobs_node
+                    from qdrant_jobs import hybrid_search as warm_search
+                else:
+                    from search import weighted_hybrid_search_top_k as warm_search
+                warm_search("customer service manager with sales experience", k=10)
                 from web.suggest import vocab
 
                 vocab("skill")  # từ điển gợi ý khi người dùng sửa hồ sơ (~4 s)
