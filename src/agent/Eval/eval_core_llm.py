@@ -121,6 +121,9 @@ def main():
         keep = {p["cv"]["cv_id"] for p in pairs}
         res[m] = summarize([r for r in rows if r["cv_id"] in keep])
     (OUT / "core_llm.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval("eval_core_llm", res, vars(a), [OUT / "core_llm.json"])
     keys = [k for k in next(iter(res.values())) if isinstance(next(iter(res.values()))[k], tuple)]
     lines = ["# LLM lõi: model gốc vs fine-tune 4 nhiệm vụ (code agent thật, cặp ngoài dữ liệu train)", "",
              f"{res[a.models[0]]['n_cv']} CV x top-5 job = {res[a.models[0]]['n_pairs']} cặp. Giá trị [KTC 95% bootstrap theo CV].", "",

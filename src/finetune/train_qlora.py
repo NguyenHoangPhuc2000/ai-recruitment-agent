@@ -133,6 +133,9 @@ def main():
     res = score(a.task, preds, golds)
     Path(a.out).mkdir(parents=True, exist_ok=True)
     (Path(a.out) / "val_metrics.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval(f"train_qlora_{a.task}", res, vars(a), [Path(a.out) / "val_metrics.json"])
     print(json.dumps(res, indent=2))
 
 

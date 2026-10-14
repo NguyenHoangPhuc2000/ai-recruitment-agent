@@ -223,6 +223,10 @@ def main():
                                                    "n_distract": a.n_distract, "seed": a.seed, "table": table,
                                                    "timing": timing, "top_overlap": overlap},
                                                   ensure_ascii=False, indent=2), encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval("eval_embedding_baseline", {"table": table, "timing": timing, "top_overlap": overlap}, vars(a),
+             [OUT / "baseline.json"])
     md = [f"# Baseline Qwen Embedding vs bge-m3 — tìm job từ CV (dense, nhãn fit thật)\n",
           f"{len(cv_ids)} CV, {len(labels)} nhãn 0/1/2. Corpus {len(jobs)} job = job đã nhãn + {a.n_distract} job ngẫu "
           f"nhiên (seed {a.seed}). Cùng văn bản job, cắt {MAX_TOKENS} token. p/mrr: nhãn ≥ 1; _strict: nhãn 2; "

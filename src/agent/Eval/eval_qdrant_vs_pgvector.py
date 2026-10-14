@@ -58,7 +58,8 @@ def run(cvs: dict, cv_ids: list) -> list:
     return runs
 
 
-def report(runs: list, labels: dict, n_boot: int) -> str:
+def report(runs: list, labels: dict, n_boot: int) -> tuple:
+    """(markdown, số liệu cho MLflow)."""
     rows = []
     for r in runs:
         gains = {j: g for (c, j), g in labels.items() if c == r["cv_id"]}
@@ -71,19 +72,23 @@ def report(runs: list, labels: dict, n_boot: int) -> str:
     a, b = (df[df.system == s].set_index("cv_id").sort_index() for s in ("pgvector", "qdrant"))
     idx = np.random.RandomState(42).randint(0, len(a), size=(n_boot, len(a)))
     lines = ["| system | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+    nums = {"n_cv": len(a), "n_labels": len(labels)}
     for name, g in (("pgvector", a), ("qdrant", b)):
         lines.append(f"| {name} | " + " | ".join(f"{g[k].mean():.3f}" for k in cols) + " |")
+        nums[name] = {k: float(g[k].mean()) for k in cols}
     delta = []
     for k in ("ndcg@10", "p@5", "c_ndcg@10"):
         d = (b[k] - a[k]).to_numpy()
         lo, hi = np.percentile(d[idx].mean(axis=1), [2.5, 97.5])
         delta.append(f"Δ{k} {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]")
+        nums[f"delta_{k}"] = {"mean": float(d.mean()), "ci_lo": float(lo), "ci_hi": float(hi)}
     overlap = np.mean([len({j["job_id"] for j in p["jobs"]} & {j["job_id"] for j in q["jobs"]}) / K
                        for p, q in zip(*(sorted((r for r in runs if r["system"] == s), key=lambda r: r["cv_id"])
                                          for s in ("pgvector", "qdrant")))])
+    nums["top10_overlap"] = float(overlap)
     return "\n".join([f"# Qdrant vs pgvector — retrieve_jobs trên {len(a)} CV, {len(labels)} nhãn", "", *lines, "",
                       "Qdrant − pgvector (CI 95% bootstrap ghép cặp): " + "; ".join(delta),
-                      f"Trùng top-10 giữa hai hệ: {overlap:.0%}"])
+                      f"Trùng top-10 giữa hai hệ: {overlap:.0%}"]), nums
 
 
 def main():
@@ -109,8 +114,11 @@ def main():
 
         extra = [{"cv_id": c, "jobs": _jobs_from_db([j])} for c, j in sorted(RELABEL)]
         write_supplement(runs + extra, {p: g for p, g in labels.items() if p not in RELABEL}, cvs, K, OUT, 14)
-    md = report(runs, labels, a.bootstrap)
+    md, nums = report(runs, labels, a.bootstrap)
     (OUT / "qdrant_vs_pgvector.md").write_text(md + "\n", encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval("eval_qdrant_vs_pgvector", nums, vars(a), [OUT / "qdrant_vs_pgvector.md", path])
     print(md)
 
 

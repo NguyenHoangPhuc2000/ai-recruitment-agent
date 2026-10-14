@@ -102,6 +102,9 @@ def main():
     (out / "bench_skill_step.json").write_text(json.dumps({"summary": summ, "rows": rows}, ensure_ascii=False, indent=2),
                                                encoding="utf-8")
     print("median (s):", json.dumps(summ, ensure_ascii=False))
+    from eval_tracking import log_eval
+
+    log_eval("bench_skill_step", summ, vars(args), [out / "bench_skill_step.json"])
 
 
 if __name__ == "__main__":

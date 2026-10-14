@@ -148,6 +148,10 @@ def run() -> None:
     md += ["## Lỗi (pred ≠ gold)", "", "| job_id | title | trường | hệ thống | nhãn |", "|---|---|---|---|---|"]
     md += [f"| {e['job_id']} | {(e['title'] or '')[:50]} | {e['field']} | {e['pred']} | {e['gold']} |" for e in errors]
     (OUT / "metadata_accuracy.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval("eval_job_metadata", {"n": len(rows), "scores": res}, None,
+             [OUT / "metadata_accuracy.md", OUT / "metadata_accuracy.json", OUT / "labels.csv"])
     print("\n".join(md[:30]))
 
 

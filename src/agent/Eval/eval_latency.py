@@ -7,6 +7,8 @@ chữ, nửa ảnh phải OCR), giống lượt web nhưng bỏ bước người
   - 2 bước LLM viết theo yêu cầu trên web: giải thích job #1 (khi mở "Xem bằng chứng") và tư vấn nghề
 Trước khi đo chạy 1 lượt nạp model (torch, bge-m3, cross-encoder, RapidOCR, Ollama), ghi riêng cold_start.json.
 Báo p50 / p95 / mean / max mỗi bước (p95 trên 20 lượt = lượt chậm thứ 2, chỉ là ước lượng thô).
+Tài nguyên mỗi lượt (lấy mẫu 1 s/lần): RAM tiến trình eval (đỉnh), RAM máy còn trống (thấp nhất), GPU cả máy qua
+nvidia-smi (đỉnh bộ nhớ, % dùng trung bình — gồm cả Ollama vì Ollama là tiến trình riêng).
 
 CHẠY (từ src/, cần Postgres cv_matching + Ollama với CV2JOB_LLM):
   python -m agent.Eval.eval_latency                 # 20 CV, chạy tiếp từ runs.jsonl nếu bị ngắt
@@ -21,9 +23,11 @@ import argparse
 import json
 import os
 import statistics
-from collections import Counter
+import subprocess
 import sys
+import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 for _stream in (sys.stdout, sys.stderr):  # console Windows cp1252 -> print tiếng Việt trong node làm hỏng lượt chạy
@@ -57,19 +61,67 @@ def pct(xs, q):
     return round(xs[lo] + (xs[hi] - xs[lo]) * (pos - lo), 2)
 
 
+class Resources:
+    """Lấy mẫu RAM / GPU trong lúc chạy 1 lượt (thread nền). Không có nvidia-smi -> bỏ các cột GPU."""
+
+    def __init__(self, every: float = 1.0):
+        import psutil
+
+        self.proc, self.vm, self.every = psutil.Process(), psutil.virtual_memory, every
+        self.rss, self.avail, self.gpu_mb, self.gpu_util = [], [], [], []
+        self._stop = threading.Event()
+
+    def _gpu(self):
+        try:
+            out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,utilization.gpu", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True, timeout=5).stdout.splitlines()
+            mem, util = (float(x) for x in out[0].split(","))  # GPU đầu tiên
+            self.gpu_mb.append(mem)
+            self.gpu_util.append(util)
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            pass
+
+    def _loop(self):
+        while True:
+            self.rss.append(self.proc.memory_info().rss / 2**20)
+            self.avail.append(self.vm().available / 2**20)
+            self._gpu()
+            if self._stop.wait(self.every):
+                return
+
+    def __enter__(self):
+        self._t = threading.Thread(target=self._loop, daemon=True)
+        self._t.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._t.join()
+
+    def summary(self) -> dict:
+        out = {"rss_peak_mb": round(max(self.rss)), "ram_avail_min_mb": round(min(self.avail))}
+        if self.gpu_mb:
+            out.update(gpu_mem_peak_mb=round(max(self.gpu_mb)), gpu_util_mean=round(statistics.mean(self.gpu_util), 1))
+        return out
+
+
+RES_KEYS = ("rss_peak_mb", "ram_avail_min_mb", "gpu_mem_peak_mb", "gpu_util_mean")
+
+
 def run_one(app, cv_file: Path, filters: dict) -> dict:
     from agent.hr_reasoning import generate
 
     state = {"mode": "cv_to_job", "cv_file": str(cv_file), "top_k": 5, "persist": True, "human_review": False,
              "filters": filters}
     final, steps = dict(state), {}
-    t_all = t = time.perf_counter()
-    for upd in app.stream(state, stream_mode="updates"):
-        for node, out in upd.items():
-            steps[node] = round(steps.get(node, 0.0) + time.perf_counter() - t, 2)  # node chạy lại (reparse) cộng dồn
-            final.update(out or {})
-        t = time.perf_counter()
-    total = round(time.perf_counter() - t_all, 2)
+    with Resources() as res:
+        t_all = t = time.perf_counter()
+        for upd in app.stream(state, stream_mode="updates"):
+            for node, out in upd.items():
+                steps[node] = round(steps.get(node, 0.0) + time.perf_counter() - t, 2)  # node chạy lại (reparse) cộng dồn
+                final.update(out or {})
+            t = time.perf_counter()
+        total = round(time.perf_counter() - t_all, 2)
 
     # bước LLM theo yêu cầu (web: runs.explain_job_text / runs.career_text)
     cv = final.get("parsed_cv") or {}
@@ -86,7 +138,7 @@ def run_one(app, cv_file: Path, filters: dict) -> dict:
         r = generate("career", facts, vocab)
         on_demand["career_advice_llm"] = {"seconds": round(time.perf_counter() - t, 2), "source": r.get("source")}
     return {"cv": f"{cv_file.parent.name}/{cv_file.name}", "llm": os.getenv("CV2JOB_LLM"), "steps": steps, "total": total, "on_demand": on_demand,
-            "n_jobs": len(jobs), "decisions": [d.get("action") for d in final.get("agent_decisions") or []],
+            "n_jobs": len(jobs), "resources": res.summary(), "decisions": [d.get("action") for d in final.get("agent_decisions") or []],
             "logs": [l for l in final.get("execution_logs") or [] if l.startswith(("Reranked", "Career advice"))],
             "filters": filters}
 
@@ -109,6 +161,7 @@ def report(rows: list) -> dict:
     return {"llm": sorted({r.get("llm") or "?" for r in warm}), "n_warm": len(warm), "total": stat([r["total"] for r in warm]), "total_by_input": by_kind,
             "steps": steps, "on_demand": od,
             "cold_start_total": cold,
+            "resources": {k: stat([r["resources"][k] for r in warm if k in r.get("resources", {})]) for k in RES_KEYS},
             "decisions": dict(Counter(a for r in warm for a in r["decisions"]))}
 
 
@@ -128,6 +181,11 @@ def write_md(s: dict, path: Path) -> None:
               "LLM viết theo yêu cầu trên web (không nằm trong lượt chạy):", "",
               "| Bước | n | p50 | p95 | mean | max |", "|---|---|---|---|---|---|"]
     lines += [row(k, s["on_demand"][k]) for k in ON_DEMAND]
+    res = {k: v for k, v in s.get("resources", {}).items() if v.get("n")}
+    if res:  # lượt cũ (trước khi đo tài nguyên) không có cột này
+        lines += ["", "Tài nguyên mỗi lượt (MB; GPU = cả máy qua nvidia-smi, gồm Ollama; % dùng GPU trung bình):", "",
+                  "| Chỉ số | n | p50 | p95 | mean | max |", "|---|---|---|---|---|---|"]
+        lines += [row(k, st) for k, st in res.items()]
     acts = ", ".join(f"{k} {v}" for k, v in s["decisions"].items()) or "không có"
     lines += ["", f"Quyết định của agent trong {s['n_warm']} lượt: {acts}.",
               "", "Đo trên laptop 8 GB RAM, GPU 4 GB (Ollama + bge-m3 CPU + cross-encoder + Postgres Docker cùng máy). "
@@ -180,6 +238,9 @@ def main():
     s = report(rows)
     (OUT / "latency.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
     write_md(s, OUT / "latency.md")
+    from eval_tracking import log_eval
+
+    log_eval("eval_latency", s, vars(args), [OUT / "latency.md", OUT / "latency.json", runs_path])
     print((OUT / "latency.md").read_text(encoding="utf-8"))
 
 

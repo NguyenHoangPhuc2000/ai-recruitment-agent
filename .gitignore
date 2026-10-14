@@ -66,3 +66,7 @@ src/parsers/Eval/cv_synth/
 
 # Wheel Linux cho Docker build offline (3 GB) — tạo lại theo docker/README.md
 docker/wheels/
+
+# ---- MLflow (eval_tracking.py: kết quả eval cục bộ) ----
+mlflow.db
+mlruns/

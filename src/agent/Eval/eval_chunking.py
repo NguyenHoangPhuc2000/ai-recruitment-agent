@@ -177,6 +177,9 @@ def main():
     (OUT / "rankings.json").write_text(json.dumps(rankings, ensure_ascii=False, indent=1), encoding="utf-8")
     (OUT / "chunking.json").write_text(json.dumps({"table": table, "timing": timing, "qdrant": extra},
                                                   ensure_ascii=False, indent=2), encoding="utf-8")
+    from eval_tracking import log_eval
+
+    log_eval("eval_chunking", {"table": table, "timing": timing, "qdrant": extra}, None, [OUT / "chunking.json"])
     md = ["# Chia đoạn job cho Qdrant — tìm job từ CV (nhãn fit thật)\n",
           f"{len(cv_ids)} CV, {len(labels)} nhãn, corpus {len(jobs)} job (tập con của baseline embedding). bge-m3. "
           "Điểm job = đoạn cao nhất. Job chưa nhãn = không phù hợp (judged@10 < 1 -> xem cột c_* condensed). "
