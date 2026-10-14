@@ -54,6 +54,18 @@ def _db():
     return conn
 
 
+def _sync_qdrant(job_ids: List[str]) -> Optional[str]:
+    """Postgres đã ghi xong; Qdrant tắt không làm hỏng thao tác (nút "cập nhật Vector DB" bù lại sau). Trả lỗi nếu có."""
+    try:
+        from qdrant_jobs import sync_jobs
+
+        sync_jobs(job_ids)
+    except Exception as e:
+        print(f"[admin] Qdrant sync lỗi ({type(e).__name__}: {e})")
+        return f"Qdrant: {type(e).__name__}: {e}"
+    return None
+
+
 # --------------------------------------------------------------------------
 # Giám sát
 # --------------------------------------------------------------------------
@@ -241,6 +253,7 @@ def add_job(title: str, company: str, experience: Optional[str], description: st
                             (job_id, title, company, experience or None, description, vec))
         finally:
             conn.close()
+        _sync_qdrant([job_id])
         if extract_skills:
             from agent.explain import cached_job_skills
 
@@ -255,9 +268,16 @@ def delete_job(job_id: str) -> bool:
     try:
         with conn, conn.cursor() as cur:
             cur.execute("DELETE FROM job_postings WHERE job_id = %s;", (job_id,))
-            return cur.rowcount > 0
+            deleted = cur.rowcount > 0
     finally:
         conn.close()
+    try:  # hybrid_search đã bỏ job không còn trong Postgres; xoá point để không chiếm chỗ top-K
+        from qdrant_jobs import delete_jobs
+
+        delete_jobs([job_id])
+    except Exception as e:
+        print(f"[admin] Qdrant xoá lỗi ({type(e).__name__}: {e})")
+    return deleted
 
 
 # --------------------------------------------------------------------------
@@ -286,17 +306,29 @@ def _finish(t: Dict[str, Any], error: Optional[str] = None) -> None:
 
 
 def start_embed_missing(limit: int) -> Dict[str, Any]:
-    """Nhúng các job chưa có vector (vd job thêm bằng SQL / ingest dở)."""
+    """Nhúng các job chưa có vector (vd job thêm bằng SQL / ingest dở) + nạp vào Qdrant các job Postgres có mà
+    Qdrant chưa có (job thêm khi Qdrant tắt, hoặc trước khi có sync_jobs)."""
     if _running("embed"):
         raise RuntimeError("Đang có việc nhúng job chạy.")
+    from qdrant_jobs import COLLECTION, client, existing_job_ids
+
     conn = _db()
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT job_id, description FROM job_postings WHERE embedding IS NULL ORDER BY id LIMIT %s;", (limit,))
             todo = cur.fetchall()
+            cur.execute("SELECT job_id FROM job_postings ORDER BY id;")
+            pg_ids = [r[0] for r in cur.fetchall()]
     finally:
         conn.close()
-    t = _new_task("embed", "Nhúng job thiếu vector", len(todo))
+    try:
+        in_qdrant = existing_job_ids(client(), COLLECTION)
+        to_qdrant = [j for j in pg_ids if j not in in_qdrant][:limit]
+    except Exception as e:
+        print(f"[admin] Qdrant không đọc được ({type(e).__name__}: {e}) -> chỉ nhúng Postgres")
+        to_qdrant = []
+    t = _new_task("embed", f"Nhúng job thiếu vector (Postgres {len(todo)}, Qdrant {len(to_qdrant)})",
+                  len(todo) + len(to_qdrant))
 
     def work():
         from embedding import encode_documents
@@ -315,7 +347,16 @@ def start_embed_missing(limit: int) -> Dict[str, Any]:
                     finally:
                         conn.close()
                 t["done"] += len(part)
-            _finish(t)
+            for i in range(0, len(to_qdrant), BATCH):
+                part = to_qdrant[i:i + BATCH]
+                with runs._busy:
+                    err = _sync_qdrant(part)
+                if err:
+                    t["failed"] += len(part)
+                    t["error"] = err
+                else:
+                    t["done"] += len(part)
+            _finish(t, t["error"])
         except Exception as e:
             _finish(t, f"{type(e).__name__}: {e}")
 

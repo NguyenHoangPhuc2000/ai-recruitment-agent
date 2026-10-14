@@ -8,7 +8,7 @@ CHẠY (từ src/):
 
 Mỗi request cách nhau >= 3 s / host (crawler.http), 20 job/nguồn ~ 1–2 phút. Job đã crawl (jsonl) hoặc đã có trong
 DB thì bỏ qua. Nạp DB: cùng cách với ingestion.py (nhúng mô tả + địa điểm/lương, không kèm tiêu đề; fts_tokens do
-trigger tạo); thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
+trigger tạo) rồi upsert vào Qdrant (qdrant_jobs.sync_jobs); thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
 """
 
 from __future__ import annotations
@@ -91,6 +91,12 @@ def ingest(jobs: List[Dict], batch: int = 8) -> int:
                          Json(j.get("skills") or []), j["crawled_at"], j.get("lang") or detect_lang(j["title"] + " " + j["description"])))
             n += len(part)
             print(f"  nạp DB {n}/{len(jobs)}", flush=True)
+            try:  # agent tìm trên Qdrant: job mới phải vào cả collection "jobs"
+                from qdrant_jobs import sync_jobs
+
+                sync_jobs([j["job_id"] for j in part])
+            except Exception as e:  # Qdrant tắt: Postgres đã có, nút "cập nhật Vector DB" của admin nạp bù
+                print(f"  Qdrant sync lỗi ({type(e).__name__}: {e})", flush=True)
         return n
     finally:
         conn.close()

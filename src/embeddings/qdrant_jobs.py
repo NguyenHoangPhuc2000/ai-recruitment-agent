@@ -151,15 +151,15 @@ def existing_job_ids(qc, collection: str) -> set:
 
 
 def ingest(jobs: Iterable[Dict], collection: str = COLLECTION, chunk_mode: str = "section", recreate: bool = False,
-           encoder: Optional[M3Encoder] = None, batch_jobs: int = 64) -> Dict:
+           encoder: Optional[M3Encoder] = None, batch_jobs: int = 64, skip_existing: bool = True) -> Dict:
     """Tách + metadata + nhúng + upsert. Trả số job / đoạn / thời gian từng phần.
     Checkpoint: không --recreate thì bỏ qua job_id đã có trong collection (chạy lại sau khi bị ngắt = nạp tiếp).
-    Tin trùng gộp trước khi gọi (main) nên không cần cache nhúng theo văn bản."""
+    skip_existing=False: ghi đè (job vừa sửa — sync_jobs). Tin trùng gộp trước khi gọi (main)."""
     from qdrant_client import models as m
 
     qc = client()
     ensure_collection(qc, collection, recreate)
-    done = set() if recreate else existing_job_ids(qc, collection)
+    done = existing_job_ids(qc, collection) if skip_existing and not recreate else set()
     jobs = [j for j in jobs if str(j["job_id"]) not in done]
     if not jobs:
         return {"jobs": 0, "chunks": 0, "skipped_existing": len(done)}
@@ -261,11 +261,8 @@ def qdrant_filter(filters: Optional[Dict]):
 _enc: Optional[M3Encoder] = None
 
 
-@lru_cache(maxsize=32)
-def encode_query(query: str) -> tuple:
-    """(dense, sparse) từ MỘT lượt nhúng text có instruction: eval_chunking "whole+sparse 1pass" nDCG@10 0,670 vs
-    0,658 khi sparse lấy từ text trơn (lượt thứ 2), CPU 4,9 -> 2,5 s/query (đo 2026-10-14). Cache: chạy lại cùng CV /
-    web warm-up không nhúng lại."""
+def _encoder() -> M3Encoder:
+    """M3Encoder dùng chung trọng số bge-m3 với embedding.get_model (không nạp model lần 2)."""
     global _enc
     import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
     from config import settings
@@ -273,8 +270,35 @@ def encode_query(query: str) -> tuple:
 
     if _enc is None:
         _enc = M3Encoder(max_length=settings.max_seq_length, st_model=get_model())
-    dense, sparse = _enc.encode([settings.embedding_instruction + query], batch_size=1)
+    return _enc
+
+
+@lru_cache(maxsize=32)
+def encode_query(query: str) -> tuple:
+    """(dense, sparse) từ MỘT lượt nhúng text có instruction: eval_chunking "whole+sparse 1pass" nDCG@10 0,670 vs
+    0,658 khi sparse lấy từ text trơn (lượt thứ 2), CPU 4,9 -> 2,5 s/query (đo 2026-10-14). Cache: chạy lại cùng CV /
+    web warm-up không nhúng lại."""
+    from config import settings
+
+    dense, sparse = _encoder().encode([settings.embedding_instruction + query], batch_size=1)
     return dense[0], sparse[0]
+
+
+def sync_jobs(job_ids: List[str], collection: str = COLLECTION) -> int:
+    """Job vừa thêm / sửa trong Postgres (admin, crawler, nút "cập nhật Vector DB") -> upsert vào Qdrant, cùng
+    job_points + encoder như lúc nạp (whole). Id point ổn định theo job_id nên nạp lại = ghi đè."""
+    if not job_ids:
+        return 0
+    jobs = _jobs_from_db(list(job_ids))
+    # shortcut: không gộp tin trùng với job đã có trong Qdrant (dedupe chỉ chạy khi nạp lại cả collection)
+    return ingest(jobs, collection, "whole", encoder=_encoder(), batch_jobs=8, skip_existing=False)["jobs"]
+
+
+def delete_jobs(job_ids: List[str], collection: str = COLLECTION) -> None:
+    from qdrant_client import models as m
+
+    client().delete(collection, m.FilterSelector(filter=m.Filter(must=[
+        m.FieldCondition(key="job_id", match=m.MatchAny(any=[str(i) for i in job_ids]))])), wait=True)
 
 
 def hybrid_search(query: str, k: int = 10, filters: Optional[Dict] = None, collection: str = COLLECTION) -> List[Dict]:
