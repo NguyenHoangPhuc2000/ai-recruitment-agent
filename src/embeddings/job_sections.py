@@ -135,7 +135,7 @@ _SAL_RE = re.compile(rf"({_MONEY})(?:\s*(?:-|–|to)\s*({_MONEY}))?\s*(?:/|per|a
                      r"(hour|hr|year|yr|annum|annually|month|week|day)?", re.IGNORECASE)
 _VND_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:-|–|đến)\s*(\d+(?:[.,]\d+)?)\s*(triệu|tr|million)", re.IGNORECASE)
 _USD_RANGE_RE = re.compile(r"(?:upto|up to|tới)?\s*(\d[\d,]*)\s*(?:-|–)\s*(\d[\d,]*)\s*(?:usd|\$)", re.IGNORECASE)
-_YEARS_RE = re.compile(r"(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|năm)\b", re.IGNORECASE)
+_YEARS_RE = re.compile(r"(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|năm)\b(?![\s'’]*(?:of\s+age|old|age))", re.IGNORECASE)  # bỏ yêu cầu tuổi "18 years of age"
 
 
 def _num(s: str) -> float:

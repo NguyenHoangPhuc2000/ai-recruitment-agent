@@ -197,7 +197,7 @@ def qdrant_check(enc, jobs, cv_ids, qd, qs, labels, rankings) -> List[Dict]:
     coll = "job_chunks_eval"
     qc = client()
     timing = {}
-    if not qc.collection_exists(coll) or qc.count(coll).count == 0:
+    if not qc.collection_exists(coll) or qc.count(coll).count < len(jobs):  # < 1 đoạn/job = lần nạp trước bị ngắt
         import agent.nodes  # noqa: F401
         from qdrant_jobs import _jobs_from_db
 
