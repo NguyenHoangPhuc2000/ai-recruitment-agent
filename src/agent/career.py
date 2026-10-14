@@ -7,7 +7,7 @@ Cùng nguyên tắc với explain.py: CODE chọn gợi ý từ dữ kiện đã
   1. skill_gaps  : gom kỹ năng còn thiếu của top-K job (đã lọc mục không phải kỹ năng), gộp mục gần nghĩa
                    (bge-m3, cùng ngưỡng MATCH_THRESHOLD với so khớp), xếp theo số job cần rồi theo thứ hạng job.
   2. next_paths  : chức danh ở CẤP TIẾP THEO (thang cấp độ LinkedIn trong job_postings.experience) gần CV nhất
-                   theo vector; mỗi hướng lấy 1 tin đại diện, trích yêu cầu (cache/LLM như explain.py) và so với CV
+                   theo vector (Qdrant); mỗi hướng lấy 1 tin đại diện, trích yêu cầu (cache/LLM như explain.py) và so với CV
                    -> "đã có X/Y, còn thiếu ...". Mọi chức danh là tin tuyển dụng thật trong DB.
 """
 
@@ -85,34 +85,14 @@ def _base_title(title: str) -> str:
 
 
 def jobs_at_level(query: str, level: str, k: int = PATH_POOL, filters: Optional[Dict] = None) -> List[Dict]:
-    """Tin ở cấp `level` gần CV nhất, trong phạm vi bộ lọc của người dùng (market / lang; xem search._filter_sql).
-    Ép dùng index IVFFlat như search.py (planner tự chọn quét cả bảng: chậm 20–30 s); tập VN nhỏ -> tìm chính xác."""
+    """Tin ở cấp `level` gần CV nhất, trong phạm vi bộ lọc của người dùng (market / lang). Cùng Qdrant collection
+    "jobs" + hybrid dense/sparse như retrieve_jobs (payload "experience" đã index). Cùng query với retrieve_jobs
+    (trừ khi đã đổi sang profile) -> vector lấy từ cache encode_query."""
     _ensure_paths()
-    from config import settings
-    from db import get_db_connection
-    from embedding import encode_query
-    from search import _filter_sql
+    from qdrant_jobs import hybrid_search
 
-    where, fparams, exact = _filter_sql({k2: v for k2, v in (filters or {}).items() if k2 in ("market", "lang")})
-
-    conn = get_db_connection()
-    if not conn:
-        return []
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SET ivfflat.probes = %s;", (settings.ivfflat_probes,))
-            v = encode_query(query)
-            cond = "experience = %s" + (f" AND {where}" if where else "")
-            if exact:
-                cur.execute("SELECT job_id, title, company, experience, description FROM (SELECT *, embedding <=> %s::vector "
-                            f"AS d FROM job_postings WHERE {cond}) x ORDER BY d LIMIT %s;", (v, level, *fparams, k))
-            else:
-                cur.execute("SET enable_seqscan = off;")
-                cur.execute(f"SELECT job_id, title, company, experience, description FROM job_postings WHERE {cond} "
-                            "ORDER BY embedding <=> %s::vector LIMIT %s;", (level, *fparams, v, k))
-            return [dict(zip(("job_id", "title", "company", "experience", "description"), r)) for r in cur.fetchall()]
-    finally:
-        conn.close()
+    f = {k2: v for k2, v in (filters or {}).items() if k2 in ("market", "lang")}
+    return hybrid_search(query, k=k, filters={**f, "level": level})
 
 
 def next_paths(query: str, level: str, cv: Dict, cv_text: str, exclude_titles: List[str],
