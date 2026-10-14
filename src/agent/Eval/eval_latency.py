@@ -37,12 +37,13 @@ OUT = _HERE / "results" / "latency"
 ON_DEMAND = ("explain_job1", "career_advice_llm")
 
 
-def pick_cvs(n: int):
-    """n/2 PDF + n/2 ảnh, không trùng số CV (cv_000.. PDF, ảnh lấy từ sau đó) -> lặp lại được."""
+def pick_cvs(n: int, offset: int = 0):
+    """n/2 PDF + n/2 ảnh, không trùng số CV (cv_<offset>.. PDF, ảnh lấy từ sau đó) -> lặp lại được.
+    offset khác -> CV khác, job gợi ý phần lớn chưa có kỹ năng trong cache (đo lại sau khi đổi code)."""
     pdfs = sorted((CV_DIR / "pdf").glob("cv_*.pdf"))
     imgs = sorted((CV_DIR / "images").glob("cv_*.png"))
     k = n // 2
-    return pdfs[:n - k] + imgs[n - k:n]
+    return pdfs[offset:offset + n - k] + imgs[offset + n - k:offset + n]
 
 
 def pct(xs, q):
@@ -86,6 +87,7 @@ def run_one(app, cv_file: Path, filters: dict) -> dict:
         on_demand["career_advice_llm"] = {"seconds": round(time.perf_counter() - t, 2), "source": r.get("source")}
     return {"cv": f"{cv_file.parent.name}/{cv_file.name}", "llm": os.getenv("CV2JOB_LLM"), "steps": steps, "total": total, "on_demand": on_demand,
             "n_jobs": len(jobs), "decisions": [d.get("action") for d in final.get("agent_decisions") or []],
+            "logs": [l for l in final.get("execution_logs") or [] if l.startswith(("Reranked", "Career advice"))],
             "filters": filters}
 
 
@@ -137,9 +139,13 @@ def write_md(s: dict, path: Path) -> None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20)
+    ap.add_argument("--offset", type=int, default=0)
+    ap.add_argument("--out", default="latency", help="thư mục con trong results/ (đo lại sau khi đổi code)")
     ap.add_argument("--market", choices=("", "vn", "intl"), default="")
     ap.add_argument("--report", action="store_true")
     args = ap.parse_args()
+    global OUT
+    OUT = _HERE / "results" / args.out
     OUT.mkdir(parents=True, exist_ok=True)
     runs_path = OUT / "runs.jsonl"
     filters = {"market": args.market} if args.market else {}
@@ -151,12 +157,14 @@ def main():
         from agent.workflow import build_job_recommendation_agent
 
         app = build_job_recommendation_agent()
-        cvs = pick_cvs(args.n)
-        # lượt nạp model (torch, bge-m3, cross-encoder, OCR, Ollama) chạy riêng, không vào p50/p95
-        print("[latency] nạp model bằng", cvs[0].name, flush=True)
+        cvs = pick_cvs(args.n, args.offset)
+        # lượt nạp model (torch, bge-m3, cross-encoder, OCR, Ollama) chạy riêng, không vào p50/p95; dùng CV NGOÀI bộ đo
+        # (offset 0: CV đầu bộ đo -> lượt đo đầu có sẵn cache kỹ năng job, nhanh bất thường)
+        warm_cv = sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset - 1] if args.offset else cvs[0]
+        print("[latency] nạp model bằng", warm_cv.name, flush=True)
         t = time.perf_counter()
-        run_one(app, cvs[0], filters)
-        (OUT / "cold_start.json").write_text(json.dumps({"cv": cvs[0].name, "seconds": round(time.perf_counter() - t, 1)}),
+        run_one(app, warm_cv, filters)
+        (OUT / "cold_start.json").write_text(json.dumps({"cv": warm_cv.name, "seconds": round(time.perf_counter() - t, 1)}),
                                              encoding="utf-8")
         for cv in cvs:
             key = f"{cv.parent.name}/{cv.name}"

@@ -284,6 +284,46 @@ def store_job_skills(rows: list, model: str) -> int:
         conn.close()
 
 
+def fetch_phrase_vectors(phrases: list, model: str) -> dict:
+    """{cụm: bytes float32} đã encode bằng `model` (bảng skill_phrase_emb, một truy vấn cho cả lô).
+    Bảng chưa có -> {} (store_phrase_vectors tự tạo)."""
+    if not phrases:
+        return {}
+    conn = get_db_connection()
+    if not conn:
+        return {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT phrase, emb FROM skill_phrase_emb WHERE model = %s AND phrase = ANY(%s);",
+                        (model, list(phrases)))
+            return {r[0]: bytes(r[1]) for r in cur.fetchall()}
+    except psycopg2.Error:
+        return {}
+    finally:
+        conn.close()
+
+
+def store_phrase_vectors(rows: list, model: str) -> int:
+    """rows = [(cụm, bytes float32)] — vector bge-m3 của cụm kỹ năng (agent/explain.SkillMatcher), dùng lại giữa
+    các lượt: encode trên CPU ~50 ms/cụm, kỹ năng job lặp lại nhiều ("Customer service", "Microsoft Excel")."""
+    from psycopg2.extras import execute_values
+
+    if not rows:
+        return 0
+    conn = get_db_connection()
+    if not conn:
+        return 0
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS skill_phrase_emb (model TEXT NOT NULL, phrase TEXT NOT NULL, "
+                        "emb BYTEA NOT NULL, PRIMARY KEY (model, phrase));")
+            execute_values(cur, "INSERT INTO skill_phrase_emb (model, phrase, emb) VALUES %s ON CONFLICT DO NOTHING;",
+                           [(model, p, psycopg2.Binary(b)) for p, b in rows])
+        return len(rows)
+    finally:
+        conn.close()
+
+
 def jobs_missing_skills(model: str, limit: int) -> list:
     """Job chưa có kỹ năng của `model` (theo id tăng dần — chạy lại tiếp từ chỗ dừng)."""
     conn = get_db_connection()

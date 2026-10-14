@@ -36,7 +36,19 @@ MAX_JOB_CHARS = 2500
 # Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
 JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
 _cache_lock = threading.Lock()
+_file_lock = threading.Lock()
 _cache: Optional[Dict[str, List[str]]] = None
+# Số lời gọi LLM trích kỹ năng chạy cùng lúc (Ollama gộp thành batch trên GPU). cv2job-core, RTX 3050 4 GB, 2026-10-14:
+# 1 luồng 3,4 s/job, 2 luồng 1,8 s/job, 4 luồng 1,6 s/job (cần Ollama nhận song song: OLLAMA_NUM_PARALLEL mặc định đủ).
+# Env CV2JOB_LLM_PARALLEL=1 để chạy tuần tự như cũ. A/B 8 nhóm × 10 job: agent/Eval/bench_skill_step.py.
+LLM_PARALLEL = max(1, int(os.getenv("CV2JOB_LLM_PARALLEL", "4")))
+# Vector bge-m3 của cụm kỹ năng job (SkillMatcher.warm): encode CPU ~50 ms/cụm, ~85% thời gian bước kỹ năng khi mọi
+# job đã có kỹ năng trong cache (4,9 s -> 0,7 s / 10 job). Lưu trong bộ nhớ + Postgres (bảng skill_phrase_emb).
+EMB_LABEL = os.getenv("EMBEDDING_MODEL_NAME", "BAAI/bge-m3")
+_vec_cache: Dict[str, np.ndarray] = {}
+MAX_VEC_CACHE = 20000
+_vec_lock = threading.Lock()
+_encode_lock = threading.Lock()
 
 
 def _ensure_paths() -> None:
@@ -148,7 +160,7 @@ def _persist(job_id: str, skills: List[str], label: str) -> None:
     except Exception:
         pass
     JOB_SKILLS_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    with JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:
+    with _file_lock, JOB_SKILLS_CACHE.open("a", encoding="utf-8") as f:  # nhiều luồng trích cùng lúc
         f.write(json.dumps({"key": f"{label}|{job_id}", "skills": skills}, ensure_ascii=False) + "\n")
 
 
@@ -193,11 +205,52 @@ class SkillMatcher:
 
         return get_model()
 
+    def _encode_raw(self, phrases: List[str]) -> np.ndarray:
+        with _encode_lock:  # 1 lần encode CPU mỗi lúc (các luồng trích kỹ năng gọi warm cùng lúc)
+            return np.asarray(self._model().encode(phrases, normalize_embeddings=True, show_progress_bar=False),
+                              dtype=np.float32)
+
+    def warm(self, phrases: List[str]) -> None:
+        """Đưa vector của cụm kỹ năng JOB vào cache (bộ nhớ + Postgres skill_phrase_emb): lấy từ DB, thiếu thì encode
+        rồi lưu. Gọi ngay sau khi trích kỹ năng job, trong lúc GPU còn chạy LLM cho job khác -> encode CPU chạy chồng
+        lên thời gian chờ LLM. KHÔNG dùng cho cụm của CV (dữ liệu người dùng không lưu vào bảng dùng chung)."""
+        with _vec_lock:
+            miss = [p for p in dict.fromkeys(phrases) if p not in _vec_cache]
+        if not miss:
+            return
+        try:
+            _ensure_paths()
+            from db import fetch_phrase_vectors
+
+            found = fetch_phrase_vectors(miss, EMB_LABEL)
+        except Exception:
+            found = {}
+        got = {p: np.frombuffer(b, dtype=np.float32) for p, b in found.items()}
+        new = [p for p in miss if p not in got]
+        if new:
+            vecs = self._encode_raw(new)
+            got.update(zip(new, vecs))
+            try:
+                from db import store_phrase_vectors
+
+                store_phrase_vectors([(p, v.tobytes()) for p, v in zip(new, vecs)], EMB_LABEL)
+            except Exception:
+                pass
+        with _vec_lock:
+            if len(_vec_cache) > MAX_VEC_CACHE:  # server chạy lâu: giới hạn ~80 MB, phần còn lại vẫn ở Postgres
+                _vec_cache.clear()
+            _vec_cache.update(got)
+
     def encode(self, phrases: List[str]) -> np.ndarray:
+        """Vector chuẩn hoá; cụm đã có trong cache (warm) không encode lại."""
         if not phrases:
             return np.zeros((0, 1), dtype=np.float32)
-        return np.asarray(self._model().encode(phrases, normalize_embeddings=True, show_progress_bar=False),
-                          dtype=np.float32)
+        with _vec_lock:
+            known = {p: _vec_cache[p] for p in phrases if p in _vec_cache}
+        rest = list(dict.fromkeys(p for p in phrases if p not in known))
+        if rest:
+            known.update(zip(rest, self._encode_raw(rest)))
+        return np.stack([known[p] for p in phrases])
 
     def match(self, job_skills: List[str], cv_skills: List[str], cv_text: str,
               emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
@@ -317,15 +370,29 @@ def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] 
     model = model or DEFAULT_MODEL
     matcher = SkillMatcher()
     prefetch_job_skills(jobs, model)  # 1 truy vấn DB cho cả lô; job chưa có mới gọi LLM
-    # 1) kỹ năng từng job (cache / LLM)  2) encode MỘT lô mọi cụm (CV + mọi job)  3) so khớp từng job
-    pre, toks, methods = [], [], []
-    for j in jobs:
+    # 1) kỹ năng từng job (cache / LLM, LLM_PARALLEL luồng) + vector cụm kỹ năng job (cache / encode)
+    # 2) encode cụm của CV (cụm job đã có vector)  3) so khớp từng job
+
+    def one(j):
         try:
             sk, t, _, _ = cached_job_skills(j, model)
-            pre.append(sk), toks.append(t), methods.append("llm")
         except Exception as e:
             print(f"[explain] trích kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
-            pre.append([]), toks.append({"prompt_tokens": 0, "completion_tokens": 0}), methods.append("fallback")
+            return [], {"prompt_tokens": 0, "completion_tokens": 0}, "fallback"
+        try:
+            matcher.warm(normalize_skills(sk))  # encode CPU chồng lên lúc các luồng khác chờ LLM
+        except Exception as e:
+            print(f"[explain] encode kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
+        return sk, t, "llm"
+
+    if LLM_PARALLEL > 1 and len(jobs) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(min(LLM_PARALLEL, len(jobs))) as ex:
+            res = list(ex.map(one, jobs))
+    else:
+        res = [one(j) for j in jobs]
+    pre, toks, methods = (list(x) for x in zip(*res)) if res else ([], [], [])
     phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre for s in normalize_skills(sk)]))
     emb = dict(zip(phrases, matcher.encode(phrases)))
     out = []

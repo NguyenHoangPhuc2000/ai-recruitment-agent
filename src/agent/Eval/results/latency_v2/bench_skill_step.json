@@ -1,0 +1,87 @@
+{
+  "summary": {
+    "old_cold": 37.3,
+    "new_cold": 17.07,
+    "old_warm": 4.87,
+    "new_warm": 0.74,
+    "n": 8,
+    "llm_parallel": 4,
+    "same_match_warm": true,
+    "speedup_cold": 2.19,
+    "speedup_warm": 6.58
+  },
+  "rows": [
+    {
+      "cv": "cv_052.pdf",
+      "n_jobs": 10,
+      "old_cold": 41.14,
+      "new_cold": 17.29,
+      "old_warm": 4.26,
+      "new_warm": 0.78,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_053.pdf",
+      "n_jobs": 10,
+      "new_cold": 20.67,
+      "old_cold": 35.56,
+      "new_warm": 0.72,
+      "old_warm": 4.78,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_054.pdf",
+      "n_jobs": 10,
+      "old_cold": 38.27,
+      "new_cold": 15.73,
+      "old_warm": 6.51,
+      "new_warm": 1.05,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_055.pdf",
+      "n_jobs": 10,
+      "new_cold": 18.41,
+      "old_cold": 33.59,
+      "new_warm": 0.66,
+      "old_warm": 2.82,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_056.pdf",
+      "n_jobs": 10,
+      "old_cold": 43.81,
+      "new_cold": 20.97,
+      "old_warm": 5.79,
+      "new_warm": 0.77,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_057.pdf",
+      "n_jobs": 10,
+      "new_cold": 16.32,
+      "old_cold": 36.26,
+      "new_warm": 0.69,
+      "old_warm": 4.95,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_058.pdf",
+      "n_jobs": 10,
+      "old_cold": 36.32,
+      "new_cold": 14.63,
+      "old_warm": 3.77,
+      "new_warm": 0.67,
+      "same_match_warm": true
+    },
+    {
+      "cv": "cv_059.pdf",
+      "n_jobs": 10,
+      "new_cold": 16.86,
+      "old_cold": 38.51,
+      "new_warm": 0.79,
+      "old_warm": 5.34,
+      "same_match_warm": true
+    }
+  ]
+}
