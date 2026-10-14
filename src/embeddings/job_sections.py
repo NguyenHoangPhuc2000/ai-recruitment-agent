@@ -179,6 +179,32 @@ def extract_salary(text: str) -> Optional[Dict]:
     return None
 
 
+_COL_NUM = re.compile(r"(\d[\d,.]*)\s*(tr|triệu|m)?\b", re.IGNORECASE)
+
+
+def parse_salary_column(s: Optional[str]) -> Optional[Dict]:
+    """Cột salary của itviec/vietnamworks ("10tr-15tr ₫/tháng", "800 - 2,000 USD", "Up to 20m VND", "Từ 10tr"):
+    đáng tin hơn trích từ mô tả (chỉ ~1/4 mô tả có lương). Không có số ("Thương lượng") -> None."""
+    nums = _COL_NUM.findall(s or "")
+    if not nums:
+        return None
+    low = s.lower()
+    vnd = any(u for _, u in nums) or "₫" in s or "vnd" in low
+    vals = []
+    for n, u in nums[:2]:
+        n = n.rstrip(".,")
+        v = float(n.replace(".", "").replace(",", "") if re.fullmatch(r"\d{1,3}([.,]\d{3})+", n) else n.replace(",", "."))
+        if vnd and v < 1000:
+            v *= 1e6  # "30-40 ₫/tháng", "25tr" = triệu
+        elif vnd and not u and v < 1e6:
+            return None  # "1,000-1,500 ₫/tháng": không rõ đơn vị (số VND đầy đủ "3.000.000" thì giữ)
+        vals.append(v)
+    lo, hi = (vals[0], vals[-1])
+    if len(vals) == 1:
+        lo, hi = (None, lo) if re.search(r"up to|tới|đến", low) else (lo, None) if re.search(r"từ|from", low) else (lo, lo)
+    return {"min": lo, "max": hi, "currency": "VND" if vnd else "USD", "period": "month"}
+
+
 def _first(rules, text) -> Optional[str]:
     return next((name for name, rx in rules if re.search(rx, text, re.IGNORECASE)), None)
 

@@ -109,7 +109,7 @@ def ensure_collection(qc, name: str, recreate: bool = False) -> None:
 
 def job_points(job: Dict, chunk_mode: str = "section"):
     """(texts, payloads) cho các đoạn của 1 job — tách mục + metadata trong một lượt."""
-    from job_sections import chunk_job, extract_metadata, split_sections
+    from job_sections import chunk_job, extract_metadata, parse_salary_column, split_sections
 
     secs = split_sections(job.get("description") or "")
     meta = extract_metadata(job.get("title") or "", job.get("description") or "", secs)
@@ -117,8 +117,9 @@ def job_points(job: Dict, chunk_mode: str = "section"):
             "experience": job.get("experience"), "location": job.get("location"), "source": job.get("source"),
             "market": "vn" if job.get("source") in ("itviec", "vietnamworks") else "intl", "lang": job.get("lang"),
             "date_posted": job.get("date_posted") or None, **{k: v for k, v in meta.items() if k != "salary"}}
-    if meta.get("salary"):
-        base.update({f"salary_{k}": v for k, v in meta["salary"].items()})
+    sal = parse_salary_column(job.get("salary")) if base["market"] == "vn" else meta.get("salary")
+    if sal:
+        base.update({f"salary_{k}": v for k, v in sal.items()})
     chunks = chunk_job(job.get("title") or "", job.get("description") or "", chunk_mode)
     return [c["text"] for c in chunks], [{**base, "section": c["section"], "chunk": i, "text": c["text"]}
                                         for i, c in enumerate(chunks)]
@@ -206,7 +207,7 @@ def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) 
     import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
-    cols = "job_id, title, company, experience, description, location, source, lang, date_posted"
+    cols = "job_id, title, company, experience, description, location, salary, source, lang, date_posted"
     conn = get_db_connection()
     try:
         with conn.cursor() as cur:

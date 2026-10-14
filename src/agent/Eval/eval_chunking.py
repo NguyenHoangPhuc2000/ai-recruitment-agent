@@ -54,7 +54,7 @@ def encode_chunks(enc, jobs: List[Dict], mode: str):
         z = np.load(path, allow_pickle=True)
         return np.array(owner), z["dense"], list(z["sparse"])
     t = time.perf_counter()
-    dense, sparse = enc.encode(texts, batch_size=32)
+    dense, sparse = enc.encode(texts, batch_size=8 if mode == "whole" else 32)  # whole 1024 token: VRAM 4 GB
     sec = time.perf_counter() - t
     print(f"[{mode}] {len(texts)} đoạn / {len(jobs)} job, {sec:.0f} s ({1000 * sec / len(jobs):.0f} ms/job)", flush=True)
     np.savez(path, dense=dense, sparse=np.array(sparse, dtype=object))
@@ -116,6 +116,14 @@ def main():
 
     whole = np.load(CACHE / f"bge-m3_{TAG}.npz")["docs"]  # nhúng nguyên bài, 1024 token (baseline)
     scores: Dict[str, np.ndarray] = {"whole": qd @ whole.T}
+    enc.max_length = 1024  # whole+sparse: cùng độ dài với baseline (phương án Qdrant 1 vector/job)
+    _, wd, wsp = encode_chunks(enc, jobs, "whole")
+    enc.max_length = 512
+    cos = float(np.median(np.sum(wd * whole, axis=1)))
+    print(f"[whole] cos median với vector baseline = {cos:.4f}", flush=True)
+    S_wsp = (to_csr(qs) @ to_csr(wsp).T).toarray()
+    scores["whole+sparse"] = np.stack([DENSE_W * minmax_top(qd[i] @ wd.T) + (1 - DENSE_W) * minmax_top(S_wsp[i])
+                                       for i in range(len(cv_ids))])
     for mode in ("window", "section"):
         owner, dense, sparse = encode_chunks(enc, jobs, mode)
         dmax = np.stack([job_max(qd[i] @ dense.T, owner, len(jobs)) for i in range(len(cv_ids))])
