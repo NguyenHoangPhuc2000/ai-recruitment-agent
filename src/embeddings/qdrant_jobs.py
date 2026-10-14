@@ -263,8 +263,9 @@ _enc: Optional[M3Encoder] = None
 
 @lru_cache(maxsize=32)
 def encode_query(query: str) -> tuple:
-    """(dense có instruction, sparse văn bản trơn) — như eval_chunking. Cache: chạy lại cùng CV / web warm-up không
-    nhúng lại (~3 s trên CPU)."""
+    """(dense, sparse) từ MỘT lượt nhúng text có instruction: eval_chunking "whole+sparse 1pass" nDCG@10 0,670 vs
+    0,658 khi sparse lấy từ text trơn (lượt thứ 2), CPU 4,9 -> 2,5 s/query (đo 2026-10-14). Cache: chạy lại cùng CV /
+    web warm-up không nhúng lại."""
     global _enc
     import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
     from config import settings
@@ -272,8 +273,7 @@ def encode_query(query: str) -> tuple:
 
     if _enc is None:
         _enc = M3Encoder(max_length=settings.max_seq_length, st_model=get_model())
-    dense, _ = _enc.encode([settings.embedding_instruction + query], batch_size=1)
-    _, sparse = _enc.encode([query], batch_size=1)
+    dense, sparse = _enc.encode([settings.embedding_instruction + query], batch_size=1)
     return dense[0], sparse[0]
 
 

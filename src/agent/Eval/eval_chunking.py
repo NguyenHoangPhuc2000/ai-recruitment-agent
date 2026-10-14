@@ -111,7 +111,7 @@ def main():
 
     eb.unload_ollama()
     enc = M3Encoder(max_length=512)  # ~1,1 GB VRAM fp16
-    qd, _ = enc.encode([settings.embedding_instruction + q for q in queries], batch_size=4)
+    qd, qs1 = enc.encode([settings.embedding_instruction + q for q in queries], batch_size=4)  # qs1: sparse cùng lượt
     _, qs = enc.encode(queries, batch_size=4)
 
     whole = np.load(CACHE / f"bge-m3_{TAG}.npz")["docs"]  # nhúng nguyên bài, 1024 token (baseline)
@@ -124,6 +124,9 @@ def main():
     S_wsp = (to_csr(qs) @ to_csr(wsp).T).toarray()
     scores["whole+sparse"] = np.stack([DENSE_W * minmax_top(qd[i] @ wd.T) + (1 - DENSE_W) * minmax_top(S_wsp[i])
                                        for i in range(len(cv_ids))])
+    S_1p = (to_csr(qs1) @ to_csr(wsp).T).toarray()  # 1 lượt nhúng query: sparse lấy từ text có instruction
+    scores["whole+sparse 1pass"] = np.stack([DENSE_W * minmax_top(qd[i] @ wd.T) + (1 - DENSE_W) * minmax_top(S_1p[i])
+                                             for i in range(len(cv_ids))])
     for mode in ("window", "section"):
         owner, dense, sparse = encode_chunks(enc, jobs, mode)
         dmax = np.stack([job_max(qd[i] @ dense.T, owner, len(jobs)) for i in range(len(cv_ids))])
