@@ -21,6 +21,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from prometheus_client import Counter, Histogram
+
 _ROOT = Path(__file__).resolve().parents[2]
 RUN_DIR = _ROOT / "logs" / "web_runs"
 UPLOAD_DIR = _ROOT / "logs" / "web_uploads"
@@ -55,6 +57,21 @@ MAX_SKILLS, MAX_FIELD = 40, 200
 
 def _public(run: Dict[str, Any]) -> Dict[str, Any]:  # bỏ khoá "_..." (state chứa text CV, không trả ra API)
     return {k: v for k, v in run.items() if not k.startswith("_")}
+
+
+# Prometheus (GET /metrics): thời gian từng bước agent + số lượt / thời gian trọn lượt theo kết quả
+_BUCKETS = (0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300)
+STEP_SECONDS = Histogram("agent_step_seconds", "Thời gian một bước của graph CV -> Job", ["node"], buckets=_BUCKETS)
+RUNS = Counter("agent_runs_total", "Lượt CV -> Job đã kết thúc", ["status"])
+RUN_SECONDS = Histogram("agent_run_seconds", "Thời gian máy xử lý trọn lượt (không tính lúc người dùng sửa hồ sơ)",
+                        buckets=_BUCKETS)
+
+
+def _finished(run: Dict[str, Any]) -> None:
+    RUNS.labels(run["status"]).inc()
+    if run.get("seconds") is not None:
+        RUN_SECONDS.observe(run["seconds"])
+    _save(run)
 
 
 def _save(run: Dict[str, Any]) -> None:
@@ -96,7 +113,7 @@ def _fail(run: Dict[str, Any], e: Exception) -> None:
         if s["status"] in ("running", "waiting"):
             s["status"] = "error"
     run["seconds"] = round(time.time() - run["started_at"], 1)
-    _save(run)
+    _finished(run)
 
 
 def _stream(run: Dict[str, Any], payload) -> Optional[Dict[str, Any]]:
@@ -108,6 +125,7 @@ def _stream(run: Dict[str, Any], payload) -> Optional[Dict[str, Any]]:
             if node == "__interrupt__":
                 return out[0].value
             _mark(run, node, time.perf_counter() - t)
+            STEP_SECONDS.labels(node).observe(time.perf_counter() - t)
         t = time.perf_counter()
     return None
 
@@ -128,7 +146,7 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
             if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
                 run["result"], run["status"] = _result(_state(run_id)), "done"
                 run["seconds"] = round(time.time() - run["started_at"], 1)
-                _save(run)
+                _finished(run)
                 return
             r = _result(_state(run_id))
             run["profile"] = {"cv": pause["cv"], "cv_meta": pause.get("cv_meta") or {}, "integrity": r["integrity"],
@@ -188,7 +206,7 @@ def _continue(run_id: str, edits: Dict[str, Any]) -> None:
             run["status"] = "done"
             # thời gian máy xử lý, không tính lúc người dùng đọc / sửa hồ sơ
             run["seconds"] = round(time.time() - run["started_at"] - float(edits.get("_seconds") or 0), 1)
-            _save(run)
+            _finished(run)
         except Exception as e:
             _fail(run, e)
 

@@ -13,6 +13,7 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
   GET  /api/suggest/check?items=a|b       kỹ năng có trong tin tuyển dụng không, cách viết chuẩn / gợi ý sửa
   GET  /api/suggest/related-skills?title= kỹ năng hay đi kèm chức danh
   GET  /api/health          trạng thái, có lượt nào đang chạy không
+  GET  /metrics             số đo cho Prometheus (thời gian từng bước agent, số lượt theo kết quả)
   GET  /admin               trang admin; API /api/admin/* (header X-Admin-Token = biến môi trường ADMIN_TOKEN):
                             overview (giám sát), jobs (tìm / xem / thêm / xoá), tasks (nhúng job thiếu vector,
                             trích sẵn kỹ năng), models/cv-parser (đổi model đọc CV)
@@ -28,8 +29,9 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
@@ -65,6 +67,11 @@ def _warm_up():
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/api/health")

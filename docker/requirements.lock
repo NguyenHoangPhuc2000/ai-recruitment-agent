@@ -66,6 +66,7 @@ pdfminer-six==20260107
 pdfplumber==0.11.10
 pillow==12.3.0
 portalocker==3.2.0
+prometheus_client==0.26.0
 propcache==0.5.2
 protobuf==7.35.0
 psutil==7.1.0
@@ -85,6 +86,7 @@ python-multipart==0.0.29
 pytz==2026.2
 pyyaml==6.0.3
 qdrant-client==1.19.0
+rapidfuzz==3.14.5
 rapidocr-onnxruntime==1.4.4
 regex==2026.5.9
 requests==2.34.2

@@ -161,6 +161,10 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     assert client.post(f"/api/runs/{rid}/career-advice").json()["text"] == "career ok"
     assert calls == ["explain", "career"], "kết quả LLM phải được cache"
 
+    m = client.get("/metrics")
+    assert m.status_code == 200 and m.headers["content-type"].startswith("text/plain")
+    assert 'agent_runs_total{status="done"}' in m.text and 'agent_step_seconds_count{node="parse_cv"}' in m.text
+
     # khởi động lại server: lượt đọc lại từ đĩa, cache còn
     runs._runs.clear()
     again = client.get(f"/api/runs/{rid}").json()

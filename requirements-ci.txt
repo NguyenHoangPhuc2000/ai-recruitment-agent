@@ -1,0 +1,11 @@
+# Chỉ các gói tests/ cần (API web chạy với agent / DB giả) — CI không cài torch, model, Postgres.
+fastapi>=0.111.0
+uvicorn>=0.30.0
+python-multipart>=0.0.29
+httpx>=0.27.0
+requests>=2.31.0
+python-dotenv>=1.0.0
+langgraph>=0.2.0
+rapidfuzz>=3.0
+prometheus-client>=0.20
+pytest>=8.0
