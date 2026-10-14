@@ -49,12 +49,12 @@ MODELS = {
 }
 
 
-SUPPLEMENT = OUT / "fit_labels_supplement_emb.csv"  # nhãn bổ sung cho cặp chưa nhãn trong top-10 (--write-supplement)
 
 
 def load_labels() -> Dict[tuple, int]:
     labels = {}
-    for f in [*LABEL_FILES, SUPPLEMENT]:
+    # + nhãn bổ sung cho cặp chưa nhãn trong top-10 (trang --write-supplement), vd fit_labels_supplement4.csv
+    for f in [*LABEL_FILES, *sorted(OUT.glob("fit_labels_supplement*.csv"))]:
         if f.exists():
             labels.update(read_labels(f))
     return labels
@@ -242,7 +242,10 @@ def main():
 
         byid = {j["job_id"]: {**j, "company": "", "experience": ""} for j in jobs}
         runs = [{"cv_id": c, "jobs": [byid[j] for j in r[c]]} for m, r in rankings.items() for c in cv_ids]
-        write_supplement(runs, labels, cvs, 10, OUT, a.seed)
+        if any((r["cv_id"], j["job_id"]) not in labels for r in runs for j in r["jobs"]):
+            write_supplement(runs, labels, cvs, 10, OUT, a.seed)
+        else:  # không ghi đè trang gán nhãn cũ bằng trang rỗng
+            print("Mọi cặp trong top-10 đã có nhãn — giữ nguyên labeling_supplement.html")
 
 
 if __name__ == "__main__":
