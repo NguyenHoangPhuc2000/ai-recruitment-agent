@@ -106,9 +106,13 @@ def ensure_collection(qc, name: str, recreate: bool = False) -> None:
         return
     qc.create_collection(
         name,
-        vectors_config={"dense": m.VectorParams(size=DENSE_DIM, distance=m.Distance.COSINE,
+        # máy 8 GB RAM chạy chung Ollama + agent: vector gốc trên đĩa, int8 trong RAM (Qdrant 808 -> 294 MB; điểm
+        # cosine lệch ~0,002, top-5 cùng tập — đo 2026-10-14). Bỏ on_disk/quantization nếu RAM dư.
+        vectors_config={"dense": m.VectorParams(size=DENSE_DIM, distance=m.Distance.COSINE, on_disk=True,
                                                  hnsw_config=m.HnswConfigDiff(m=16, ef_construct=128))},
-        sparse_vectors_config={"sparse": m.SparseVectorParams(modifier=None)},
+        sparse_vectors_config={"sparse": m.SparseVectorParams(modifier=None, index=m.SparseIndexParams(on_disk=True))},
+        quantization_config=m.ScalarQuantization(scalar=m.ScalarQuantizationConfig(
+            type=m.ScalarType.INT8, quantile=0.99, always_ram=True)),
     )
     for field, kind in (("job_id", m.PayloadSchemaType.KEYWORD), ("section", m.PayloadSchemaType.KEYWORD),
                         ("market", m.PayloadSchemaType.KEYWORD), ("lang", m.PayloadSchemaType.KEYWORD),
@@ -294,6 +298,8 @@ def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) 
 
     cols = "job_id, title, company, experience, description, location, salary, source, lang, date_posted"
     conn = get_db_connection()
+    if not conn:
+        raise ConnectionError("Postgres không kết nối được (get_db_connection trả None)")
     try:
         with conn.cursor() as cur:
             if ids is not None:
