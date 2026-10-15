@@ -50,6 +50,9 @@ load_dotenv(_SRC.parent / ".env")  # ADMIN_TOKEN, DB_* (Docker truyền qua env_
 
 from web import admin, runs, suggest  # noqa: E402
 
+sys.path.insert(1, str(_SRC / "embeddings"))  # job_sections (chỉ re, không nạp model)
+from job_sections import EDU_LEVELS, EMPLOYMENT_TYPES, WORK_MODES  # noqa: E402
+
 ALLOWED = {".pdf", ".docx", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 10 * 1024 * 1024
 STATIC = _SRC / "web" / "static"
@@ -81,12 +84,19 @@ def health():
 
 @app.post("/api/runs", status_code=202)
 async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form(""), lang: str = Form(""),
-                     level: str = Form(""), max_age_days: int = Form(0)):
+                     level: str = Form(""), max_age_days: int = Form(0), employment_type: str = Form(""),
+                     work_mode: str = Form(""), education: str = Form(""), has_salary: bool = Form(False)):
     """Bộ lọc (tuỳ chọn): market vn = tin mới crawl ITviec / VietnamWorks, intl = LinkedIn; lang vi | en;
-    level = cấp độ; max_age_days = tin đăng trong N ngày (chỉ job crawl có ngày đăng)."""
-    if market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS)             or not 0 <= max_age_days <= 365:
+    level = cấp độ; max_age_days = tin đăng trong N ngày (chỉ job crawl có ngày đăng).
+    Metadata trích từ JD (job_sections): employment_type, work_mode (chỉ tin ghi rõ); education = bằng cao nhất của
+    ứng viên (ẩn tin đòi bằng cao hơn, giữ tin không ghi bằng); has_salary = chỉ tin có ghi lương."""
+    if (market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS)
+            or not 0 <= max_age_days <= 365 or (employment_type and employment_type not in EMPLOYMENT_TYPES)
+            or (work_mode and work_mode not in WORK_MODES) or (education and education not in EDU_LEVELS)):
         raise HTTPException(422, "Bộ lọc không hợp lệ.")
-    filters = {k: v for k, v in {"market": market, "lang": lang, "level": level, "max_age_days": max_age_days}.items() if v}
+    filters = {k: v for k, v in {"market": market, "lang": lang, "level": level, "max_age_days": max_age_days,
+                                 "employment_type": employment_type, "work_mode": work_mode, "education": education,
+                                 "has_salary": has_salary}.items() if v}
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
         raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG hoặc JPG (file đang là '{ext or 'không rõ'}').")

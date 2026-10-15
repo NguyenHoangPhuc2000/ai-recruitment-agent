@@ -28,6 +28,11 @@ fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
 ["dragleave", "drop"].forEach((ev) => form.addEventListener(ev, (e) => { e.preventDefault(); form.classList.remove("dragging"); }));
 form.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
 
+const EMP_VN = { "full-time": "toàn thời gian", "part-time": "bán thời gian", contract: "hợp đồng", temporary: "tạm thời",
+  internship: "thực tập", "per-diem": "theo ngày" };
+const MODE_VN = { remote: "làm từ xa", hybrid: "làm kết hợp", onsite: "tại văn phòng" };
+const EDU_VN = { "high school": "trung học", associate: "cao đẳng", bachelor: "đại học", master: "thạc sĩ", phd: "tiến sĩ" };
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const file = fileInput.files[0];
@@ -36,7 +41,8 @@ form.addEventListener("submit", async (e) => {
   submit.textContent = "Đang gửi CV…";
   const body = new FormData();
   body.append("file", file);
-  for (const name of ["market", "lang", "level", "max_age_days"]) body.append(name, form.elements[name].value);
+  for (const name of ["market", "lang", "level", "max_age_days", "employment_type", "work_mode", "education"]) body.append(name, form.elements[name].value);
+  if (form.elements.has_salary.checked) body.append("has_salary", "true");
   try {
     const res = await fetch("/api/runs", { method: "POST", body });
     const data = await res.json();
@@ -430,7 +436,11 @@ function renderResult(run) {
   const F = run.filters || {};
   const fdesc = [F.market === "vn" ? "tin tại Việt Nam" : F.market === "intl" ? "tin quốc tế" : "",
                  F.lang === "vi" ? "tin tiếng Việt" : F.lang === "en" ? "tin tiếng Anh" : "",
-                 F.level ? `cấp ${F.level}` : "", F.max_age_days ? `đăng trong ${F.max_age_days} ngày` : ""].filter(Boolean);
+                 F.level ? `cấp ${F.level}` : "", F.max_age_days ? `đăng trong ${F.max_age_days} ngày` : "",
+                 F.employment_type ? `loại việc ${EMP_VN[F.employment_type] || F.employment_type}` : "",
+                 F.work_mode ? (MODE_VN[F.work_mode] || F.work_mode) : "",
+                 F.education ? `không đòi bằng cao hơn ${EDU_VN[F.education] || F.education}` : "",
+                 F.has_salary ? "có ghi lương" : ""].filter(Boolean);
   $("run-meta").textContent = (fdesc.length ? `Bộ lọc: ${fdesc.join(", ")}. ` : "") + `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
     + "Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.";
   $("run-meta").hidden = false;

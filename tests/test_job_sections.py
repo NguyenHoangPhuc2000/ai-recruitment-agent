@@ -63,3 +63,28 @@ def test_extract_metadata_rules(desc, field, exp):
 def test_salary_k_suffix_and_vnd_column():
     assert extract_metadata("Job", "Pay range $100-$110k per year.")["salary"]["min"] == 100000
     assert parse_salary_column("3.000.000 per month")["currency"] == "VND"
+
+
+@pytest.mark.parametrize("desc,exp", [
+    ("Requirements: The REM must possess a minimum of one of the following: 4 year engineering degree with a minimum "
+     "of 5 years of experience. Science degree with a minimum of 8 years. Non-degreed with a minimum of 12 years.", 5),
+    ("Requirements: We have been a leader in engineering for more than 30 years. 2 years of experience required.", 2),
+    ("Requirements: High school diploma and one year of prior related work experience required.", 1),
+    ("Requirements: Admitted in good standing.3-5 years of legal experience, preferably at a law firm.", 3),
+    ("Requirements: Minimum 1-2 years AV experience preferred.", None),
+    ("Requirements: Có tối thiểu 2 - 4 năm kinh nghiệm BA, ưu tiên ứng viên biết SQL. Team building 1 lần/ 1 năm.", 2),
+])
+def test_years_rules_v2(desc, exp):
+    assert extract_metadata("Job", desc)["years_required"] == exp
+
+
+def test_meta_matches_same_meaning_as_qdrant_filter():
+    from job_sections import meta_matches
+
+    job = {"employment_type": "contract", "work_mode": None, "education": "master", "salary_currency": "USD"}
+    assert meta_matches(job, {"employment_type": "contract", "has_salary": True})
+    assert not meta_matches(job, {"work_mode": "remote"})            # không ghi chế độ -> không qua
+    assert not meta_matches(job, {"education": "bachelor"})          # job đòi thạc sĩ > đại học
+    assert meta_matches(job, {"education": "phd"})
+    assert meta_matches({"education": None}, {"education": "high school"})  # không ghi bằng -> giữ
+    assert not meta_matches({}, {"has_salary": True})

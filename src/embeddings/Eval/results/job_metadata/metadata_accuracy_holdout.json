@@ -21,10 +21,10 @@
    "years_required": {
     "n_pred": 19,
     "n_gold": 19,
-    "tp": 18,
-    "precision": 0.9473684210526315,
-    "recall": 0.9473684210526315,
-    "f1": 0.9473684210526315
+    "tp": 19,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
    },
    "education": {
     "n_pred": 17,
@@ -63,10 +63,10 @@
    "years_required": {
     "n_pred": 8,
     "n_gold": 8,
-    "tp": 7,
-    "precision": 0.875,
-    "recall": 0.875,
-    "f1": 0.875
+    "tp": 8,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
    },
    "education": {
     "n_pred": 8,
@@ -135,20 +135,6 @@
    "field": "education",
    "pred": null,
    "gold": "associate"
-  },
-  {
-   "job_id": "3901984739",
-   "title": "GIS Engineer",
-   "field": "years_required",
-   "pred": 5.0,
-   "gold": null
-  },
-  {
-   "job_id": "3884992282",
-   "title": "Sr. Manager Solutions Architecture - Generative AI, AWS Startups",
-   "field": "years_required",
-   "pred": null,
-   "gold": 5.0
   },
   {
    "job_id": "3884992282",

@@ -19,12 +19,12 @@
     "f1": 0.8627450980392156
    },
    "years_required": {
-    "n_pred": 55,
+    "n_pred": 61,
     "n_gold": 59,
-    "tp": 47,
-    "precision": 0.8545454545454545,
-    "recall": 0.7966101694915254,
-    "f1": 0.8245614035087718
+    "tp": 53,
+    "precision": 0.8688524590163934,
+    "recall": 0.8983050847457628,
+    "f1": 0.8833333333333333
    },
    "education": {
     "n_pred": 60,
@@ -61,12 +61,12 @@
     "f1": 0.8571428571428571
    },
    "years_required": {
-    "n_pred": 25,
+    "n_pred": 31,
     "n_gold": 29,
-    "tp": 18,
-    "precision": 0.72,
-    "recall": 0.6206896551724138,
-    "f1": 0.6666666666666666
+    "tp": 23,
+    "precision": 0.7419354838709677,
+    "recall": 0.7931034482758621,
+    "f1": 0.7666666666666667
    },
    "education": {
     "n_pred": 34,
@@ -105,10 +105,10 @@
    "years_required": {
     "n_pred": 30,
     "n_gold": 30,
-    "tp": 29,
-    "precision": 0.9666666666666667,
-    "recall": 0.9666666666666667,
-    "f1": 0.9666666666666667
+    "tp": 30,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
    },
    "education": {
     "n_pred": 26,
@@ -144,32 +144,11 @@
    "gold": "full-time"
   },
   {
-   "job_id": "3904362744",
-   "title": "Resource Efficiency Manager - 1898182",
-   "field": "years_required",
-   "pred": 12.0,
-   "gold": 5.0
-  },
-  {
    "job_id": "3902396749",
    "title": "Lead DevOps Automation Engineer",
    "field": "employment_type",
    "pred": null,
    "gold": "contract"
-  },
-  {
-   "job_id": "3903826926",
-   "title": "Account Executive",
-   "field": "years_required",
-   "pred": 25.0,
-   "gold": null
-  },
-  {
-   "job_id": "3902753830",
-   "title": "Engineering Technician",
-   "field": "years_required",
-   "pred": null,
-   "gold": 1.0
   },
   {
    "job_id": "3900952431",
@@ -179,17 +158,17 @@
    "gold": "bachelor"
   },
   {
-   "job_id": "3905881363",
-   "title": "Corporate Counsel",
+   "job_id": "3904987784",
+   "title": "Junior Java Developer",
    "field": "years_required",
-   "pred": 5.0,
-   "gold": 3.0
+   "pred": 1.0,
+   "gold": null
   },
   {
    "job_id": "3902821819",
    "title": "Bilingual Healthcare CSR (Spanish/English - Remote/WFH/EST)",
    "field": "years_required",
-   "pred": null,
+   "pred": 2.0,
    "gold": 1.0
   },
   {
@@ -200,18 +179,18 @@
    "gold": null
   },
   {
-   "job_id": "3905376332",
-   "title": "Assembler / Tester 2 (Laminations)",
-   "field": "years_required",
-   "pred": null,
-   "gold": 1.0
-  },
-  {
    "job_id": "3901936308",
    "title": "Become a State Farm Agent - Assignment of existing customer base/Book of Business ",
    "field": "employment_type",
    "pred": null,
    "gold": "contract"
+  },
+  {
+   "job_id": "3894571546",
+   "title": "Cannabis Sales Support",
+   "field": "years_required",
+   "pred": 1.0,
+   "gold": null
   },
   {
    "job_id": "3905295207",
@@ -224,7 +203,7 @@
    "job_id": "3901939422",
    "title": "Sr. E &I Engineering Design tech 2443)",
    "field": "years_required",
-   "pred": null,
+   "pred": 5.0,
    "gold": 10.0
   },
   {
@@ -254,18 +233,18 @@
    }
   },
   {
-   "job_id": "3898174407",
-   "title": "Quality Lab Analyst – Sensory Lab",
-   "field": "years_required",
-   "pred": 2.0,
-   "gold": null
-  },
-  {
    "job_id": "3906252821",
    "title": "Transporter (40 hours/week on 2nd Shift)",
    "field": "employment_type",
    "pred": null,
    "gold": "full-time"
+  },
+  {
+   "job_id": "3906252821",
+   "title": "Transporter (40 hours/week on 2nd Shift)",
+   "field": "years_required",
+   "pred": 18.0,
+   "gold": null
   },
   {
    "job_id": "3904002252",
@@ -278,14 +257,14 @@
    "job_id": "3903816599",
    "title": "Process Control Technician II Metals Lab 2nd Shift",
    "field": "years_required",
-   "pred": null,
+   "pred": 2.0,
    "gold": 1.0
   },
   {
    "job_id": "3901380023",
    "title": "Associate Director, Marketing and Engagement",
    "field": "years_required",
-   "pred": null,
+   "pred": 5.0,
    "gold": 3.0
   },
   {
@@ -356,13 +335,6 @@
    "gold": "bachelor"
   },
   {
-   "job_id": "3906233218",
-   "title": "Audio Visual Helpdesk Support Agent (Bilingual)",
-   "field": "years_required",
-   "pred": 1.0,
-   "gold": null
-  },
-  {
    "job_id": "3886880767",
    "title": "Outside Sales Representative (Entry Level)",
    "field": "employment_type",
@@ -391,25 +363,11 @@
    "gold": null
   },
   {
-   "job_id": "3887876746",
-   "title": "EE-Project and Launch Manager",
-   "field": "years_required",
-   "pred": 30.0,
-   "gold": 2.0
-  },
-  {
    "job_id": "3884440724",
    "title": "Summer Camp Director ",
    "field": "work_mode",
    "pred": null,
    "gold": "onsite"
-  },
-  {
-   "job_id": "itviec-java-developer-spring-oop-up-to-2000-techcom-securities-1036",
-   "title": "Java Developer Spring, OOP Up to 2000",
-   "field": "years_required",
-   "pred": 1.0,
-   "gold": null
   },
   {
    "job_id": "itviec-data-leader-mymind-5956",
@@ -431,13 +389,6 @@
    "field": "work_mode",
    "pred": null,
    "gold": "onsite"
-  },
-  {
-   "job_id": "itviec-core-trading-system-specialist-oracle-sql-power-bi-shs-chung-khoan-sai-gon-ha-noi-5920",
-   "title": "Core Trading System Specialist Oracle, SQL, Power BI",
-   "field": "years_required",
-   "pred": null,
-   "gold": 5.0
   },
   {
    "job_id": "itviec-servicenow-javascript-fresher-dxc-vietnam-4352",

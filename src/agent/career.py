@@ -85,13 +85,15 @@ def _base_title(title: str) -> str:
 
 
 def jobs_at_level(query: str, level: str, k: int = PATH_POOL, filters: Optional[Dict] = None) -> List[Dict]:
-    """Tin ở cấp `level` gần CV nhất, trong phạm vi bộ lọc của người dùng (market / lang). Cùng Qdrant collection
+    """Tin ở cấp `level` gần CV nhất, trong phạm vi bộ lọc của người dùng (market / lang / metadata). Cùng Qdrant collection
     "jobs" + hybrid dense/sparse như retrieve_jobs (payload "experience" đã index). Cùng query với retrieve_jobs
     (trừ khi đã đổi sang profile) -> vector lấy từ cache encode_query."""
     _ensure_paths()
     from qdrant_jobs import hybrid_search
 
-    f = {k2: v for k2, v in (filters or {}).items() if k2 in ("market", "lang")}
+    # giữ phạm vi + metadata người dùng chọn (remote, loại việc...); bỏ level (thay bằng cấp tiếp theo) và ngày đăng
+    f = {k2: v for k2, v in (filters or {}).items()
+         if k2 in ("market", "lang", "employment_type", "work_mode", "education", "has_salary")}
     return hybrid_search(query, k=k, filters={**f, "level": level})
 
 

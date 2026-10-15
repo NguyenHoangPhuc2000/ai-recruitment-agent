@@ -93,7 +93,8 @@ def test_upload_rejects_bad_file(client, monkeypatch, name, data, code):
 
 
 @pytest.mark.parametrize("form", [{"market": "us"}, {"lang": "fr"}, {"level": "Boss"}, {"max_age_days": "400"},
-                                  {"max_age_days": "-1"}])
+                                  {"max_age_days": "-1"}, {"employment_type": "gig"}, {"work_mode": "moon"},
+                                  {"education": "doctor"}])
 def test_upload_rejects_bad_filters(client, form):
     assert client.post("/api/runs", files={"file": PDF}, data=form).status_code == 422
 
@@ -284,3 +285,14 @@ def test_admin_validation(client, monkeypatch):
     assert client.post("/api/admin/jobs", json={**job, "description": "ngắn"}, headers=h).status_code == 422
     assert client.post("/api/admin/tasks/rm-rf", json={}, headers=h).status_code == 404
     assert client.post("/api/admin/tasks/crawl", json={"limit": 0}, headers=h).status_code == 422
+
+
+def test_upload_passes_metadata_filters(client, monkeypatch):
+    from web import runs
+
+    seen = {}
+    monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters: seen.update(f=filters) or "abc123")
+    r = client.post("/api/runs", files={"file": PDF}, data={"employment_type": "contract", "work_mode": "remote",
+                                                           "education": "bachelor", "has_salary": "true"})
+    assert r.status_code == 202
+    assert seen["f"] == {"employment_type": "contract", "work_mode": "remote", "education": "bachelor", "has_salary": True}

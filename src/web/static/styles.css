@@ -129,6 +129,10 @@ button, input { font: inherit; color: inherit; }
 .filters { margin: 16px 0 0; padding: 0; border: 0; display: grid; gap: 10px; }
 .filters legend { font-weight: 600; font-size: var(--step--1); padding: 0; margin-bottom: 4px; }
 .filters select { width: 100%; }
+.filters .field-check { display: flex; align-items: center; gap: 8px; font-size: var(--step--1); }
+.filters .field-check > span { font-weight: 400; }
+.filters .field-check input { width: 18px; height: 18px; margin: 0; }
+.field-hint { margin: 0; font-size: var(--step--1); color: var(--ink-2); }
 
 /* ---------- Kiểm tra hồ sơ (human-in-the-loop) ---------- */
 .review { margin-top: 32px; display: grid; gap: 16px; }

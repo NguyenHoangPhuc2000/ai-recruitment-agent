@@ -132,7 +132,15 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
         if jobs is None:
             from search import weighted_hybrid_search_top_k
 
-            jobs = weighted_hybrid_search_top_k(query, k=fetch, raise_errors=True, filters=state.get("filters"))
+            from job_sections import META_FILTER_KEYS, extract_metadata, meta_matches
+
+            f = state.get("filters") or {}
+            if any(f.get(key) for key in META_FILTER_KEYS):
+                # Postgres không có cột metadata (chỉ payload Qdrant có): lấy rộng hơn, tính metadata tại chỗ rồi lọc
+                jobs = [j for j in weighted_hybrid_search_top_k(query, k=5 * fetch, raise_errors=True, filters=f)
+                        if meta_matches(extract_metadata(j.get("title") or "", j.get("description") or ""), f)][:fetch]
+            else:
+                jobs = weighted_hybrid_search_top_k(query, k=fetch, raise_errors=True, filters=f)
     except Exception as e:
         return {"retrieved_jobs": [], "retrieve_status": "error", "retrieve_attempts": attempts,
                 "execution_logs": _log(state, f"search.py lỗi ({strategy}): {type(e).__name__}: {e}")}

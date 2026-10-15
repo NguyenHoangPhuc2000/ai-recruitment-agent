@@ -121,7 +121,7 @@ def chunk_job(title: str, description: str, mode: str = "section") -> List[Dict]
 # --------------------------------------------------------------------------
 # Phiên bản luật metadata, ghi vào payload Qdrant ("meta_version"). ĐỔI luật bên dưới -> tăng giá trị này, rồi chạy
 # `python -m embeddings.qdrant_jobs refresh-meta` (hoặc nút trên /admin) để job đã nạp nhận metadata mới (không nhúng lại).
-META_VERSION = "2026-10-15"
+META_VERSION = "2026-10-15.2"
 
 # Sửa 2026-10-15 theo lỗi đo trên 100 JD gán tay (eval_job_metadata), kiểm lại trên 30 JD holdout gán trước khi sửa:
 # từ khoá trơn bắt nhầm câu khác nghĩa ("contract negotiation", "remote locations", "hybrid of a writer", "Scrum Master")
@@ -187,15 +187,30 @@ _VND_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:-|–|đến)\s*(\d+(?:[.,]\d+)?)\
 _USD_RANGE_RE = re.compile(r"(?:upto|up to|tới)?\s*(\d[\d,]*)\s*(?:-|–)\s*(\d[\d,]*)\s*(?:usd|\$)", re.IGNORECASE)
 _USD_UPTO_RE = re.compile(r"(?:upto|up to|tới|đến)\s*(\d[\d,]*)\s*(?:usd|\$)", re.IGNORECASE)  # "Lương Up To 800$"
 # Số năm: bỏ tuổi ("18 years of age"), loại bằng ("2-year degree"), số thập phân ("1.5 năm" trước đây ra 5)
-_YEARS_RE = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]5)?)\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|năm)\b"
+_YEARS_RE = re.compile(r"(?<![\d,])(?<!\d\.)(\d{1,2}(?:[.,]5)?)\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|năm)\b"
                        r"(?![\s'’]*(?:of\s+age|old|age))"
-                       r"(?![\s-]*(?:college\s+|technical\s+|university\s+|trade\s+)?(?:degree|program|diploma|college))",
+                       r"(?![\s-]*(?:[a-z]+\s+){0,2}(?:degree|program|diploma|college))",  # "4 year engineering degree"
                        re.IGNORECASE)
 _MONTHS_RE = re.compile(r"(?:kinh nghiệm|experience)[^.\n]{0,20}?(?<!\d)(\d{1,2})\s*(?:tháng|months?)\b|"
                         r"(?<!\d)(\d{1,2})\s*(?:tháng|months?)\s*(?:of\s+)?(?:kinh nghiệm|experience)", re.IGNORECASE)
 _SUB_REQ = re.compile(r"(?:including|of which|with at least|trong đó|in which)\s*(?:(?:at least|ít nhất|tối thiểu)\s*)?$",
                       re.IGNORECASE)
-_ALT = re.compile(r"\bor\b|hoặc", re.IGNORECASE)
+_OR_RE = re.compile(r"\bor\b|hoặc", re.IGNORECASE)
+_WORD_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+_WORD_YEARS_RE = re.compile(rf"\b({'|'.join(_WORD_NUM)})\s*(?:\(\d+\)\s*)?\+?\s*(?:years?)\b(?![\s'’]*(?:of\s+age|old))",
+                            re.IGNORECASE)
+# "one of the following: ... 5 years ... 8 years ... 12 years" = danh sách phương án dù không có chữ "or"
+_ONE_OF_RE = re.compile(r"one of the following|any of the following|either of the following|một trong (?:các|những)",
+                        re.IGNORECASE)
+# tuổi / lịch sử công ty ("for more than 30 years", "company with over 25 years", "10 years in a row") và tần suất
+# ("1 lần / 1 năm") không phải yêu cầu kinh nghiệm
+_YEARS_CTX_BEFORE = re.compile(r"(?:\bfor (?:over |more than |nearly |almost )?|\bcompany\b[^.]{0,20}|\bfounded\b[^.]{0,20}|"
+                               r"\b(?:has|have) been\b[^.]{0,30}|/\s*|\blần\s*/?\s*|\bper\s+|\bmỗi\s+|\bevery\s+)$",
+                               re.IGNORECASE)
+_YEARS_CTX_AFTER = re.compile(r"^[^.;]{0,25}\bin a row\b", re.IGNORECASE)
+# "1-2 years ... preferred" là không bắt buộc; nhưng "3-5 years, preferably at a law firm", "2 năm, ưu tiên ..." thì vẫn
+# bắt buộc -> chỉ xét cụm ngay sau số năm (tới dấu phẩy / ngoặc) và phần trước số trong CÙNG câu
+_YEARS_PREF = re.compile(r"\b(?:preferred|a plus|nice to have)\b|lợi thế|điểm cộng", re.IGNORECASE)
 
 
 def _num(s: str) -> float:
@@ -291,13 +306,27 @@ def _education(req: str) -> Optional[str]:
 def _years(req: str) -> Optional[float]:
     """Số năm tối thiểu: bỏ yêu cầu phụ ("5+ years, including 3+ years supervision" -> 5); các số nối bằng "or / hoặc"
     là phương án thay thế -> lấy nhỏ nhất trong nhóm; các nhóm cùng phải đạt -> lấy lớn nhất."""
-    hits = [(m.start(), float(m.group(1).replace(",", "."))) for m in _YEARS_RE.finditer(req)]
-    hits += [(m.start(), int(m.group(1) or m.group(2)) / 12) for m in _MONTHS_RE.finditer(req)]
-    hits = sorted((p, y) for p, y in hits if 0 < y <= 30 and not _SUB_REQ.search(req[max(0, p - 40):p]))
+    hits = [(m.start(), m.end(), float(m.group(1).replace(",", "."))) for m in _YEARS_RE.finditer(req)]
+    hits += [(m.start(), m.end(), float(_WORD_NUM[m.group(1).lower()])) for m in _WORD_YEARS_RE.finditer(req)]
+    hits += [(m.start(), m.end(), int(m.group(1) or m.group(2)) / 12) for m in _MONTHS_RE.finditer(req)]
+
+    def keep(p: int, e: int, y: float) -> bool:
+        before, after = req[max(0, p - 40):p], req[e:e + 80]
+        clause = re.split(r"[.;,(\n]", after, maxsplit=1)[0]
+        same_sent = re.split(r"[.;\n]", before)[-1][-25:]
+        return (0 < y <= 30 and not _SUB_REQ.search(before) and not _YEARS_CTX_BEFORE.search(before)
+                and not _YEARS_CTX_AFTER.search(after) and not _YEARS_PREF.search(clause)
+                and not _YEARS_PREF.search(same_sent))
+
+    hits = sorted((p, y) for p, e, y in hits if keep(p, e, y))
+    one_of = _ONE_OF_RE.search(req)
+    if one_of:  # mọi số sau "one of the following" là phương án thay thế của nhau
+        alt = [y for p, y in hits if p > one_of.start()]
+        hits = [(p, y) for p, y in hits if p <= one_of.start()] + ([(one_of.start(), min(alt))] if alt else [])
     groups: List[List[float]] = []
     for i, (p, y) in enumerate(hits):
         between = req[hits[i - 1][0]:p] if i else ""
-        if groups and len(between) < 300 and _ALT.search(between):
+        if groups and len(between) < 300 and _OR_RE.search(between):
             groups[-1].append(y)
         else:
             groups.append([y])
@@ -317,9 +346,39 @@ def extract_metadata(title: str, description: str, sections: Optional[List[Tuple
         "employment_type": (_first(_EMP_TITLE, title) or _first(_EMP_BODY, f"{by.get('benefits', '')} {by.get('summary', '')}")
                             or _first(_EMP_BODY, full)),
         "work_mode": _first(_MODE, f"{title} {by.get('summary', '')} {by.get('benefits', '')}") or _first(_MODE, full),
-        "years_required": _years(req),
+        "years_required": _years(req) or (_years(full) if req != full else None),
         "education": _education(req) or (_education(full) if req != full else None),
         "salary": extract_salary(pay_text),
         "sections": sorted({g for g, _ in sections}),
     }
     return meta
+
+
+# --------------------------------------------------------------------------
+# Bộ lọc gợi ý theo metadata (web: loại việc, chế độ làm việc, bằng cấp, có ghi lương). Qdrant lọc trên payload
+# (qdrant_jobs.qdrant_filter); pgvector (dự phòng khi Qdrant lỗi) không có các cột này -> meta_matches lọc sau.
+# --------------------------------------------------------------------------
+EMPLOYMENT_TYPES = tuple(name for name, _ in _EMP_TITLE)
+WORK_MODES = tuple(name for name, _ in _MODE)
+EDU_LEVELS = tuple(name for name, _ in _EDU)  # thấp -> cao
+META_FILTER_KEYS = ("employment_type", "work_mode", "education", "has_salary")
+
+
+def edu_allowed(max_education: str) -> Tuple[str, ...]:
+    """Bằng job được phép yêu cầu khi ứng viên có `max_education` (job không ghi bằng luôn được giữ)."""
+    return EDU_LEVELS[:EDU_LEVELS.index(max_education) + 1]
+
+
+def meta_matches(meta: Dict, filters: Optional[Dict]) -> bool:
+    """meta: payload Qdrant (salary_currency) hoặc extract_metadata (salary). Tin không ghi loại việc / chế độ làm việc
+    KHÔNG qua bộ lọc đó (lọc = chỉ tin ghi rõ); không ghi bằng cấp thì qua bộ lọc bằng cấp."""
+    f = filters or {}
+    if f.get("employment_type") and meta.get("employment_type") != f["employment_type"]:
+        return False
+    if f.get("work_mode") and meta.get("work_mode") != f["work_mode"]:
+        return False
+    if f.get("education") and meta.get("education") and meta["education"] not in edu_allowed(f["education"]):
+        return False
+    if f.get("has_salary") and not (meta.get("salary_currency") or meta.get("salary")):
+        return False
+    return True

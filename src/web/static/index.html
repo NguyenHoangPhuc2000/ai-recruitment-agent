@@ -14,7 +14,7 @@
 
   <header class="masthead">
     <h1>Việc làm hợp với CV của bạn</h1>
-    <p class="lede">Tải CV lên. Hệ thống đọc hồ sơ, tìm trong 94.440 tin tuyển dụng và cho biết với từng việc bạn đã đáp ứng yêu cầu nào, còn thiếu yêu cầu nào.</p>
+    <p class="lede">Tải CV lên. Hệ thống đọc hồ sơ, tìm trong hơn 66.000 tin tuyển dụng (đã gộp tin trùng) và cho biết với từng việc bạn đã đáp ứng yêu cầu nào, còn thiếu yêu cầu nào.</p>
   </header>
 
   <main class="layout">
@@ -49,6 +49,26 @@
           <label class="field"><span>Đăng trong</span>
             <select name="max_age_days"><option value="0">Không giới hạn</option><option value="30">30 ngày</option><option value="60">60 ngày</option><option value="90">90 ngày</option></select>
           </label>
+          <label class="field"><span>Loại việc</span>
+            <select name="employment_type">
+              <option value="">Tất cả</option><option value="full-time">Toàn thời gian</option><option value="part-time">Bán thời gian</option>
+              <option value="contract">Hợp đồng</option><option value="temporary">Tạm thời / thời vụ</option>
+              <option value="internship">Thực tập</option><option value="per-diem">Theo ngày (per diem)</option>
+            </select>
+          </label>
+          <label class="field"><span>Chế độ làm việc</span>
+            <select name="work_mode">
+              <option value="">Tất cả</option><option value="remote">Từ xa (remote)</option><option value="hybrid">Kết hợp (hybrid)</option><option value="onsite">Tại văn phòng</option>
+            </select>
+          </label>
+          <label class="field"><span>Bằng cao nhất của bạn</span>
+            <select name="education">
+              <option value="">Không lọc</option><option value="high school">Trung học</option><option value="associate">Cao đẳng</option>
+              <option value="bachelor">Đại học</option><option value="master">Thạc sĩ</option><option value="phd">Tiến sĩ</option>
+            </select>
+          </label>
+          <label class="field field-check"><input type="checkbox" name="has_salary" value="true"> <span>Chỉ tin có ghi lương</span></label>
+          <p class="field-hint">Loại việc và chế độ làm việc chỉ giữ tin ghi rõ (khoảng 1/5 số tin); lọc bằng cấp ẩn tin đòi bằng cao hơn bằng của bạn, tin không ghi bằng vẫn giữ.</p>
         </fieldset>
         <button type="submit" class="primary" id="submit" disabled>Tìm việc phù hợp</button>
         <p class="form-error" id="form-error" role="alert" hidden></p>

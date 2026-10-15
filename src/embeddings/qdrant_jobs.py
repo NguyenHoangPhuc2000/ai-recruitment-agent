@@ -120,7 +120,8 @@ def ensure_collection(qc, name: str, recreate: bool = False) -> None:
                         ("market", m.PayloadSchemaType.KEYWORD), ("lang", m.PayloadSchemaType.KEYWORD),
                         ("experience", m.PayloadSchemaType.KEYWORD), ("employment_type", m.PayloadSchemaType.KEYWORD),
                         ("work_mode", m.PayloadSchemaType.KEYWORD), ("date_posted", m.PayloadSchemaType.DATETIME),
-                        ("meta_version", m.PayloadSchemaType.KEYWORD)):
+                        ("meta_version", m.PayloadSchemaType.KEYWORD), ("education", m.PayloadSchemaType.KEYWORD),
+                        ("salary_currency", m.PayloadSchemaType.KEYWORD)):
         qc.create_payload_index(name, field, kind)
 
 
@@ -243,10 +244,11 @@ def refresh_metadata(collection: str = COLLECTION, only_stale: bool = True, batc
     from qdrant_client import models as m
 
     qc = client()
-    try:  # collection nạp trước khi có meta_version: thêm index để đếm / lọc nhanh
-        qc.create_payload_index(collection, "meta_version", m.PayloadSchemaType.KEYWORD)
-    except Exception:
-        pass
+    for field in ("meta_version", "education", "salary_currency"):  # collection nạp trước khi có các index này
+        try:
+            qc.create_payload_index(collection, field, m.PayloadSchemaType.KEYWORD)
+        except Exception:
+            pass
     flt = _stale_filter() if only_stale else None
     stats = {"points": 0, "jobs": 0, "missing_in_pg": 0, "keys_deleted": 0}
     offset = None
@@ -315,7 +317,9 @@ def search_jobs(dense_q: np.ndarray, sparse_q: Dict[int, float], k: int = 10, po
 
 
 def qdrant_filter(filters: Optional[Dict]):
-    """Bộ lọc người dùng (như search._filter_sql: market, lang, level, max_age_days) -> Filter của Qdrant."""
+    """Bộ lọc người dùng (như search._filter_sql: market, lang, level, max_age_days; thêm metadata job_sections:
+    employment_type, work_mode, education = bằng cao nhất của ứng viên, has_salary) -> Filter của Qdrant.
+    Cùng nghĩa với job_sections.meta_matches (dùng cho pgvector dự phòng)."""
     from datetime import date, timedelta
 
     from qdrant_client import models as m
@@ -334,6 +338,16 @@ def qdrant_filter(filters: Optional[Dict]):
     if f.get("max_age_days"):
         since = (date.today() - timedelta(days=int(f["max_age_days"]))).isoformat()
         must.append(m.FieldCondition(key="date_posted", range=m.DatetimeRange(gte=since)))
+    for key in ("employment_type", "work_mode"):  # chỉ tin ghi rõ
+        if f.get(key):
+            must.append(m.FieldCondition(key=key, match=m.MatchValue(value=f[key])))
+    if f.get("education"):  # job không ghi bằng, hoặc ghi bằng <= bằng của ứng viên
+        from job_sections import edu_allowed
+
+        must.append(m.Filter(should=[m.FieldCondition(key="education", match=m.MatchAny(any=list(edu_allowed(f["education"])))),
+                                     m.IsEmptyCondition(is_empty=m.PayloadField(key="education"))]))
+    if f.get("has_salary"):
+        must.append(m.Filter(must_not=[m.IsEmptyCondition(is_empty=m.PayloadField(key="salary_currency"))]))
     return m.Filter(must=must or None, should=should or None) if (must or should) else None
 
 
