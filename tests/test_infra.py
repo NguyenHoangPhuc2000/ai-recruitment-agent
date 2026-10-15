@@ -95,3 +95,41 @@ def test_llm_client_ollama_default(monkeypatch):
     payload = {"model": "m", "prompt": "p", "format": "json"}
     assert llm_client.generate(payload, 5)["response"] == "{}"
     assert sent == {"url": "http://ollama:11434/api/generate", "body": payload}
+
+
+def test_refresh_metadata_sets_and_deletes(monkeypatch):
+    """Point metadata cũ -> set_payload theo luật mới + delete_payload khoá luật mới không còn trả (vd "contract" sai)."""
+    import sys
+    from pathlib import Path
+
+    import pytest
+
+    pytest.importorskip("qdrant_client")
+    sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))
+    import qdrant_jobs
+    from job_sections import META_VERSION
+
+    class P:
+        def __init__(self, i, jid):
+            self.id, self.payload = i, {"job_id": jid}
+
+    class FakeQC:
+        ops = []
+
+        def create_payload_index(self, *a, **k):
+            pass
+
+        def scroll(self, collection, scroll_filter=None, limit=None, offset=None, **k):
+            return [P(1, "a"), P(2, "gone")], None
+
+        def batch_update_points(self, collection, ops, wait=True):
+            FakeQC.ops += ops
+
+    monkeypatch.setattr(qdrant_jobs, "client", lambda: FakeQC())
+    monkeypatch.setattr(qdrant_jobs, "_jobs_from_db", lambda ids: [
+        {"job_id": "a", "title": "Accountant", "description": "Strong contract negotiation skills.", "source": None}])
+    st = qdrant_jobs.refresh_metadata("jobs")
+    assert st == {"points": 1, "jobs": 1, "missing_in_pg": 1, "keys_deleted": st["keys_deleted"]}
+    set_op, del_op = FakeQC.ops
+    assert set_op.set_payload.points == [1] and set_op.set_payload.payload["meta_version"] == META_VERSION
+    assert "employment_type" in del_op.delete_payload.keys and "employment_type" not in set_op.set_payload.payload

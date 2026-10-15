@@ -148,11 +148,20 @@ def db_stats() -> Dict[str, Any]:
             total, emb, skills, added, itviec, vnw = cur.fetchone()
             cur.execute("SELECT experience, count(*) FROM job_postings GROUP BY 1 ORDER BY 2 DESC;")
             levels = [{"level": r[0] or "(trống)", "n": r[1]} for r in cur.fetchall()]
-        return {"total": total, "with_embedding": emb, "with_skills": skills, "added_by_admin": added,
-                "crawled": {"itviec": itviec, "vietnamworks": vnw},
-                "skills_label": skills_label(DEFAULT_MODEL), "levels": levels}
+        out = {"total": total, "with_embedding": emb, "with_skills": skills, "added_by_admin": added,
+               "crawled": {"itviec": itviec, "vietnamworks": vnw},
+               "skills_label": skills_label(DEFAULT_MODEL), "levels": levels}
     finally:
         conn.close()
+    try:  # metadata trong Qdrant theo luật cũ (job_sections.META_VERSION đổi) -> nút "Cập nhật metadata"
+        from job_sections import META_VERSION
+        from qdrant_jobs import COLLECTION, client, stale_meta_count
+
+        out["qdrant"] = {"points": client().count(COLLECTION, exact=True).count, "stale_meta": stale_meta_count(),
+                         "meta_version": META_VERSION}
+    except Exception as e:
+        out["qdrant"] = {"error": f"Qdrant: {type(e).__name__}: {e}"}
+    return out
 
 
 def models() -> Dict[str, Any]:
@@ -357,6 +366,28 @@ def start_embed_missing(limit: int) -> Dict[str, Any]:
                 else:
                     t["done"] += len(part)
             _finish(t, t["error"])
+        except Exception as e:
+            _finish(t, f"{type(e).__name__}: {e}")
+
+    threading.Thread(target=work, daemon=True).start()
+    return t
+
+
+def start_refresh_meta(batch: int) -> Dict[str, Any]:
+    """Metadata job trong Qdrant theo luật hiện tại (qdrant_jobs.refresh_metadata): chỉ point meta_version cũ,
+    set_payload từ Postgres, không nhúng lại (66k job ~ vài phút, không dùng GPU)."""
+    if _running("refresh-meta"):
+        raise RuntimeError("Đang cập nhật metadata.")
+    from job_sections import META_VERSION
+    from qdrant_jobs import refresh_metadata, stale_meta_count
+
+    t = _new_task("refresh-meta", f"Cập nhật metadata Qdrant theo luật {META_VERSION}", stale_meta_count())
+
+    def work():
+        try:
+            st = refresh_metadata(batch=max(50, batch), progress=lambda n: t.update(done=n))
+            t["failed"] = st["missing_in_pg"]
+            _finish(t, f"{st['missing_in_pg']} point không còn job trong Postgres" if st["missing_in_pg"] else None)
         except Exception as e:
             _finish(t, f"{type(e).__name__}: {e}")
 

@@ -244,7 +244,7 @@ def admin_delete_job(job_id: str):
 @app.post("/api/admin/tasks/{kind}", status_code=202, dependencies=[Depends(require_admin)])
 def admin_start_task(kind: str, req: TaskRequest):
     starters = {"embed-missing": admin.start_embed_missing, "extract-skills": admin.start_extract_skills,
-                "crawl": admin.start_crawl}
+                "crawl": admin.start_crawl, "refresh-meta": admin.start_refresh_meta}
     if kind not in starters:
         raise HTTPException(404, "Việc không tồn tại.")
     try:

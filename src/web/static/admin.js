@@ -81,7 +81,10 @@ function renderOverview(ov) {
     el("td", { textContent: x.edited == null ? "—" : (x.edited.length ? x.edited.map((f) => FIELD_VN[f] || f).join(", ") : "giữ nguyên") }))));
 
   $("vdb-line").textContent = db.error ? db.error
-    : `${vn(db.total, 0)} job, ${vn(db.with_embedding, 0)} có vector bge-m3, ${vn(db.with_skills, 0)} đã có kỹ năng (${db.skills_label}), ${vn(db.added_by_admin, 0)} job thêm từ trang này; crawl: ITviec ${vn(db.crawled?.itviec, 0)}, VietnamWorks ${vn(db.crawled?.vietnamworks, 0)}.`;
+    : `${vn(db.total, 0)} job, ${vn(db.with_embedding, 0)} có vector bge-m3, ${vn(db.with_skills, 0)} đã có kỹ năng (${db.skills_label}), ${vn(db.added_by_admin, 0)} job thêm từ trang này; crawl: ITviec ${vn(db.crawled?.itviec, 0)}, VietnamWorks ${vn(db.crawled?.vietnamworks, 0)}.`
+      + (db.qdrant?.error ? ` ${db.qdrant.error}.` : db.qdrant ? ` Qdrant: ${vn(db.qdrant.points, 0)} job, `
+        + (db.qdrant.stale_meta ? `${vn(db.qdrant.stale_meta, 0)} job metadata theo luật cũ — bấm "Cập nhật metadata".`
+          : `metadata đúng luật ${db.qdrant.meta_version}.`) : "");
   renderTasks(ov.tasks);
 
   const m = ov.models;

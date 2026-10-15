@@ -19,6 +19,8 @@ không hơn nhúng nguyên bài (whole+sparse c_nDCG@10 0,668 = whole). hybrid_s
 CHẠY nạp (từ src/, cần Postgres + Qdrant: docker compose --profile qdrant up -d vector-db):
   python -m embeddings.qdrant_jobs ingest --limit 200000 --chunk-mode whole --collection jobs --recreate  # agent
   python -m embeddings.qdrant_jobs ingest --job-ids-file <json> --collection job_chunks_eval
+  python -m embeddings.qdrant_jobs refresh-meta [--all]      # metadata theo luật hiện tại (job_sections.META_VERSION)
+                                                             # cho point đã nạp, KHÔNG nhúng lại; mặc định chỉ point cũ
 """
 
 from __future__ import annotations
@@ -117,13 +119,14 @@ def ensure_collection(qc, name: str, recreate: bool = False) -> None:
     for field, kind in (("job_id", m.PayloadSchemaType.KEYWORD), ("section", m.PayloadSchemaType.KEYWORD),
                         ("market", m.PayloadSchemaType.KEYWORD), ("lang", m.PayloadSchemaType.KEYWORD),
                         ("experience", m.PayloadSchemaType.KEYWORD), ("employment_type", m.PayloadSchemaType.KEYWORD),
-                        ("work_mode", m.PayloadSchemaType.KEYWORD), ("date_posted", m.PayloadSchemaType.DATETIME)):
+                        ("work_mode", m.PayloadSchemaType.KEYWORD), ("date_posted", m.PayloadSchemaType.DATETIME),
+                        ("meta_version", m.PayloadSchemaType.KEYWORD)):
         qc.create_payload_index(name, field, kind)
 
 
 def job_points(job: Dict, chunk_mode: str = "section"):
     """(texts, payloads) cho các đoạn của 1 job — tách mục + metadata trong một lượt."""
-    from job_sections import chunk_job, extract_metadata, parse_salary_column, split_sections
+    from job_sections import META_VERSION, chunk_job, extract_metadata, parse_salary_column, split_sections
 
     secs = split_sections(job.get("description") or "")
     meta = extract_metadata(job.get("title") or "", job.get("description") or "", secs)
@@ -131,7 +134,8 @@ def job_points(job: Dict, chunk_mode: str = "section"):
     base = {"job_id": str(job["job_id"]), "duplicates": job.get("duplicates") or [], "title": job.get("title"), "company": job.get("company"),
             "experience": job.get("experience"), "location": job.get("location"), "source": job.get("source"),
             "market": "vn" if job.get("source") in ("itviec", "vietnamworks") else "intl", "lang": job.get("lang"),
-            "date_posted": job.get("date_posted") or None, **{k: v for k, v in meta.items() if k != "salary"}}
+            "date_posted": job.get("date_posted") or None, **{k: v for k, v in meta.items() if k != "salary"},
+            "meta_version": META_VERSION}
     # VN: cột lương của trang trước; cột "Thương lượng" / "You'll love it" -> lương ghi trong mô tả (vd "17-25 triệu")
     sal = (parse_salary_column(job.get("salary")) or meta.get("salary")) if base["market"] == "vn" else meta.get("salary")
     if sal:
@@ -200,6 +204,80 @@ def ingest(jobs: Iterable[Dict], collection: str = COLLECTION, chunk_mode: str =
     if buf:
         flush()
     return stats
+
+
+# Khoá payload do luật job_sections sinh ra (job_points); refresh_metadata chỉ đụng các khoá này
+META_KEYS = ("employment_type", "work_mode", "years_required", "education", "sections", "salary_min", "salary_max",
+             "salary_currency", "salary_period", "meta_version")
+
+
+def _stale_filter():
+    from job_sections import META_VERSION
+    from qdrant_client import models as m
+
+    return m.Filter(must_not=[m.FieldCondition(key="meta_version", match=m.MatchValue(value=META_VERSION))])
+
+
+def stale_meta_count(collection: str = COLLECTION) -> int:
+    """Số point có metadata theo luật cũ (meta_version khác hoặc chưa có)."""
+    return client().count(collection, count_filter=_stale_filter(), exact=True).count
+
+
+def _retry(fn, tries: int = 4):
+    """Qdrant bận (đang tối ưu segment sau nhiều lần ghi) có thể timeout 60 s: thử lại, chờ tăng dần."""
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if i == tries - 1:
+                raise
+            print(f"[qdrant] {type(e).__name__}: {e} — thử lại sau {10 * (i + 1)} s", flush=True)
+            time.sleep(10 * (i + 1))
+
+
+def refresh_metadata(collection: str = COLLECTION, only_stale: bool = True, batch: int = 500,
+                     progress=None) -> Dict[str, int]:
+    """Tính lại metadata (job_sections) từ Postgres cho point đã nạp, ghi đè bằng set_payload — không nhúng lại.
+    Khoá luật mới không còn trả (vd "contract" bắt nhầm trước đây) bị delete_payload, không để sót giá trị cũ.
+    Point có job_id không còn trong Postgres: giữ nguyên, đếm vào missing_in_pg. progress(n_done) sau mỗi lô."""
+    from qdrant_client import models as m
+
+    qc = client()
+    try:  # collection nạp trước khi có meta_version: thêm index để đếm / lọc nhanh
+        qc.create_payload_index(collection, "meta_version", m.PayloadSchemaType.KEYWORD)
+    except Exception:
+        pass
+    flt = _stale_filter() if only_stale else None
+    stats = {"points": 0, "jobs": 0, "missing_in_pg": 0, "keys_deleted": 0}
+    offset = None
+    while True:
+        # lọc stale + phân trang theo id: point vừa cập nhật rời bộ lọc, offset (id kế tiếp) vẫn đúng
+        pts, offset = _retry(lambda: qc.scroll(collection, scroll_filter=flt, limit=batch, offset=offset,
+                                               with_payload=["job_id"], with_vectors=False))
+        by: Dict[str, List] = {}
+        for p in pts:
+            by.setdefault(str(p.payload["job_id"]), []).append(p.id)
+        jobs = {str(j["job_id"]): j for j in _jobs_from_db(list(by))} if by else {}
+        ops = []
+        for jid, pids in by.items():
+            if jid not in jobs:
+                stats["missing_in_pg"] += len(pids)
+                continue
+            meta = {k: v for k, v in job_points(jobs[jid], "whole")[1][0].items() if k in META_KEYS}
+            keep = {k: v for k, v in meta.items() if v is not None}
+            drop = [k for k in META_KEYS if k not in keep]
+            ops.append(m.SetPayloadOperation(set_payload=m.SetPayload(payload=keep, points=pids)))
+            if drop:
+                ops.append(m.DeletePayloadOperation(delete_payload=m.DeletePayload(keys=drop, points=pids)))
+                stats["keys_deleted"] += len(drop) * len(pids)
+            stats["jobs"] += 1
+            stats["points"] += len(pids)
+        if ops:
+            _retry(lambda: qc.batch_update_points(collection, ops, wait=True))  # ghi lại cùng giá trị: an toàn
+        if progress:
+            progress(stats["points"] + stats["missing_in_pg"])
+        if offset is None:
+            return stats
 
 
 def _minmax(x: Dict[str, float]) -> Dict[str, float]:
@@ -382,7 +460,20 @@ def main():
     g.add_argument("--chunk-mode", choices=("section", "window", "whole"), default="whole")
     g.add_argument("--recreate", action="store_true")
     g.add_argument("--keep-duplicates", action="store_true", help="nạp cả tin trùng (mặc định gộp trước khi nạp)")
+    r = sub.add_parser("refresh-meta", help="metadata theo luật hiện tại cho point đã nạp (không nhúng lại)")
+    r.add_argument("--collection", default=COLLECTION)
+    r.add_argument("--all", action="store_true", help="mọi point (mặc định chỉ point có meta_version cũ)")
     a = ap.parse_args()
+    import agent.nodes  # noqa: F401  (sys.path cho embeddings/: job_sections, db — chạy bằng python -m)
+
+    if a.cmd == "refresh-meta":
+        t = time.perf_counter()
+        before = stale_meta_count(a.collection)
+        st = refresh_metadata(a.collection, only_stale=not a.all,
+                              progress=lambda n: print(f"[qdrant] refresh-meta {n} point", flush=True))
+        print(json.dumps({**st, "stale_before": before, "stale_after": stale_meta_count(a.collection),
+                          "total_s": round(time.perf_counter() - t, 1)}, ensure_ascii=False))
+        return
     ids = json.load(open(a.job_ids_file, encoding="utf-8")) if a.job_ids_file else None
     jobs = _jobs_from_db(ids, a.limit)
     for j, dups in zip(jobs, _archived_duplicates([j["job_id"] for j in jobs])):
