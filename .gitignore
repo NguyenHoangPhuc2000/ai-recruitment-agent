@@ -71,3 +71,6 @@ docker/wheels/
 mlflow.db
 mlruns/
 wandb/
+
+# bundle dữ liệu chuyển máy (docker/export_bundle.sh): dump Postgres, snapshot Qdrant, model
+bundle/

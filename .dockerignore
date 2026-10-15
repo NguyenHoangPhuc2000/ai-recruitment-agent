@@ -16,3 +16,4 @@ config
 **/*.safetensors
 !docker/wheels/*.whl
 src/db/Resume
+bundle

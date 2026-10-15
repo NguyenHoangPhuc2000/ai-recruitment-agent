@@ -1,6 +1,7 @@
 # Agent gợi ý việc làm CV -> Job (FA26AI45).
-#   docker compose up -d --build      -> web http://localhost:8000
-# Cần trên máy host: Ollama đang chạy với model qwen2.5:3b (`ollama pull qwen2.5:3b`), Docker Desktop có GPU NVIDIA (WSL2).
+#   Máy mới (có thư mục bundle/ chép từ máy nhóm): bash docker/bootstrap.sh   -> web http://localhost:8000
+#   Máy đã có dữ liệu: docker compose --profile qdrant up -d  (+ --profile ollama nếu không chạy Ollama trên host)
+# LLM: Ollama trên host (mặc định) hoặc container ollama (profile ollama, bootstrap đặt DOCKER_OLLAMA_URL trong .env).
 # Model HuggingFace (bge-m3, bge-reranker-v2-m3) dùng chung cache của host (HF_CACHE) để không tải lại ~4,5 GB.
 
 services:
@@ -21,10 +22,12 @@ services:
       DB_HOST: db                  # ghi đè 127.0.0.1 của .env (chạy ngoài Docker)
       DB_PORT: "5432"
       DB_NAME: cv_matching
-      OLLAMA_URL: http://host.docker.internal:11434/api/generate
+      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434/api/generate}   # container: http://ollama:11434/api/generate
       PORT: "8000"
       QDRANT_URL: http://vector-db:6333   # agent tìm job trên Qdrant; profile qdrant chưa bật -> fallback pgvector
       REDIS_URL: redis://redis:6379/0   # cache kết quả tìm job (src/redis_cache.py); Redis tắt -> chạy không cache
+      # .env của máy dev có HF_HUB_OFFLINE=1; container cần tải bge-m3 + reranker lần đầu nếu HF_CACHE còn trống
+      HF_HUB_OFFLINE: ${DOCKER_HF_HUB_OFFLINE:-0}
       # Dùng vLLM thay Ollama (profile vllm bên dưới): LLM_BACKEND=openai, LLM_BASE_URL=http://vllm:8000
     extra_hosts:
       - "host.docker.internal:host-gateway"   # Ollama trên host
@@ -134,7 +137,27 @@ services:
               count: 1
               capabilities: [gpu]
 
+  # 7. Ollama trong Docker (máy không cài Ollama): bootstrap.sh tạo model cv2job-core từ bundle/models (GGUF).
+  #    docker compose --profile ollama up -d ollama ; app dùng khi .env có DOCKER_OLLAMA_URL=http://ollama:11434/api/generate
+  ollama:
+    image: ollama/ollama:0.5.7
+    container_name: cv2job_ollama
+    restart: unless-stopped
+    profiles: ["ollama"]
+    ports:
+      - "11435:11434"              # 11434 có thể đã bị Ollama trên host dùng
+    volumes:
+      - ollama_models:/root/.ollama   # bootstrap.sh docker cp GGUF vào đây (đọc qua bind mount Windows lỗi ENOMEM)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
 volumes:
+  ollama_models:
   pgdata:
     external: true                 # volume có sẵn dữ liệu job (tạo bởi container postgres-vector trước đây)
   qdrant_data:
