@@ -20,6 +20,10 @@ CHẠY (từ src/, cần Postgres; GPU khuyến nghị — script tạm dỡ mod
   python -m agent.Eval.eval_embedding_baseline --write-supplement      # sau khi đã chạy, tạo trang gán nhãn
 ĐẦU RA: agent/Eval/results/labeling_cv2job/embedding_baseline/{baseline.md, baseline.json, rankings.json}
 Cache vector (lớn, không commit): data/cache/emb_baseline/
+
+OpenAI Embedding (đề: "chỉ benchmark"): text-embedding-3-small chạy KHI có OPENAI_API_KEY, không thì bỏ qua (hệ thống
+chạy local, không gọi API thương mại). Cùng văn bản job / CV, cắt 1024 token (tiktoken cl100k), không tiền tố query.
+Gửi ~10,5k JD công khai + 20 CV Resume.csv (dataset công khai); ước tính ~8M token ≈ 0,16 USD.
 """
 
 from __future__ import annotations
@@ -46,7 +50,32 @@ MODELS = {
     "bge-m3": {"hf": "BAAI/bge-m3", "query": None, "batch": 8},  # None = tiền tố hệ thống (settings.embedding_instruction)
     # batch 4: batch 8 x 1024 token đỉnh 3,6 GB VRAM -> tràn sang RAM chung, 28 s/batch (GPU 4 GB); batch 4: 2,4 GB
     "qwen3-emb-0.6b": {"hf": "Qwen/Qwen3-Embedding-0.6B", "query": f"Instruct: {QWEN_TASK}\nQuery:", "batch": 4},
+    "openai-3-small": {"api": "text-embedding-3-small", "batch": 128},  # chỉ khi có OPENAI_API_KEY
 }
+
+
+def _embed_openai(model: str, texts: List[str], batch: int) -> np.ndarray:
+    import os
+
+    import requests
+    import tiktoken
+
+    tok = tiktoken.get_encoding("cl100k_base")
+    texts = [tok.decode(tok.encode(t)[:MAX_TOKENS]) or " " for t in texts]
+    out = []
+    for i in range(0, len(texts), batch):
+        for attempt in range(5):
+            r = requests.post("https://api.openai.com/v1/embeddings", timeout=120,
+                              headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
+                              json={"model": model, "input": texts[i:i + batch]})
+            if r.status_code != 429:
+                break
+            time.sleep(2 ** attempt)
+        r.raise_for_status()
+        out += [d["embedding"] for d in sorted(r.json()["data"], key=lambda d: d["index"])]
+        print(f"  [openai] {min(i + batch, len(texts))}/{len(texts)}", flush=True)
+    v = np.asarray(out, dtype=np.float32)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
 
 
 
@@ -104,12 +133,28 @@ def embed(name: str, texts: List[str], queries: List[str], tag: str) -> tuple:
     if path.exists():
         z = np.load(path)
         return z["docs"], z["queries"]
+    cfg = MODELS[name]
+    if "api" in cfg:
+        import os
+
+        if not os.getenv("OPENAI_API_KEY"):
+            print(f"[{name}] bỏ qua: chưa đặt OPENAI_API_KEY", flush=True)
+            return None
+        t = time.perf_counter()
+        docs = _embed_openai(cfg["api"], texts, cfg["batch"])
+        t_docs = time.perf_counter() - t
+        t = time.perf_counter()
+        qs = _embed_openai(cfg["api"], queries, cfg["batch"])
+        t_q = time.perf_counter() - t
+        np.savez(path, docs=docs, queries=qs)
+        (CACHE / f"{name}_{tag}_timing.json").write_text(json.dumps(
+            {"n_docs": len(texts), "docs_s": t_docs, "n_queries": len(queries), "queries_s": t_q, "device": "api"}))
+        return docs, qs
     import torch
     from sentence_transformers import SentenceTransformer
 
     from config import settings
 
-    cfg = MODELS[name]
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     kw = {"torch_dtype": torch.float16} if dev == "cuda" else {}
     model = SentenceTransformer(cfg["hf"], device=dev, model_kwargs=kw)
@@ -170,10 +215,12 @@ def main():
     texts = [f"{j['title']}. {j['description']}" for j in jobs]
     queries = [build_job_query(cvs[c]["parsed"], cvs[c]["text"]) for c in cv_ids]
     vecs = {}
-    if any(not (CACHE / f"{m}_{tag}.npz").exists() for m in MODELS):
+    if any(not (CACHE / f"{m}_{tag}.npz").exists() for m, c in MODELS.items() if "hf" in c):
         unload_ollama()
     for m in MODELS:
-        vecs[m] = embed(m, texts, queries, tag)
+        v = embed(m, texts, queries, tag)
+        if v is not None:  # openai-3-small khi chưa có OPENAI_API_KEY
+            vecs[m] = v
     # đối chiếu: vector DB đang dùng thật + query encode như search.py (bge-m3 CPU, tiền tố hệ thống)
     from embedding import encode_query
 
@@ -237,7 +284,10 @@ def main():
           f"Trùng top-5 / top-10 giữa bge-m3 và Qwen: {overlap[5]:.2f} / {overlap[10]:.2f}.", ""]
     for m, t in timing.items():
         md.append(f"- {m}: nhúng {t['n_docs']} job {t['docs_s']:.0f} s ({1000 * t['docs_s'] / t['n_docs']:.0f} ms/job), "
-                  f"{t['n_queries']} CV {t['queries_s']:.1f} s, {t['device']} fp16.")
+                  f"{t['n_queries']} CV {t['queries_s']:.1f} s, {t['device']}{' fp16' if t['device'] != 'api' else ''}.")
+    if "openai-3-small" not in vecs:
+        md.append("- openai-3-small: không chạy (chưa có OPENAI_API_KEY). Hệ thống theo đề chạy local, không gọi API "
+                  "thương mại; OpenAI Embedding chỉ là baseline so sánh.")
     (OUT / "baseline.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
 
