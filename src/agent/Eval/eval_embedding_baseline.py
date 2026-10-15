@@ -21,9 +21,13 @@ CHẠY (từ src/, cần Postgres; GPU khuyến nghị — script tạm dỡ mod
 ĐẦU RA: agent/Eval/results/labeling_cv2job/embedding_baseline/{baseline.md, baseline.json, rankings.json}
 Cache vector (lớn, không commit): data/cache/emb_baseline/
 
-OpenAI Embedding (đề: "chỉ benchmark"): text-embedding-3-small chạy KHI có OPENAI_API_KEY, không thì bỏ qua (hệ thống
-chạy local, không gọi API thương mại). Cùng văn bản job / CV, cắt 1024 token (tiktoken cl100k), không tiền tố query.
-Gửi ~10,5k JD công khai + 20 CV Resume.csv (dataset công khai); ước tính ~8M token ≈ 0,16 USD.
+Embedding API thương mại (đề: "OpenAI Embedding — chỉ benchmark"; hệ thống chạy local, không gọi API):
+  openai-3-small : text-embedding-3-small, chạy KHI có OPENAI_API_KEY (~8M token ≈ 0,16 USD)
+  gemini-emb-001 : gemini-embedding-001 (3072 chiều), chạy KHI có GEMINI_API_KEY; job taskType RETRIEVAL_DOCUMENT,
+                   CV RETRIEVAL_QUERY (cách khuyến nghị của API)
+Không có key -> bỏ qua. Cùng văn bản job / CV, cắt 1024 token (đếm bằng tiktoken cl100k — xấp xỉ cho Gemini).
+Gửi ~10,5k JD công khai + 20 CV Resume.csv (dataset công khai). Tiến độ lưu dần ({model}_{tag}_partial.npz) -> lỗi
+quota giữa chừng chạy lại tiếp được.
 """
 
 from __future__ import annotations
@@ -50,30 +54,50 @@ MODELS = {
     "bge-m3": {"hf": "BAAI/bge-m3", "query": None, "batch": 8},  # None = tiền tố hệ thống (settings.embedding_instruction)
     # batch 4: batch 8 x 1024 token đỉnh 3,6 GB VRAM -> tràn sang RAM chung, 28 s/batch (GPU 4 GB); batch 4: 2,4 GB
     "qwen3-emb-0.6b": {"hf": "Qwen/Qwen3-Embedding-0.6B", "query": f"Instruct: {QWEN_TASK}\nQuery:", "batch": 4},
-    "openai-3-small": {"api": "text-embedding-3-small", "batch": 128},  # chỉ khi có OPENAI_API_KEY
+    "openai-3-small": {"api": "openai", "model": "text-embedding-3-small", "key": "OPENAI_API_KEY", "batch": 128},
+    "gemini-emb-001": {"api": "gemini", "model": "gemini-embedding-001", "key": "GEMINI_API_KEY", "batch": 20},  # gói free: ~30k token/phút
 }
 
 
-def _embed_openai(model: str, texts: List[str], batch: int) -> np.ndarray:
+def _api_batch(cfg: Dict, texts: List[str], task: str) -> List[List[float]]:
     import os
 
     import requests
+
+    key = os.environ[cfg["key"]]
+    if cfg["api"] == "openai":
+        url, headers = "https://api.openai.com/v1/embeddings", {"Authorization": f"Bearer {key}"}
+        body = {"model": cfg["model"], "input": texts}
+    else:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['model']}:batchEmbedContents"
+        headers = {"x-goog-api-key": key}
+        body = {"requests": [{"model": f"models/{cfg['model']}", "content": {"parts": [{"text": t}]}, "taskType": task}
+                             for t in texts]}
+    for attempt in range(8):
+        r = requests.post(url, headers=headers, json=body, timeout=120)
+        if r.status_code not in (429, 500, 503) or "insufficient_quota" in r.text:  # hết credit: thử lại vô ích
+            break
+        wait = min(60, 2 ** attempt * 2)
+        print(f"  [{cfg['api']}] {r.status_code}, chờ {wait}s", flush=True)
+        time.sleep(wait)
+    r.raise_for_status()
+    js = r.json()
+    if cfg["api"] == "openai":
+        return [d["embedding"] for d in sorted(js["data"], key=lambda d: d["index"])]
+    return [e["values"] for e in js["embeddings"]]
+
+
+def _embed_api(cfg: Dict, texts: List[str], task: str, ckpt: Path) -> np.ndarray:
     import tiktoken
 
     tok = tiktoken.get_encoding("cl100k_base")
     texts = [tok.decode(tok.encode(t)[:MAX_TOKENS]) or " " for t in texts]
-    out = []
-    for i in range(0, len(texts), batch):
-        for attempt in range(5):
-            r = requests.post("https://api.openai.com/v1/embeddings", timeout=120,
-                              headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
-                              json={"model": model, "input": texts[i:i + batch]})
-            if r.status_code != 429 or "insufficient_quota" in r.text:  # hết credit: thử lại vô ích
-                break
-            time.sleep(2 ** attempt)
-        r.raise_for_status()
-        out += [d["embedding"] for d in sorted(r.json()["data"], key=lambda d: d["index"])]
-        print(f"  [openai] {min(i + batch, len(texts))}/{len(texts)}", flush=True)
+    out = list(np.load(ckpt)["v"]) if ckpt.exists() else []
+    for n, i in enumerate(range(len(out), len(texts), cfg["batch"])):
+        out += _api_batch(cfg, texts[i:i + cfg["batch"]], task)
+        if n % 10 == 9:
+            np.savez(ckpt, v=np.asarray(out, dtype=np.float32))
+        print(f"  [{cfg['api']}] {min(i + cfg['batch'], len(texts))}/{len(texts)}", flush=True)
     v = np.asarray(out, dtype=np.float32)
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
@@ -137,16 +161,19 @@ def embed(name: str, texts: List[str], queries: List[str], tag: str) -> tuple:
     if "api" in cfg:
         import os
 
-        if not os.getenv("OPENAI_API_KEY"):
-            print(f"[{name}] bỏ qua: chưa đặt OPENAI_API_KEY", flush=True)
+        if not os.getenv(cfg["key"]):
+            print(f"[{name}] bỏ qua: chưa đặt {cfg['key']}", flush=True)
             return None
+        ckpt = CACHE / f"{name}_{tag}_partial.npz"
         t = time.perf_counter()
-        docs = _embed_openai(cfg["api"], texts, cfg["batch"])
+        docs = _embed_api(cfg, texts, "RETRIEVAL_DOCUMENT", ckpt)
         t_docs = time.perf_counter() - t
         t = time.perf_counter()
-        qs = _embed_openai(cfg["api"], queries, cfg["batch"])
+        qs = _embed_api(cfg, queries, "RETRIEVAL_QUERY", CACHE / f"{name}_{tag}_partial_q.npz")
         t_q = time.perf_counter() - t
         np.savez(path, docs=docs, queries=qs)
+        for f in (ckpt, CACHE / f"{name}_{tag}_partial_q.npz"):
+            f.unlink(missing_ok=True)
         (CACHE / f"{name}_{tag}_timing.json").write_text(json.dumps(
             {"n_docs": len(texts), "docs_s": t_docs, "n_queries": len(queries), "queries_s": t_q, "device": "api"}))
         return docs, qs
@@ -218,7 +245,13 @@ def main():
     if any(not (CACHE / f"{m}_{tag}.npz").exists() for m, c in MODELS.items() if "hf" in c):
         unload_ollama()
     for m in MODELS:
-        v = embed(m, texts, queries, tag)
+        try:
+            v = embed(m, texts, queries, tag)
+        except Exception as e:  # API lỗi (hết credit, quota) -> bỏ model đó, vẫn chấm các model còn lại
+            if "api" not in MODELS[m]:
+                raise
+            print(f"[{m}] bỏ qua: {type(e).__name__}: {str(e)[:200]}", flush=True)
+            v = None
         if v is not None:  # openai-3-small khi chưa có OPENAI_API_KEY
             vecs[m] = v
     # đối chiếu: vector DB đang dùng thật + query encode như search.py (bge-m3 CPU, tiền tố hệ thống)
@@ -264,16 +297,18 @@ def main():
     overlap = {k: round(float(np.mean([len(set(rankings["bge-m3"][c][:k]) & set(rankings["qwen3-emb-0.6b"][c][:k])) / k
                                        for c in cv_ids])), 3) for k in KS}
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "rankings.json").write_text(json.dumps(rankings, ensure_ascii=False, indent=1), encoding="utf-8")
-    (OUT / "baseline.json").write_text(json.dumps({"n_cv": len(cv_ids), "n_labels": len(labels), "n_corpus": len(jobs),
+    # corpus khác mặc định (vd --n-distract 200 cho API có quota thấp) -> thư mục con, không ghi đè kết quả 10k
+    out = OUT if a.n_distract == 10000 else OUT / f"distract_{a.n_distract}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "rankings.json").write_text(json.dumps(rankings, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "baseline.json").write_text(json.dumps({"n_cv": len(cv_ids), "n_labels": len(labels), "n_corpus": len(jobs),
                                                    "n_distract": a.n_distract, "seed": a.seed, "table": table,
                                                    "timing": timing, "top_overlap": overlap},
                                                   ensure_ascii=False, indent=2), encoding="utf-8")
     from eval_tracking import log_eval
 
     log_eval("eval_embedding_baseline", {"table": table, "timing": timing, "top_overlap": overlap}, vars(a),
-             [OUT / "baseline.json"])
+             [out / "baseline.json"])
     md = [f"# Baseline Qwen Embedding vs bge-m3 — tìm job từ CV (dense, nhãn fit thật)\n",
           f"{len(cv_ids)} CV, {len(labels)} nhãn 0/1/2. Corpus {len(jobs)} job = job đã nhãn + {a.n_distract} job ngẫu "
           f"nhiên (seed {a.seed}). Cùng văn bản job, cắt {MAX_TOKENS} token. p/mrr: nhãn ≥ 1; _strict: nhãn 2; "
@@ -285,10 +320,11 @@ def main():
     for m, t in timing.items():
         md.append(f"- {m}: nhúng {t['n_docs']} job {t['docs_s']:.0f} s ({1000 * t['docs_s'] / t['n_docs']:.0f} ms/job), "
                   f"{t['n_queries']} CV {t['queries_s']:.1f} s, {t['device']}{' fp16' if t['device'] != 'api' else ''}.")
-    if "openai-3-small" not in vecs:
-        md.append("- openai-3-small: không chạy (chưa có OPENAI_API_KEY). Hệ thống theo đề chạy local, không gọi API "
-                  "thương mại; OpenAI Embedding chỉ là baseline so sánh.")
-    (OUT / "baseline.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    for m, c in MODELS.items():
+        if "api" in c and m not in vecs:
+            md.append(f"- {m}: không chạy (thiếu {c['key']} hoặc API lỗi / hết quota — xem log). Hệ thống theo đề chạy local, không gọi API thương mại; "
+                      "embedding API chỉ là baseline so sánh.")
+    (out / "baseline.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
 
     if a.write_supplement:
@@ -297,7 +333,7 @@ def main():
         byid = {j["job_id"]: {**j, "company": "", "experience": ""} for j in jobs}
         runs = [{"cv_id": c, "jobs": [byid[j] for j in r[c]]} for m, r in rankings.items() for c in cv_ids]
         if any((r["cv_id"], j["job_id"]) not in labels for r in runs for j in r["jobs"]):
-            write_supplement(runs, labels, cvs, 10, OUT, a.seed)
+            write_supplement(runs, labels, cvs, 10, out, a.seed)
         else:  # không ghi đè trang gán nhãn cũ bằng trang rỗng
             print("Mọi cặp trong top-10 đã có nhãn — giữ nguyên labeling_supplement.html")
 
