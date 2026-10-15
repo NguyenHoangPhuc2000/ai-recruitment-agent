@@ -80,6 +80,30 @@ class PoliteClient:
             return text
         raise RuntimeError("unreachable")
 
+    def post_json(self, url: str, body: Dict, retries: int = 2) -> Dict:
+        """POST JSON (API tìm việc công khai mà chính trang web gọi), cùng robots / giãn cách / thử lại / dừng khi bị chặn
+        như get."""
+        if not self._robot(url).can_fetch(USER_AGENT, url):
+            raise Blocked(f"robots.txt không cho phép: {url}")
+        for attempt in range(retries + 1):
+            self._wait(url)
+            self.n_requests += 1
+            try:
+                r = self.session.post(url, json=body, timeout=(10, 20))
+            except requests.RequestException:
+                if attempt == retries:
+                    raise
+                time.sleep(5 * (attempt + 1))
+                continue
+            if r.status_code in (403, 429):
+                raise Blocked(f"HTTP {r.status_code} tại {url} — trang chặn crawler, dừng nguồn")
+            if r.status_code >= 500 and attempt < retries:
+                time.sleep(5 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            return r.json()
+        raise RuntimeError("unreachable")
+
 
 def html_to_text(html: Optional[str]) -> str:
     """HTML mô tả job -> văn bản, giữ xuống dòng giữa các khối."""

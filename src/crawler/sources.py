@@ -4,8 +4,8 @@ sources.py
 Nguồn job Việt Nam cho crawler. Chỉ dùng trang cho phép crawl (robots.txt) và trả HTML cho bot bình thường:
 
   itviec        : sitemap twinnings_jobs_desc_{en,vn}.xml -> trang job có JSON-LD schema.org JobPosting.
-  vietnamworks  : sitemap/jobs.xml -> trang job (Next.js); dữ liệu job nằm trong payload React Server Components
-                  (self.__next_f.push) của chính trang đó -> đọc bằng parse_rsc().
+  vietnamworks  : API tìm việc công khai (tin mới trước; sitemap bị gỡ 2026-10-13) -> trang job (Next.js); dữ liệu job
+                  nằm trong payload React Server Components (self.__next_f.push) của trang đó -> đọc bằng parse_rsc().
 Đã thử và BỎ (kiểm tra 2026-10-13): TopCV, JobsGO trả Cloudflare challenge (HTTP 403) cho bot -> không vượt;
 CareerViet không có sitemap (404).
 
@@ -177,13 +177,39 @@ def resolve(value, rows: Dict[str, object], depth: int = 0):
 
 class VietnamWorks:
     name = "vietnamworks"
-    sitemaps = ("https://www.vietnamworks.com/sitemap/jobs.xml",)
+    # Sitemap đã bị gỡ (kiểm 2026-10-15: /sitemap/jobs.xml và /sitemap/sitemap.xml trong robots.txt đều 404).
+    # Danh sách job lấy từ API tìm việc công khai mà trang /viec-lam gọi cho khách chưa đăng nhập (host không có
+    # robots.txt), xếp tin mới duyệt trước; trang chi tiết job vẫn đọc như cũ.
+    search_url = "https://ms.vietnamworks.com/job-search/v1.0/search"
+    sitemap_cache = CACHE_DIR / "vietnamworks_sitemap_jobs.xml"
 
-    def job_urls(self, client: PoliteClient) -> List[str]:
-        urls: List[str] = []
-        for sm in self.sitemaps:
-            urls += [u for u in sitemap_urls(client, sm, "vietnamworks_sitemap_jobs.xml") if u.endswith("-jv")]
-        return list(dict.fromkeys(urls))
+    def job_urls(self, client: PoliteClient) -> Iterator[str]:
+        """Từng trang 50 job (lấy dần: crawl dừng khi đủ limit, không tải hết ~200 trang). API lỗi ngay trang đầu ->
+        dùng bản sitemap đã lưu (tin cũ)."""
+        page = 0
+        try:
+            while True:
+                d = client.post_json(self.search_url, {
+                    "userId": 0, "query": "", "filter": [], "ranges": [], "hitsPerPage": 50, "page": page,
+                    "order": [{"field": "approvedOn", "value": "desc"}], "retrieveFields": ["jobId", "jobUrl", "alias"]})
+                data = d.get("data") or []
+                # jobUrl chỉ được điền khi lấy kèm "alias" (thiếu -> mọi jobUrl rỗng, crawler lật trang mãi không ra job)
+                urls = [x.get("jobUrl") or (f"https://www.vietnamworks.com/{x['alias']}-{x['jobId']}-jv" if x.get("alias") else "")
+                        for x in data]
+                if data and not any(urls):
+                    raise RuntimeError("API tìm việc không trả jobUrl/alias — định dạng đã đổi")
+                yield from (u for u in urls if u)
+                page += 1
+                if not data or page >= int((d.get("meta") or {}).get("nbPages") or 0):
+                    return
+        except Blocked:
+            raise
+        except Exception as e:
+            if page or not self.sitemap_cache.exists():
+                raise
+            print(f"  API tìm việc lỗi ({type(e).__name__}: {e}) -> dùng sitemap đã lưu (tin cũ)", flush=True)
+            yield from (u for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", self.sitemap_cache.read_text(encoding="utf-8"))
+                        if u.endswith("-jv"))
 
     @staticmethod
     def parse(html: str, url: str) -> Optional[Dict]:
@@ -216,7 +242,7 @@ def crawl(source, client: PoliteClient, limit: int, skip_ids: set) -> Iterator[D
             break
         sid = url.rstrip("/").rsplit("/", 1)[-1]
         if source.name == "vietnamworks":
-            sid = sid.rsplit("-", 2)[-2] if sid.endswith("-jv") else sid
+            sid = sid.rsplit("-", 2)[-2] if sid.endswith(("-jv", "-jd")) else sid  # trang web giờ link "-jd"
         if f"{source.name}-{sid}" in skip_ids:
             continue
         job = source.parse(client.get(url), url)
