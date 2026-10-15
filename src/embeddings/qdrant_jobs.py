@@ -291,7 +291,11 @@ def sync_jobs(job_ids: List[str], collection: str = COLLECTION) -> int:
         return 0
     jobs = _jobs_from_db(list(job_ids))
     # shortcut: không gộp tin trùng với job đã có trong Qdrant (dedupe chỉ chạy khi nạp lại cả collection)
-    return ingest(jobs, collection, "whole", encoder=_encoder(), batch_jobs=8, skip_existing=False)["jobs"]
+    n = ingest(jobs, collection, "whole", encoder=_encoder(), batch_jobs=8, skip_existing=False)["jobs"]
+    from redis_cache import clear
+
+    clear("search")  # kết quả tìm kiếm đã cache có thể thiếu job vừa thêm / sửa
+    return n
 
 
 def delete_jobs(job_ids: List[str], collection: str = COLLECTION) -> None:
@@ -299,12 +303,21 @@ def delete_jobs(job_ids: List[str], collection: str = COLLECTION) -> None:
 
     client().delete(collection, m.FilterSelector(filter=m.Filter(must=[
         m.FieldCondition(key="job_id", match=m.MatchAny(any=[str(i) for i in job_ids]))])), wait=True)
+    from redis_cache import clear
+
+    clear("search")
 
 
 def hybrid_search(query: str, k: int = 10, filters: Optional[Dict] = None, collection: str = COLLECTION) -> List[Dict]:
     """Thay search.weighted_hybrid_search_top_k cho agent: cùng khoá trả về (title, company, experience, description,
     hybrid_score, in_semantic, in_keyword, semantic_sim); nhánh keyword = sparse bge-m3. Tin trùng đã gộp lúc nạp
-    (chỉ đại diện có trong Qdrant, bản sao ở "duplicates"). Chi tiết job đọc từ Postgres."""
+    (chỉ đại diện có trong Qdrant, bản sao ở "duplicates"). Chi tiết job đọc từ Postgres. Cache Redis khi có REDIS_URL."""
+    from redis_cache import cached
+
+    return cached("search", [query, k, filters, collection], lambda: _hybrid_search(query, k, filters, collection))
+
+
+def _hybrid_search(query: str, k: int, filters: Optional[Dict], collection: str) -> List[Dict]:
     from config import settings
 
     dense, sparse = encode_query(query)

@@ -1,0 +1,41 @@
+# LLM lõi (cv2job-core GGUF). Model nạp vào PVC: kubectl -n cv2job exec deploy/ollama -- ollama create cv2job-core -f ...
+# (hoặc `ollama pull qwen2.5:3b` để chạy với model gốc). Cần node có GPU NVIDIA + device plugin.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+spec:
+  selector: {app: ollama}
+  ports: [{port: 11434}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 20Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # PVC ReadWriteOnce
+  selector:
+    matchLabels: {app: ollama}
+  template:
+    metadata:
+      labels: {app: ollama}
+    spec:
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.5.7
+          ports: [{containerPort: 11434}]
+          resources:
+            limits: {nvidia.com/gpu: 1}
+          volumeMounts: [{name: models, mountPath: /root/.ollama}]
+      volumes:
+        - name: models
+          persistentVolumeClaim: {claimName: ollama-models}

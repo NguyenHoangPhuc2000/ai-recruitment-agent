@@ -1,0 +1,17 @@
+# Triển khai CV2Job lên Kubernetes (bản tối thiểu, 1 replica mỗi thành phần).
+#   1. Tạo secret thật (KHÔNG commit):  kubectl -n cv2job create secret generic cv2job-secrets \
+#        --from-literal=DB_PASSWORD=... --from-literal=ADMIN_TOKEN=...
+#   2. Đẩy image app lên registry cụm truy cập được (hoặc `kind load docker-image ai-recruitment-agent:cv2job`)
+#   3. kubectl apply -k k8s/          ;  kubectl -n cv2job port-forward svc/app 8000:8000
+# Dữ liệu (dump Postgres, snapshot Qdrant, model Ollama) phải nạp vào PVC sau khi tạo — xem k8s/README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cv2job
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - qdrant.yaml
+  - redis.yaml
+  - ollama.yaml
+  - app.yaml

@@ -35,7 +35,6 @@ import re
 import time
 from typing import Any, Dict, List
 
-import requests
 
 LOCAL_LLM_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")  # Docker: host.docker.internal
 LOCAL_LLM_MODEL = "qwen2.5:3b"  # doi tu qwen2.5:latest (7b, 5.1GB) -> 3b (~2GB)
@@ -178,18 +177,17 @@ def parse_jd(jd_text: str) -> Dict[str, Any]:
 
     start_time = time.perf_counter()
     try:
-        response = requests.post(
-            LOCAL_LLM_URL,
-            json={
+        from llm_client import generate
+
+        raw_output = generate(
+            {
                 "model": LOCAL_LLM_MODEL,
                 "prompt": _PROMPT_TEMPLATE.format(jd_text=jd_text.strip()),
                 "stream": False,
                 "format": "json",
             },
-            timeout=LLM_TIMEOUT_SECONDS,
-        )
-        response.raise_for_status()
-        raw_output = response.json().get("response", "")
+            LLM_TIMEOUT_SECONDS,
+        ).get("response", "")
         parsed = _extract_json(raw_output)
         result = _validate_shape(parsed)
         elapsed = time.perf_counter() - start_time

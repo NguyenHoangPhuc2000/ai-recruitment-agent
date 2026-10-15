@@ -1,0 +1,8 @@
+# Prometheus thu GET /metrics của web app (web/runs.py: agent_step_seconds, agent_runs_total, agent_run_seconds).
+# docker compose --profile monitoring up -d  -> Prometheus http://localhost:9090, Grafana http://localhost:3000
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: cv2job-app
+    static_configs:
+      - targets: ["app:8000"]

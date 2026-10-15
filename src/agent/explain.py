@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-import requests
 
 # qwen2.5:3b (2026-10-12): 2,9 s/job, 100% GPU, đã nạp sẵn từ bước parse CV; qwen3:4b 10,6 s/job (3,5 GB, 33% CPU
 # trên GPU 4 GB). Kèm prompt v2 + normalize_skills, top-5 cuối P@5 0,92 vs 0,91 (Δ +0,01 [−0,02; +0,04]), nDCG@5 0,654 vs
@@ -55,7 +54,6 @@ def _ensure_paths() -> None:
     """db.py / embedding.py nằm ở src/embeddings và import kiểu phẳng; agent.nodes thiết lập sys.path đó.
     Gọi trước các import đó để explain.py dùng độc lập (ngoài graph) cũng chạy."""
     import agent.nodes  # noqa: F401
-_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")  # Docker: host.docker.internal
 _TIMEOUT = 180
 
 _JOB_SKILLS_PROMPT = """Extract the skills, tools, certifications and qualifications REQUIRED by this job posting.
@@ -110,9 +108,9 @@ def llm_json(prompt: str, model: str = DEFAULT_MODEL, num_ctx: int = 4096) -> Tu
                "options": {"temperature": 0, "num_ctx": num_ctx}}
     if model.startswith("qwen3"):
         payload["think"] = False
-    r = requests.post(_URL, json=payload, timeout=_TIMEOUT)
-    r.raise_for_status()
-    body = r.json()
+    from llm_client import generate  # Ollama hoặc server kiểu OpenAI (vLLM) theo LLM_BACKEND
+
+    body = generate(payload, _TIMEOUT)
     tokens = {"prompt_tokens": int(body.get("prompt_eval_count", 0)), "completion_tokens": int(body.get("eval_count", 0))}
     return _extract_json(body.get("response", "")), tokens, time.perf_counter() - t0
 

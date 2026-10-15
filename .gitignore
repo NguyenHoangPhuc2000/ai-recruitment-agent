@@ -70,3 +70,4 @@ docker/wheels/
 # ---- MLflow (eval_tracking.py: kết quả eval cục bộ) ----
 mlflow.db
 mlruns/
+wandb/

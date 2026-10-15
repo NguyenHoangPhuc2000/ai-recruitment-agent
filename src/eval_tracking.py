@@ -8,6 +8,10 @@ tham số dòng lệnh, artifact = file kết quả (.md / .json / nhãn), tag =
 Mặc định lưu cục bộ ở gốc repo: mlflow.db (SQLite) + mlruns/ (artifact); đổi bằng MLFLOW_TRACKING_URI.
 Xem:  mlflow ui --backend-store-uri sqlite:///mlflow.db     (từ gốc repo) -> http://localhost:5000
 Lỗi MLflow (chưa cài, DB khoá...) chỉ in cảnh báo: eval vẫn ghi file kết quả như cũ.
+
+W&B (tuỳ chọn, ghi SONG SONG với MLflow): đặt WANDB_PROJECT (vd cv2job-eval) -> mỗi lần chạy thêm 1 run W&B cùng
+metric (summary), param (config), artifact. Chưa có tài khoản: WANDB_MODE=offline (lưu wandb/ ở gốc repo, đẩy sau bằng
+`wandb sync wandb/offline-run-*`). Không đặt WANDB_PROJECT -> bỏ qua.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ def flatten(obj: Any, prefix: str = "") -> Dict[str, float]:
     else:
         return out
     for k, v in items:
-        key = re.sub(r"[^\w\-. /:]", "_", f"{prefix}/{k}" if prefix else str(k))[:250]  # "@" không hợp lệ
+        key = re.sub(r"[^\w\-. /]", "_", f"{prefix}/{k}" if prefix else str(k))[:250]  # "@", ":" không hợp lệ
         out.update(flatten(v, key))
     return out
 
@@ -50,9 +54,34 @@ def _commit() -> Optional[str]:
         return None
 
 
+def _log_wandb(experiment: str, metrics: Dict[str, float], params: Optional[Dict[str, Any]],
+               artifacts: Iterable[Path]) -> None:
+    if not os.getenv("WANDB_PROJECT"):
+        return
+    try:
+        import wandb
+
+        run = wandb.init(project=os.environ["WANDB_PROJECT"], job_type="eval", group=experiment, name=experiment,
+                         dir=str(ROOT), config={**{k: str(v)[:500] for k, v in (params or {}).items()},
+                                                "git_commit": _commit() or "?"}, reinit="finish_previous")
+        run.summary.update(metrics)
+        files = [Path(a) for a in artifacts if Path(a).exists()]
+        if files:
+            art = wandb.Artifact(re.sub(r"[^\w.-]", "_", experiment), type="eval-result")
+            for f in files:
+                art.add_file(str(f))
+            run.log_artifact(art)
+        run.finish()
+        print(f"[wandb] {experiment}: {len(metrics)} metric -> run {run.id}", flush=True)
+    except Exception as e:
+        print(f"[wandb] bỏ qua ({type(e).__name__}: {e})", flush=True)
+
+
 def log_eval(experiment: str, results: Any, params: Optional[Dict[str, Any]] = None,
              artifacts: Iterable[Path] = ()) -> Optional[str]:
-    """1 run MLflow cho 1 lần chạy eval. Trả run_id (None nếu không ghi được)."""
+    """1 run MLflow (+ W&B nếu có WANDB_PROJECT) cho 1 lần chạy eval. Trả run_id MLflow (None nếu không ghi được)."""
+    artifacts = list(artifacts)
+    _log_wandb(experiment, flatten(results), params, artifacts)
     try:
         import mlflow
 

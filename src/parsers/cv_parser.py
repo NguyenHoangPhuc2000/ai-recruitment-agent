@@ -26,11 +26,10 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import requests
 from PIL import Image
 
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
-from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, LOCAL_LLM_URL, _KNOWN_SKILLS, _extract_json
+from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _KNOWN_SKILLS, _extract_json
 
 # Model đọc CV = LLM lõi duy nhất CV2JOB_LLM (vd "cv2job-core", src/finetune/Modelfile.cv2job-core); mặc định như
 # JD parser (qwen2.5:3b). CV_PARSER_MODEL ghi đè riêng bước này (so sánh / admin đổi model).
@@ -180,11 +179,12 @@ def ground_fields(fields: Dict[str, Any], text: str) -> Dict[str, Dict[str, str]
 def _llm_or_fallback(text: str) -> Dict[str, Any]:
     t0 = time.perf_counter()
     try:
-        r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS, json={
+        from llm_client import generate
+
+        body = generate({
             "model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
-            "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))})
-        r.raise_for_status()
-        body = r.json()
+            "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))},
+            LLM_TIMEOUT_SECONDS)
         fields = _normalize_llm(_extract_json(body.get("response", "")))
         return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0,
                 "tokens": {"prompt_tokens": int(body.get("prompt_eval_count", 0)),

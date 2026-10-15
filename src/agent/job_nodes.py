@@ -23,7 +23,6 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List
 
-import requests
 
 from agent.nodes import _log  # nodes.py cũng thiết lập sys.path cho embeddings/parsers
 from agent.state import AgentState
@@ -252,16 +251,17 @@ def _matched_skills(job: Dict, cv_skills: List[str]) -> List[str]:
 
 def _llm_explain_one(cv_block: str, job: Dict, matched: List[str]) -> tuple[Dict, Dict[str, int]]:
     """Một lần gọi Qwen cho MỘT job: model 3B hay bỏ sót khi phải trả lời cả danh sách job một lúc."""
-    from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, LOCAL_LLM_URL, _extract_json
+    from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _extract_json
     from security.cv_guard import UNTRUSTED_NOTICE
 
-    r = requests.post(LOCAL_LLM_URL, timeout=LLM_TIMEOUT_SECONDS, json={
+    from llm_client import generate
+
+    body = generate({
         "model": LOCAL_LLM_MODEL, "stream": False, "format": "json", "options": {"temperature": 0, "num_ctx": 4096},
         "prompt": _EXPLAIN_PROMPT.format(notice=UNTRUSTED_NOTICE, cv=cv_block, matched=", ".join(matched) or "none",
                                          title=job["title"], company=job.get("company", ""),
-                                         description=(job.get("description") or "")[:_MAX_JOB_CHARS_FOR_LLM])})
-    r.raise_for_status()
-    body = r.json()
+                                         description=(job.get("description") or "")[:_MAX_JOB_CHARS_FOR_LLM])},
+        LLM_TIMEOUT_SECONDS)
     return (_extract_json(body.get("response", "")),
             {"prompt_tokens": int(body.get("prompt_eval_count", 0)), "completion_tokens": int(body.get("eval_count", 0))})
 
