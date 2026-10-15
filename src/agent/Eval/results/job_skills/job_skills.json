@@ -1,0 +1,1197 @@
+{
+  "n_jd": 40,
+  "thr": 0.72,
+  "r_ceiling": 0.972,
+  "table": [
+    {
+      "name": "cv2job-core/exact/all",
+      "model": "cv2job-core",
+      "match": "exact",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.3,
+      "r": 0.354,
+      "f1": 0.325,
+      "macro_f1": 0.317,
+      "f1_ci": [
+        0.26,
+        0.384
+      ]
+    },
+    {
+      "name": "cv2job-core/exact/linkedin",
+      "model": "cv2job-core",
+      "match": "exact",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.302,
+      "r": 0.4,
+      "f1": 0.344,
+      "macro_f1": 0.338
+    },
+    {
+      "name": "cv2job-core/exact/vn",
+      "model": "cv2job-core",
+      "match": "exact",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.299,
+      "r": 0.317,
+      "f1": 0.307,
+      "macro_f1": 0.296
+    },
+    {
+      "name": "cv2job-core/soft/all",
+      "model": "cv2job-core",
+      "match": "soft",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.487,
+      "r": 0.574,
+      "f1": 0.527,
+      "macro_f1": 0.523,
+      "f1_ci": [
+        0.473,
+        0.576
+      ]
+    },
+    {
+      "name": "cv2job-core/soft/linkedin",
+      "model": "cv2job-core",
+      "match": "soft",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.495,
+      "r": 0.656,
+      "f1": 0.565,
+      "macro_f1": 0.564
+    },
+    {
+      "name": "cv2job-core/soft/vn",
+      "model": "cv2job-core",
+      "match": "soft",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.479,
+      "r": 0.508,
+      "f1": 0.493,
+      "macro_f1": 0.482
+    },
+    {
+      "name": "qwen2.5:3b/exact/all",
+      "model": "qwen2.5:3b",
+      "match": "exact",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.221,
+      "r": 0.184,
+      "f1": 0.201,
+      "macro_f1": 0.204,
+      "f1_ci": [
+        0.142,
+        0.267
+      ]
+    },
+    {
+      "name": "qwen2.5:3b/exact/linkedin",
+      "model": "qwen2.5:3b",
+      "match": "exact",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.261,
+      "r": 0.219,
+      "f1": 0.238,
+      "macro_f1": 0.227
+    },
+    {
+      "name": "qwen2.5:3b/exact/vn",
+      "model": "qwen2.5:3b",
+      "match": "exact",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.189,
+      "r": 0.156,
+      "f1": 0.171,
+      "macro_f1": 0.18
+    },
+    {
+      "name": "qwen2.5:3b/soft/all",
+      "model": "qwen2.5:3b",
+      "match": "soft",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.523,
+      "r": 0.435,
+      "f1": 0.475,
+      "macro_f1": 0.459,
+      "f1_ci": [
+        0.411,
+        0.534
+      ]
+    },
+    {
+      "name": "qwen2.5:3b/soft/linkedin",
+      "model": "qwen2.5:3b",
+      "match": "soft",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.507,
+      "r": 0.425,
+      "f1": 0.463,
+      "macro_f1": 0.431
+    },
+    {
+      "name": "qwen2.5:3b/soft/vn",
+      "model": "qwen2.5:3b",
+      "match": "soft",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.537,
+      "r": 0.442,
+      "f1": 0.485,
+      "macro_f1": 0.486
+    },
+    {
+      "name": "qwen3:4b/exact/all",
+      "model": "qwen3:4b",
+      "match": "exact",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.325,
+      "r": 0.418,
+      "f1": 0.365,
+      "macro_f1": 0.347,
+      "f1_ci": [
+        0.309,
+        0.422
+      ]
+    },
+    {
+      "name": "qwen3:4b/exact/linkedin",
+      "model": "qwen3:4b",
+      "match": "exact",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.319,
+      "r": 0.475,
+      "f1": 0.382,
+      "macro_f1": 0.371
+    },
+    {
+      "name": "qwen3:4b/exact/vn",
+      "model": "qwen3:4b",
+      "match": "exact",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.33,
+      "r": 0.372,
+      "f1": 0.35,
+      "macro_f1": 0.323
+    },
+    {
+      "name": "qwen3:4b/soft/all",
+      "model": "qwen3:4b",
+      "match": "soft",
+      "subset": "all",
+      "n_jd": 40,
+      "p": 0.513,
+      "r": 0.66,
+      "f1": 0.577,
+      "macro_f1": 0.565,
+      "f1_ci": [
+        0.515,
+        0.635
+      ]
+    },
+    {
+      "name": "qwen3:4b/soft/linkedin",
+      "model": "qwen3:4b",
+      "match": "soft",
+      "subset": "linkedin",
+      "n_jd": 20,
+      "p": 0.479,
+      "r": 0.713,
+      "f1": 0.573,
+      "macro_f1": 0.562
+    },
+    {
+      "name": "qwen3:4b/soft/vn",
+      "model": "qwen3:4b",
+      "match": "soft",
+      "subset": "vn",
+      "n_jd": 20,
+      "p": 0.549,
+      "r": 0.618,
+      "f1": 0.582,
+      "macro_f1": 0.568
+    }
+  ],
+  "per_job": {
+    "cv2job-core": [
+      {
+        "job_id": "3904429705",
+        "source": "linkedin",
+        "n_pred": 6,
+        "n_gold": 5,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "3902825426",
+        "source": "linkedin",
+        "n_pred": 9,
+        "n_gold": 3,
+        "exact": 1,
+        "soft": 2
+      },
+      {
+        "job_id": "3889773910",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 9,
+        "exact": 7,
+        "soft": 7
+      },
+      {
+        "job_id": "3904362744",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 12,
+        "exact": 6,
+        "soft": 6
+      },
+      {
+        "job_id": "3904932581",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 6,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "3889111221",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 12,
+        "exact": 7,
+        "soft": 7
+      },
+      {
+        "job_id": "3905204755",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 7,
+        "exact": 4,
+        "soft": 6
+      },
+      {
+        "job_id": "3901985135",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 8,
+        "exact": 2,
+        "soft": 3
+      },
+      {
+        "job_id": "3903445256",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 5,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "3902396749",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 7,
+        "exact": 2,
+        "soft": 6
+      },
+      {
+        "job_id": "3899538967",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "3903826926",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 8,
+        "exact": 2,
+        "soft": 5
+      },
+      {
+        "job_id": "3900959312",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 10,
+        "exact": 1,
+        "soft": 5
+      },
+      {
+        "job_id": "3899520971",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 13,
+        "exact": 6,
+        "soft": 10
+      },
+      {
+        "job_id": "3902753830",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 8,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "3900952431",
+        "source": "linkedin",
+        "n_pred": 9,
+        "n_gold": 8,
+        "exact": 1,
+        "soft": 4
+      },
+      {
+        "job_id": "3904987784",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 6,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "3889126510",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 7,
+        "exact": 1,
+        "soft": 4
+      },
+      {
+        "job_id": "3905881363",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 10,
+        "exact": 2,
+        "soft": 5
+      },
+      {
+        "job_id": "3902821819",
+        "source": "linkedin",
+        "n_pred": 11,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-java-developer-spring-oop-up-to-2000-techcom-securities-1036",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 10,
+        "exact": 4,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-data-leader-mymind-5956",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 5,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-business-analyst-erp-wireframe-figma-cong-ty-tnhh-agency-noi-bai-3405",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 14,
+        "exact": 4,
+        "soft": 7
+      },
+      {
+        "job_id": "itviec-senior-principal-software-engineer-ruby-on-rails-ai-money-forward-vietnam-co-ltd-3111",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 11,
+        "exact": 3,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-ai-engineer-intern-8seneca-3514",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 11,
+        "exact": 7,
+        "soft": 9
+      },
+      {
+        "job_id": "itviec-technical-scrum-master-gotymex-5616",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 2,
+        "soft": 5
+      },
+      {
+        "job_id": "itviec-senior-database-administrator-postgresql-aws-aurora-katalon-0119",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 12,
+        "exact": 7,
+        "soft": 8
+      },
+      {
+        "job_id": "itviec-devops-engineer-accenture-0715",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 18,
+        "exact": 6,
+        "soft": 8
+      },
+      {
+        "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
+        "source": "itviec",
+        "n_pred": 7,
+        "n_gold": 4,
+        "exact": 3,
+        "soft": 3
+      },
+      {
+        "job_id": "itviec-devops-engineer-kubernetes-aws-ci-cd-ol-vietnam-4344",
+        "source": "itviec",
+        "n_pred": 10,
+        "n_gold": 13,
+        "exact": 7,
+        "soft": 7
+      },
+      {
+        "job_id": "vietnamworks-2106318",
+        "source": "vietnamworks",
+        "n_pred": 8,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 2
+      },
+      {
+        "job_id": "vietnamworks-2106271",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 0,
+        "soft": 1
+      },
+      {
+        "job_id": "vietnamworks-2106743",
+        "source": "vietnamworks",
+        "n_pred": 11,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 2
+      },
+      {
+        "job_id": "vietnamworks-2092657",
+        "source": "vietnamworks",
+        "n_pred": 9,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 2
+      },
+      {
+        "job_id": "vietnamworks-2106835",
+        "source": "vietnamworks",
+        "n_pred": 11,
+        "n_gold": 5,
+        "exact": 0,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2107081",
+        "source": "vietnamworks",
+        "n_pred": 11,
+        "n_gold": 9,
+        "exact": 5,
+        "soft": 6
+      },
+      {
+        "job_id": "vietnamworks-2106926",
+        "source": "vietnamworks",
+        "n_pred": 9,
+        "n_gold": 9,
+        "exact": 2,
+        "soft": 5
+      },
+      {
+        "job_id": "vietnamworks-2106416",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 2,
+        "soft": 7
+      },
+      {
+        "job_id": "vietnamworks-2106690",
+        "source": "vietnamworks",
+        "n_pred": 8,
+        "n_gold": 8,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "vietnamworks-2106321",
+        "source": "vietnamworks",
+        "n_pred": 11,
+        "n_gold": 10,
+        "exact": 3,
+        "soft": 4
+      }
+    ],
+    "qwen2.5:3b": [
+      {
+        "job_id": "3904429705",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 5,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "3902825426",
+        "source": "linkedin",
+        "n_pred": 5,
+        "n_gold": 3,
+        "exact": 1,
+        "soft": 1
+      },
+      {
+        "job_id": "3889773910",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 9,
+        "exact": 6,
+        "soft": 7
+      },
+      {
+        "job_id": "3904362744",
+        "source": "linkedin",
+        "n_pred": 3,
+        "n_gold": 12,
+        "exact": 1,
+        "soft": 2
+      },
+      {
+        "job_id": "3904932581",
+        "source": "linkedin",
+        "n_pred": 5,
+        "n_gold": 6,
+        "exact": 1,
+        "soft": 3
+      },
+      {
+        "job_id": "3889111221",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 12,
+        "exact": 4,
+        "soft": 7
+      },
+      {
+        "job_id": "3905204755",
+        "source": "linkedin",
+        "n_pred": 9,
+        "n_gold": 7,
+        "exact": 4,
+        "soft": 5
+      },
+      {
+        "job_id": "3901985135",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 8,
+        "exact": 2,
+        "soft": 3
+      },
+      {
+        "job_id": "3903445256",
+        "source": "linkedin",
+        "n_pred": 0,
+        "n_gold": 5,
+        "exact": 0,
+        "soft": 0
+      },
+      {
+        "job_id": "3902396749",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 4
+      },
+      {
+        "job_id": "3899538967",
+        "source": "linkedin",
+        "n_pred": 5,
+        "n_gold": 8,
+        "exact": 0,
+        "soft": 3
+      },
+      {
+        "job_id": "3903826926",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 5
+      },
+      {
+        "job_id": "3900959312",
+        "source": "linkedin",
+        "n_pred": 9,
+        "n_gold": 10,
+        "exact": 1,
+        "soft": 3
+      },
+      {
+        "job_id": "3899520971",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 13,
+        "exact": 0,
+        "soft": 6
+      },
+      {
+        "job_id": "3902753830",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 8,
+        "exact": 1,
+        "soft": 4
+      },
+      {
+        "job_id": "3900952431",
+        "source": "linkedin",
+        "n_pred": 3,
+        "n_gold": 8,
+        "exact": 1,
+        "soft": 1
+      },
+      {
+        "job_id": "3904987784",
+        "source": "linkedin",
+        "n_pred": 7,
+        "n_gold": 6,
+        "exact": 1,
+        "soft": 2
+      },
+      {
+        "job_id": "3889126510",
+        "source": "linkedin",
+        "n_pred": 3,
+        "n_gold": 7,
+        "exact": 1,
+        "soft": 2
+      },
+      {
+        "job_id": "3905881363",
+        "source": "linkedin",
+        "n_pred": 8,
+        "n_gold": 10,
+        "exact": 0,
+        "soft": 2
+      },
+      {
+        "job_id": "3902821819",
+        "source": "linkedin",
+        "n_pred": 7,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 4
+      },
+      {
+        "job_id": "itviec-java-developer-spring-oop-up-to-2000-techcom-securities-1036",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 0,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-data-leader-mymind-5956",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 12,
+        "exact": 1,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-business-analyst-erp-wireframe-figma-cong-ty-tnhh-agency-noi-bai-3405",
+        "source": "itviec",
+        "n_pred": 9,
+        "n_gold": 14,
+        "exact": 1,
+        "soft": 4
+      },
+      {
+        "job_id": "itviec-senior-principal-software-engineer-ruby-on-rails-ai-money-forward-vietnam-co-ltd-3111",
+        "source": "itviec",
+        "n_pred": 8,
+        "n_gold": 11,
+        "exact": 1,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-ai-engineer-intern-8seneca-3514",
+        "source": "itviec",
+        "n_pred": 10,
+        "n_gold": 11,
+        "exact": 1,
+        "soft": 6
+      },
+      {
+        "job_id": "itviec-technical-scrum-master-gotymex-5616",
+        "source": "itviec",
+        "n_pred": 9,
+        "n_gold": 12,
+        "exact": 0,
+        "soft": 1
+      },
+      {
+        "job_id": "itviec-senior-database-administrator-postgresql-aws-aurora-katalon-0119",
+        "source": "itviec",
+        "n_pred": 11,
+        "n_gold": 12,
+        "exact": 5,
+        "soft": 9
+      },
+      {
+        "job_id": "itviec-devops-engineer-accenture-0715",
+        "source": "itviec",
+        "n_pred": 8,
+        "n_gold": 18,
+        "exact": 1,
+        "soft": 5
+      },
+      {
+        "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
+        "source": "itviec",
+        "n_pred": 8,
+        "n_gold": 4,
+        "exact": 3,
+        "soft": 3
+      },
+      {
+        "job_id": "itviec-devops-engineer-kubernetes-aws-ci-cd-ol-vietnam-4344",
+        "source": "itviec",
+        "n_pred": 10,
+        "n_gold": 13,
+        "exact": 2,
+        "soft": 4
+      },
+      {
+        "job_id": "vietnamworks-2106318",
+        "source": "vietnamworks",
+        "n_pred": 7,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 0
+      },
+      {
+        "job_id": "vietnamworks-2106271",
+        "source": "vietnamworks",
+        "n_pred": 10,
+        "n_gold": 10,
+        "exact": 1,
+        "soft": 5
+      },
+      {
+        "job_id": "vietnamworks-2106743",
+        "source": "vietnamworks",
+        "n_pred": 5,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 2
+      },
+      {
+        "job_id": "vietnamworks-2092657",
+        "source": "vietnamworks",
+        "n_pred": 7,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2106835",
+        "source": "vietnamworks",
+        "n_pred": 6,
+        "n_gold": 5,
+        "exact": 2,
+        "soft": 4
+      },
+      {
+        "job_id": "vietnamworks-2107081",
+        "source": "vietnamworks",
+        "n_pred": 8,
+        "n_gold": 9,
+        "exact": 6,
+        "soft": 7
+      },
+      {
+        "job_id": "vietnamworks-2106926",
+        "source": "vietnamworks",
+        "n_pred": 10,
+        "n_gold": 9,
+        "exact": 2,
+        "soft": 6
+      },
+      {
+        "job_id": "vietnamworks-2106416",
+        "source": "vietnamworks",
+        "n_pred": 7,
+        "n_gold": 10,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "vietnamworks-2106690",
+        "source": "vietnamworks",
+        "n_pred": 3,
+        "n_gold": 8,
+        "exact": 1,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2106321",
+        "source": "vietnamworks",
+        "n_pred": 5,
+        "n_gold": 10,
+        "exact": 1,
+        "soft": 4
+      }
+    ],
+    "qwen3:4b": [
+      {
+        "job_id": "3904429705",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 5,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "3902825426",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 3,
+        "exact": 1,
+        "soft": 1
+      },
+      {
+        "job_id": "3889773910",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 9,
+        "exact": 6,
+        "soft": 8
+      },
+      {
+        "job_id": "3904362744",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 5,
+        "soft": 5
+      },
+      {
+        "job_id": "3904932581",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 6,
+        "exact": 2,
+        "soft": 3
+      },
+      {
+        "job_id": "3889111221",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 6,
+        "soft": 7
+      },
+      {
+        "job_id": "3905204755",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 7,
+        "exact": 5,
+        "soft": 6
+      },
+      {
+        "job_id": "3901985135",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 5
+      },
+      {
+        "job_id": "3903445256",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 5,
+        "exact": 2,
+        "soft": 5
+      },
+      {
+        "job_id": "3902396749",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 7,
+        "exact": 2,
+        "soft": 6
+      },
+      {
+        "job_id": "3899538967",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 7
+      },
+      {
+        "job_id": "3903826926",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 2,
+        "soft": 4
+      },
+      {
+        "job_id": "3900959312",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 6,
+        "soft": 9
+      },
+      {
+        "job_id": "3899520971",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 13,
+        "exact": 8,
+        "soft": 10
+      },
+      {
+        "job_id": "3902753830",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 8
+      },
+      {
+        "job_id": "3900952431",
+        "source": "linkedin",
+        "n_pred": 10,
+        "n_gold": 8,
+        "exact": 4,
+        "soft": 6
+      },
+      {
+        "job_id": "3904987784",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 6,
+        "exact": 3,
+        "soft": 4
+      },
+      {
+        "job_id": "3889126510",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 7,
+        "exact": 4,
+        "soft": 5
+      },
+      {
+        "job_id": "3905881363",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 3,
+        "soft": 7
+      },
+      {
+        "job_id": "3902821819",
+        "source": "linkedin",
+        "n_pred": 12,
+        "n_gold": 8,
+        "exact": 2,
+        "soft": 4
+      },
+      {
+        "job_id": "itviec-java-developer-spring-oop-up-to-2000-techcom-securities-1036",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 4,
+        "soft": 7
+      },
+      {
+        "job_id": "itviec-data-leader-mymind-5956",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 2,
+        "soft": 4
+      },
+      {
+        "job_id": "itviec-business-analyst-erp-wireframe-figma-cong-ty-tnhh-agency-noi-bai-3405",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 14,
+        "exact": 3,
+        "soft": 9
+      },
+      {
+        "job_id": "itviec-senior-principal-software-engineer-ruby-on-rails-ai-money-forward-vietnam-co-ltd-3111",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 11,
+        "exact": 8,
+        "soft": 11
+      },
+      {
+        "job_id": "itviec-ai-engineer-intern-8seneca-3514",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 11,
+        "exact": 7,
+        "soft": 10
+      },
+      {
+        "job_id": "itviec-technical-scrum-master-gotymex-5616",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 3,
+        "soft": 5
+      },
+      {
+        "job_id": "itviec-senior-database-administrator-postgresql-aws-aurora-katalon-0119",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 12,
+        "exact": 6,
+        "soft": 9
+      },
+      {
+        "job_id": "itviec-devops-engineer-accenture-0715",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 18,
+        "exact": 10,
+        "soft": 11
+      },
+      {
+        "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 4,
+        "exact": 3,
+        "soft": 3
+      },
+      {
+        "job_id": "itviec-devops-engineer-kubernetes-aws-ci-cd-ol-vietnam-4344",
+        "source": "itviec",
+        "n_pred": 12,
+        "n_gold": 13,
+        "exact": 7,
+        "soft": 8
+      },
+      {
+        "job_id": "vietnamworks-2106318",
+        "source": "vietnamworks",
+        "n_pred": 11,
+        "n_gold": 7,
+        "exact": 2,
+        "soft": 6
+      },
+      {
+        "job_id": "vietnamworks-2106271",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 2,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2106743",
+        "source": "vietnamworks",
+        "n_pred": 5,
+        "n_gold": 7,
+        "exact": 0,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2092657",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 7,
+        "exact": 2,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2106835",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 5,
+        "exact": 1,
+        "soft": 4
+      },
+      {
+        "job_id": "vietnamworks-2107081",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 9,
+        "exact": 6,
+        "soft": 6
+      },
+      {
+        "job_id": "vietnamworks-2106926",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 9,
+        "exact": 2,
+        "soft": 6
+      },
+      {
+        "job_id": "vietnamworks-2106416",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 4,
+        "soft": 9
+      },
+      {
+        "job_id": "vietnamworks-2106690",
+        "source": "vietnamworks",
+        "n_pred": 4,
+        "n_gold": 8,
+        "exact": 0,
+        "soft": 3
+      },
+      {
+        "job_id": "vietnamworks-2106321",
+        "source": "vietnamworks",
+        "n_pred": 12,
+        "n_gold": 10,
+        "exact": 2,
+        "soft": 3
+      }
+    ]
+  }
+}
