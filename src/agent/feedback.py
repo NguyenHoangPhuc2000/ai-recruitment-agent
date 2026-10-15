@@ -3,7 +3,7 @@ feedback.py
 ------------
 Vòng phản hồi từ người dùng: so hồ sơ máy đọc (cv_parser) với bản người dùng sửa ở review_profile -> nhãn đo độ
 chính xác của bộ đọc CV trên CV THẬT, và (khi người dùng đồng ý) mẫu SFT cho lần fine-tune sau
-(finetune/export_feedback_sft.py).
+(finetune/export_feedback_sft.py). In số đo: python -m agent.feedback
 
 Chống nhãn bẩn: người dùng có thể thêm kỹ năng mình không có để được gợi ý tốt hơn. Vì vậy mỗi thay đổi kỹ năng được
 đối chiếu với TEXT CV:
@@ -121,3 +121,9 @@ def stats() -> Dict[str, Any]:
             "skill_precision": correct / pred if pred else None,
             "skill_recall": correct / (correct + missed) if correct + missed else None,
             "user_claims": sum(len((r[1] or {}).get("added_not_in_text") or []) for r in rows)}
+
+
+if __name__ == "__main__":  # số cho báo cáo: python -m agent.feedback (từ src/)
+    import json
+
+    print(json.dumps(stats(), ensure_ascii=False, indent=2, default=float))

@@ -8,7 +8,8 @@ CHẠY (từ src/):
 
 Mỗi request cách nhau >= 3 s / host (crawler.http), 20 job/nguồn ~ 1–2 phút. Job đã crawl (jsonl) hoặc đã có trong
 DB thì bỏ qua. Nạp DB: cùng cách với ingestion.py (nhúng mô tả + địa điểm/lương, không kèm tiêu đề; fts_tokens do
-trigger tạo) rồi upsert vào Qdrant (qdrant_jobs.sync_jobs); thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
+trigger tạo) rồi upsert vào Qdrant (qdrant_jobs.sync_jobs) và trích sẵn kỹ năng (--no-skills để bỏ). Tin đăng lại
+(trùng mô tả / tiêu đề + công ty với job đã có) bị bỏ, không ghi DB; thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from crawler.http import Blocked, PoliteClient
 from crawler.sources import SOURCES, crawl, detect_lang
@@ -46,6 +47,41 @@ def db_job_ids(prefix: str) -> set:
         conn.close()
 
 
+def _norm_company(c: str) -> str:
+    return " ".join((c or "").lower().split())
+
+
+def split_reposts(jobs: List[Dict], cur) -> Tuple[List[Dict], List[Tuple[Dict, str]]]:
+    """Tách tin đăng lại -> (job mới, [(tin đăng lại, job_id tin gốc)]). Cùng luật agent/dedupe.py (mô tả giống hệt, hoặc cùng tiêu
+    đề gốc + công ty), so với job đã có trong job_postings và với job đứng trước trong cùng lô.
+    shortcut: chỉ so với job cùng công ty (1 truy vấn nhỏ), job không ghi công ty không bị gộp; tin đăng lại đổi tên
+    công ty sẽ lọt — muốn bắt thì thêm cột hash mô tả có index."""
+    from agent.dedupe import desc_key, title_company_key
+
+    def keys(j: Dict) -> List[str]:
+        return [f"d:{desc_key(j)}"] + ([f"t:{title_company_key(j)}"] if _norm_company(j.get("company")) else [])
+
+    owner: Dict[str, str] = {}
+    companies = sorted({_norm_company(j.get("company")) for j in jobs} - {""})
+    if companies:
+        cur.execute("SELECT job_id, title, company, description FROM job_postings "
+                    "WHERE lower(regexp_replace(btrim(company), '\\s+', ' ', 'g')) = ANY(%s) AND NOT (job_id = ANY(%s));",
+                    (companies, [j["job_id"] for j in jobs]))
+        for jid, title, company, desc in cur.fetchall():
+            for k in keys({"title": title, "company": company, "description": desc}):
+                owner.setdefault(k, jid)
+    new, dups = [], []
+    for j in jobs:
+        rep = next((owner[k] for k in keys(j) if k in owner), None)
+        if rep:
+            dups.append((j, rep))
+            continue
+        new.append(j)
+        for k in keys(j):
+            owner.setdefault(k, j["job_id"])
+    return new, dups
+
+
 def embed_text(job: Dict) -> str:
     """Như preprocessing.create_combined_text: mô tả + lương + địa điểm."""
     parts = [job["description"]]
@@ -56,7 +92,9 @@ def embed_text(job: Dict) -> str:
     return ". ".join(parts)
 
 
-def ingest(jobs: List[Dict], batch: int = 8) -> int:
+def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int:
+    """Nạp job mới, bỏ tin đăng lại. extract_skills: trích sẵn kỹ năng (LLM, ~3 s/job) để lượt tìm
+    việc đầu tiên gặp job này không phải chờ."""
     import agent.nodes  # noqa: F401
     from psycopg2.extras import Json
 
@@ -72,6 +110,9 @@ def ingest(jobs: List[Dict], batch: int = 8) -> int:
         with conn, conn.cursor() as cur:
             for col, typ in _EXTRA_COLS.items():
                 cur.execute(f"ALTER TABLE job_postings ADD COLUMN IF NOT EXISTS {col} {typ};")
+            jobs, dups = split_reposts(jobs, cur)
+        if dups:  # bỏ, không ghi DB: jsonl đã giữ job_id nên lần crawl sau không tải lại
+            print(f"  bỏ {len(dups)} tin đăng lại: " + ", ".join(f"{j['job_id']}~{rep}" for j, rep in dups[:5]), flush=True)
         n = 0
         for i in range(0, len(jobs), batch):
             part = jobs[i:i + batch]
@@ -97,6 +138,16 @@ def ingest(jobs: List[Dict], batch: int = 8) -> int:
                 sync_jobs([j["job_id"] for j in part])
             except Exception as e:  # Qdrant tắt: Postgres đã có, nút "cập nhật Vector DB" của admin nạp bù
                 print(f"  Qdrant sync lỗi ({type(e).__name__}: {e})", flush=True)
+            if extract_skills:
+                from agent.explain import cached_job_skills
+
+                for j in part:
+                    try:
+                        cached_job_skills(j)
+                    except Exception as e:  # Ollama tắt: bỏ phần còn lại, agent tự trích khi gặp job (chậm hơn)
+                        print(f"  Trích kỹ năng lỗi, bỏ qua ({type(e).__name__}: {e})", flush=True)
+                        extract_skills = False
+                        break
         return n
     finally:
         conn.close()
@@ -128,6 +179,7 @@ def main():
     ap.add_argument("--ingest", action="store_true", help="nhúng + ghi Postgres các job vừa crawl")
     ap.add_argument("--ingest-only", action="store_true", help="không crawl, nạp lại toàn bộ file jsonl")
     ap.add_argument("--delay", type=float, default=3.0, help="giây tối thiểu giữa 2 request cùng host")
+    ap.add_argument("--no-skills", action="store_true", help="không trích sẵn kỹ năng job (LLM) khi nạp")
     ap.add_argument("--fix-filters", action="store_true", help="tạo index nguồn + bổ sung cột lang cho job crawl cũ")
     a = ap.parse_args()
     bad = [x for x in a.sources if x not in SOURCES]  # argparse 3.10 lỗi với choices + nargs="*" khi không truyền
@@ -142,7 +194,7 @@ def main():
         done = set().union(*(db_job_ids(s) for s in SOURCES))
         jobs = [j for s in SOURCES for j in load_jsonl(OUT_DIR / f"{s}.jsonl") if j["job_id"] not in done]
         print(f"Bỏ qua {len(done)} job đã có trong DB; nạp {len(jobs)} job", flush=True)
-        print(f"Nạp {ingest(jobs)} job từ {OUT_DIR}")
+        print(f"Nạp {ingest(jobs, extract_skills=not a.no_skills)} job từ {OUT_DIR}")
         return
 
     client, new_jobs, t0 = PoliteClient(a.delay), [], time.perf_counter()
@@ -166,7 +218,7 @@ def main():
         print(f"[{name}] +{len(got)} job", flush=True)
     print(f"Crawl xong: {len(new_jobs)} job, {client.n_requests} request, {time.perf_counter() - t0:.0f}s")
     if a.ingest:
-        print(f"Đã nạp {ingest(new_jobs)} job vào job_postings")
+        print(f"Đã nạp {ingest(new_jobs, extract_skills=not a.no_skills)} job vào job_postings")
         ensure_filter_support()
 
 

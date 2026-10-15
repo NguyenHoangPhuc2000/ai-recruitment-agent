@@ -383,6 +383,8 @@ def sync_jobs(job_ids: List[str], collection: str = COLLECTION) -> int:
     if not job_ids:
         return 0
     jobs = _jobs_from_db(list(job_ids))
+    for j, dups in zip(jobs, _archived_duplicates([str(j["job_id"]) for j in jobs])):
+        j["duplicates"] = dups  # ghi đè point không làm mất số "tin tương tự"
     # shortcut: không gộp tin trùng với job đã có trong Qdrant (dedupe chỉ chạy khi nạp lại cả collection)
     n = ingest(jobs, collection, "whole", encoder=_encoder(), batch_jobs=8, skip_existing=False)["jobs"]
     from redis_cache import clear

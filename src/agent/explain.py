@@ -313,9 +313,34 @@ def normalize_skills(skills: List[str]) -> List[str]:
     return list(dict.fromkeys(s for s in out if not _BENEFIT_RE.match(s.strip())))
 
 
+# Kỹ năng mềm chung chung (khớp NGUYÊN mục, sau normalize_skills bỏ đuôi "skills"): job nào cũng ghi, không kiểm được từ
+# CV, báo "thiếu" chỉ gây nhiễu. Top mục trong job_skills (2026-10-15): Team collaboration 81, Problem solving 52, Time
+# management 47, Communication 45... Giữ mục gắn nghề: Team leadership, Client communication, Negotiation.
+_SOFT_RE = re.compile(
+    r"^(?:(?:strong|excellent|good|effective|clear|kỹ năng)\s+)*"
+    r"(?:(?:written|verbal|oral|interpersonal)(?:\s*(?:and|&|/)\s*(?:written|verbal|oral))?\s+)?"
+    r"(?:communications?|interpersonal|team\s*work|teamwork|team collaboration|collaboration|cross-functional collaboration|"
+    r"problem[- ]?solving|critical thinking|analytical(?: thinking)?|strategic thinking|logical thinking|"
+    r"time management|organi[sz]ational|organi[sz]ation|multi[- ]?tasking|independent work|working independently|"
+    r"relationship building|technical expertise|industry trends|confidentiality|"
+    r"giao tiếp|làm việc nhóm|giải quyết vấn đề|quản lý thời gian|tư duy (?:logic|phân tích)|"
+    r"chịu được áp lực(?: công việc)?|ham học hỏi|cẩn thận|trung thực|chủ động)$", re.IGNORECASE)
+
+
 def filter_requirements(skills: List[str]) -> List[str]:
-    """Bỏ mục không phải kỹ năng khỏi danh sách yêu cầu của job (xem _NON_SKILL_RE)."""
-    return [s for s in skills if not _NON_SKILL_RE.search(s)]
+    """Bỏ mục không phải kỹ năng (_NON_SKILL_RE) và kỹ năng mềm chung chung (_SOFT_RE) khỏi danh sách yêu cầu của job."""
+    return [s for s in skills if not _NON_SKILL_RE.search(s) and not _SOFT_RE.match(s.strip())]
+
+
+def rank_missing(missing: List[str], job: Dict) -> List[str]:
+    """Mục thiếu quan trọng trước: có trong tiêu đề job (+4, luôn hơn mô tả), số lần nhắc trong mô tả (tối đa +3). Cùng điểm giữ thứ
+    tự LLM trả (prompt yêu cầu "most important first")."""
+    title, desc = job.get("title") or "", job.get("description") or ""
+
+    def score(s: str) -> int:
+        return 4 * _has(s, title) + min(3, len(re.findall(rf"(?<!\w){re.escape(s)}(?!\w)", desc, re.IGNORECASE)))
+
+    return sorted(missing, key=lambda s: -score(s))
 
 
 def cv_phrases(cv: Dict) -> List[str]:
@@ -358,7 +383,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
     matched = [s for s, _ in m["matched"]]
     # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
     # danh sách đầy đủ "missing_all" — đúng cấu hình đã đo trên nhãn fit (bộ lọc không cải thiện xếp hạng).
-    missing = filter_requirements(m["missing"])
+    missing = rank_missing(filter_requirements(m["missing"]), job)
     reason = template_reason(job, cv, matched, missing)
     if verbalize and job_skills:
         try:
