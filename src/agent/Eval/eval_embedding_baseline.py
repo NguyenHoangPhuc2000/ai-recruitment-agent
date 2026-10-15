@@ -68,7 +68,7 @@ def _embed_openai(model: str, texts: List[str], batch: int) -> np.ndarray:
             r = requests.post("https://api.openai.com/v1/embeddings", timeout=120,
                               headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
                               json={"model": model, "input": texts[i:i + batch]})
-            if r.status_code != 429:
+            if r.status_code != 429 or "insufficient_quota" in r.text:  # hết credit: thử lại vô ích
                 break
             time.sleep(2 ** attempt)
         r.raise_for_status()
