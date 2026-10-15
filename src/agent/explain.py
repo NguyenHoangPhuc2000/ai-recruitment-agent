@@ -291,9 +291,26 @@ _NON_SKILL_RE = re.compile(
 _SUFFIX_RE = re.compile(r"\s+(?:skills?|experience|knowledge|proficiency|abilit(?:y|ies))$", re.IGNORECASE)
 
 
+# Phúc lợi / mô tả công ty LLM chép nhầm vào "yêu cầu" (40 JD gold, 2026-10-15: "PTO", "Stable company", "Work-life
+# balance"...). Khớp NGUYÊN mục: "Benefits administration", "Health insurance billing", "401(k) administration" là kỹ năng thật.
+_BENEFIT_RE = re.compile(
+    r"^(?:pto|paid time off|paid (?:vacation|holidays?|leave|sick leave)|401\s*\(?k\)?(?: match(?:ing)?)?|"
+    r"(?:health|dental|vision|life|medical) insurance|(?:employee )?benefits(?: package)?|pension plan|"
+    r"(?:supplemental |\w+ )?retirement(?: plan)?|stock options?|work\s*[-/&]?\s*(?:and )?life balance|"
+    r"stable company|(?:startup|collaborative|inclusive|supportive|dynamic|friendly) (?:environment|culture)|"
+    r"diverse team|high[- ]growth (?:organization|company)|equal opportunity employer|"
+    r"relocation (?:assistance|program|package)|remote work(?: option)?|hybrid work(?:ing)?|"
+    r"flexible (?:hours|schedule|scheduling|work schedule|working hours)|(?:employee|staff|tee time) discounts?|"
+    r"(?:vehicle )?parking allowance|(?:professional|career) (?:growth|development|advancement)(?: opportunities)?|"
+    r"professionalgrowth|(?:competitive )?(?:salary|pay|wages?)|(?:performance |annual )?bonus(?:es)?|"
+    r"13th[- ]month (?:salary|bonus)|lương.*|thưởng.*|bảo hiểm.*|phúc lợi.*|bhxh.*|bhyt.*|bhtn.*|xe đưa đón.*|"
+    r"(?:full|part)[- ]time(?: availability| position| work)?)$", re.IGNORECASE)
+
+
 def normalize_skills(skills: List[str]) -> List[str]:
-    """Bỏ đuôi chung (xem _SUFFIX_RE) và trùng lặp sau khi bỏ."""
-    return list(dict.fromkeys(_SUFFIX_RE.sub("", s).strip() or s for s in skills))
+    """Bỏ đuôi chung (xem _SUFFIX_RE), mục phúc lợi (_BENEFIT_RE) và trùng lặp sau khi bỏ."""
+    out = (_SUFFIX_RE.sub("", s).strip() or s for s in skills)
+    return list(dict.fromkeys(s for s in out if not _BENEFIT_RE.match(s.strip())))
 
 
 def filter_requirements(skills: List[str]) -> List[str]:

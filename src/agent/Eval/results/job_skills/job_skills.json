@@ -9,13 +9,13 @@
       "match": "exact",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.3,
+      "p": 0.311,
       "r": 0.354,
-      "f1": 0.325,
-      "macro_f1": 0.317,
+      "f1": 0.331,
+      "macro_f1": 0.319,
       "f1_ci": [
-        0.26,
-        0.384
+        0.268,
+        0.389
       ]
     },
     {
@@ -24,10 +24,10 @@
       "match": "exact",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.302,
+      "p": 0.309,
       "r": 0.4,
-      "f1": 0.344,
-      "macro_f1": 0.338
+      "f1": 0.349,
+      "macro_f1": 0.341
     },
     {
       "name": "cv2job-core/exact/vn",
@@ -35,10 +35,10 @@
       "match": "exact",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.299,
+      "p": 0.313,
       "r": 0.317,
-      "f1": 0.307,
-      "macro_f1": 0.296
+      "f1": 0.315,
+      "macro_f1": 0.298
     },
     {
       "name": "cv2job-core/soft/all",
@@ -46,13 +46,13 @@
       "match": "soft",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.487,
+      "p": 0.505,
       "r": 0.574,
-      "f1": 0.527,
-      "macro_f1": 0.523,
+      "f1": 0.537,
+      "macro_f1": 0.533,
       "f1_ci": [
-        0.473,
-        0.576
+        0.485,
+        0.583
       ]
     },
     {
@@ -61,10 +61,10 @@
       "match": "soft",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.495,
+      "p": 0.507,
       "r": 0.656,
-      "f1": 0.565,
-      "macro_f1": 0.564
+      "f1": 0.572,
+      "macro_f1": 0.572
     },
     {
       "name": "cv2job-core/soft/vn",
@@ -72,10 +72,10 @@
       "match": "soft",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.479,
+      "p": 0.502,
       "r": 0.508,
-      "f1": 0.493,
-      "macro_f1": 0.482
+      "f1": 0.505,
+      "macro_f1": 0.494
     },
     {
       "name": "qwen2.5:3b/exact/all",
@@ -83,13 +83,13 @@
       "match": "exact",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.221,
+      "p": 0.224,
       "r": 0.184,
-      "f1": 0.201,
-      "macro_f1": 0.204,
+      "f1": 0.202,
+      "macro_f1": 0.207,
       "f1_ci": [
         0.142,
-        0.267
+        0.27
       ]
     },
     {
@@ -98,10 +98,10 @@
       "match": "exact",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.261,
+      "p": 0.263,
       "r": 0.219,
-      "f1": 0.238,
-      "macro_f1": 0.227
+      "f1": 0.239,
+      "macro_f1": 0.229
     },
     {
       "name": "qwen2.5:3b/exact/vn",
@@ -109,10 +109,10 @@
       "match": "exact",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.189,
+      "p": 0.191,
       "r": 0.156,
-      "f1": 0.171,
-      "macro_f1": 0.18
+      "f1": 0.172,
+      "macro_f1": 0.185
     },
     {
       "name": "qwen2.5:3b/soft/all",
@@ -120,13 +120,13 @@
       "match": "soft",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.523,
+      "p": 0.529,
       "r": 0.435,
-      "f1": 0.475,
-      "macro_f1": 0.459,
+      "f1": 0.477,
+      "macro_f1": 0.462,
       "f1_ci": [
-        0.411,
-        0.534
+        0.412,
+        0.537
       ]
     },
     {
@@ -135,10 +135,10 @@
       "match": "soft",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.507,
+      "p": 0.511,
       "r": 0.425,
-      "f1": 0.463,
-      "macro_f1": 0.431
+      "f1": 0.464,
+      "macro_f1": 0.433
     },
     {
       "name": "qwen2.5:3b/soft/vn",
@@ -146,10 +146,10 @@
       "match": "soft",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.537,
+      "p": 0.543,
       "r": 0.442,
-      "f1": 0.485,
-      "macro_f1": 0.486
+      "f1": 0.488,
+      "macro_f1": 0.491
     },
     {
       "name": "qwen3:4b/exact/all",
@@ -157,13 +157,13 @@
       "match": "exact",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.325,
+      "p": 0.327,
       "r": 0.418,
-      "f1": 0.365,
-      "macro_f1": 0.347,
+      "f1": 0.367,
+      "macro_f1": 0.348,
       "f1_ci": [
-        0.309,
-        0.422
+        0.31,
+        0.423
       ]
     },
     {
@@ -172,10 +172,10 @@
       "match": "exact",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.319,
+      "p": 0.322,
       "r": 0.475,
-      "f1": 0.382,
-      "macro_f1": 0.371
+      "f1": 0.384,
+      "macro_f1": 0.372
     },
     {
       "name": "qwen3:4b/exact/vn",
@@ -183,10 +183,10 @@
       "match": "exact",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.33,
+      "p": 0.332,
       "r": 0.372,
-      "f1": 0.35,
-      "macro_f1": 0.323
+      "f1": 0.351,
+      "macro_f1": 0.324
     },
     {
       "name": "qwen3:4b/soft/all",
@@ -194,13 +194,13 @@
       "match": "soft",
       "subset": "all",
       "n_jd": 40,
-      "p": 0.513,
+      "p": 0.516,
       "r": 0.66,
-      "f1": 0.577,
-      "macro_f1": 0.565,
+      "f1": 0.579,
+      "macro_f1": 0.567,
       "f1_ci": [
-        0.515,
-        0.635
+        0.519,
+        0.636
       ]
     },
     {
@@ -209,10 +209,10 @@
       "match": "soft",
       "subset": "linkedin",
       "n_jd": 20,
-      "p": 0.479,
+      "p": 0.483,
       "r": 0.713,
-      "f1": 0.573,
-      "macro_f1": 0.562
+      "f1": 0.576,
+      "macro_f1": 0.564
     },
     {
       "name": "qwen3:4b/soft/vn",
@@ -220,10 +220,10 @@
       "match": "soft",
       "subset": "vn",
       "n_jd": 20,
-      "p": 0.549,
+      "p": 0.552,
       "r": 0.618,
-      "f1": 0.582,
-      "macro_f1": 0.568
+      "f1": 0.583,
+      "macro_f1": 0.569
     }
   ],
   "per_job": {
@@ -311,7 +311,7 @@
       {
         "job_id": "3899538967",
         "source": "linkedin",
-        "n_pred": 12,
+        "n_pred": 11,
         "n_gold": 8,
         "exact": 3,
         "soft": 5
@@ -343,7 +343,7 @@
       {
         "job_id": "3902753830",
         "source": "linkedin",
-        "n_pred": 11,
+        "n_pred": 10,
         "n_gold": 8,
         "exact": 3,
         "soft": 5
@@ -351,7 +351,7 @@
       {
         "job_id": "3900952431",
         "source": "linkedin",
-        "n_pred": 9,
+        "n_pred": 6,
         "n_gold": 8,
         "exact": 1,
         "soft": 4
@@ -455,7 +455,7 @@
       {
         "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
         "source": "itviec",
-        "n_pred": 7,
+        "n_pred": 6,
         "n_gold": 4,
         "exact": 3,
         "soft": 3
@@ -487,7 +487,7 @@
       {
         "job_id": "vietnamworks-2106743",
         "source": "vietnamworks",
-        "n_pred": 11,
+        "n_pred": 7,
         "n_gold": 7,
         "exact": 0,
         "soft": 2
@@ -495,7 +495,7 @@
       {
         "job_id": "vietnamworks-2092657",
         "source": "vietnamworks",
-        "n_pred": 9,
+        "n_pred": 4,
         "n_gold": 7,
         "exact": 0,
         "soft": 2
@@ -705,7 +705,7 @@
       {
         "job_id": "3902821819",
         "source": "linkedin",
-        "n_pred": 7,
+        "n_pred": 6,
         "n_gold": 8,
         "exact": 4,
         "soft": 4
@@ -777,7 +777,7 @@
       {
         "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
         "source": "itviec",
-        "n_pred": 8,
+        "n_pred": 6,
         "n_gold": 4,
         "exact": 3,
         "soft": 3
@@ -883,7 +883,7 @@
       {
         "job_id": "3902825426",
         "source": "linkedin",
-        "n_pred": 12,
+        "n_pred": 11,
         "n_gold": 3,
         "exact": 1,
         "soft": 1
@@ -1027,7 +1027,7 @@
       {
         "job_id": "3902821819",
         "source": "linkedin",
-        "n_pred": 12,
+        "n_pred": 11,
         "n_gold": 8,
         "exact": 2,
         "soft": 4
@@ -1099,7 +1099,7 @@
       {
         "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
         "source": "itviec",
-        "n_pred": 12,
+        "n_pred": 11,
         "n_gold": 4,
         "exact": 3,
         "soft": 3

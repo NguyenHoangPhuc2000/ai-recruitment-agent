@@ -55,7 +55,7 @@ def predictions(jobs: Dict[str, Dict], model: str) -> Dict[str, List[str]]:
             cache[jid] = normalize_skills(skills)
             f.write(json.dumps({"job_id": jid, "skills": cache[jid], "sec": round(sec, 2)}, ensure_ascii=False) + "\n")
             print(f"  [{model}] {i}/{len(jobs)} {sec:.1f}s", flush=True)
-    return cache
+    return {k: normalize_skills(v) for k, v in cache.items()}  # cache cũ -> áp luật chuẩn hoá hiện tại
 
 
 def match_count(pred: List[str], gold: List[str], enc, thr: float) -> Dict[str, int]:
