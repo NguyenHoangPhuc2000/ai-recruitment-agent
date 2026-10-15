@@ -74,3 +74,7 @@ wandb/
 
 # bundle dữ liệu chuyển máy (docker/export_bundle.sh): dump Postgres, snapshot Qdrant, model
 bundle/
+bundle*.7z
+bundle*.zip
+wheels*.7z
+wheels*.zip
