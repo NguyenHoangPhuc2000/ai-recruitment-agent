@@ -31,3 +31,35 @@ def test_parse_salary_column(s, exp):
 ])
 def test_years_ignores_age(s, exp):
     assert _YEARS_RE.findall(s) == exp
+
+
+# Luật sửa 2026-10-15 theo lỗi đo trên 100 JD (eval_job_metadata), kiểm lại trên 30 JD holdout
+from job_sections import extract_metadata  # noqa: E402
+
+
+@pytest.mark.parametrize("s,exp", [("1.5 năm kinh nghiệm", ["1.5"]), ("2-year technical degree", []),
+                                   ("a 4-year college degree", [])])
+def test_years_decimal_and_degree(s, exp):
+    assert _YEARS_RE.findall(s) == exp
+
+
+@pytest.mark.parametrize("desc,field,exp", [
+    ("Strong contract negotiation skills. Best Remote Employer award.", "employment_type", None),
+    ("Strong contract negotiation skills. Best Remote Employer award.", "work_mode", None),
+    ("Location: Denver. This is a W2 contract position, 6 month contract.", "employment_type", "contract"),
+    ("Hybrid working model (2 WFH days/week).", "work_mode", "hybrid"),
+    ("We hire hybrid testers who blend manual and automation skills.", "work_mode", None),
+    ("Qualifications: Bachelor's degree required. Master's degree preferred.", "education", "bachelor"),
+    ("Requirements: Ideal Skills:BA/BS or higher in chemistry.", "education", "bachelor"),
+    ("Requirements: Tốt nghiệp Cao đẳng/Đại học chuyên ngành Marketing.", "education", "associate"),
+    ("Technical Scrum Master needed. Requirements: Strong English.", "education", None),
+    ("Qualifications: 5+ years of experience in QA, including 3+ years of supervision.", "years_required", 5),
+    ("Requirements: Doctorate and 2 years of experience or Bachelor's and 8 years of experience.", "years_required", 2),
+])
+def test_extract_metadata_rules(desc, field, exp):
+    assert extract_metadata("Job", desc)[field] == exp
+
+
+def test_salary_k_suffix_and_vnd_column():
+    assert extract_metadata("Job", "Pay range $100-$110k per year.")["salary"]["min"] == 100000
+    assert parse_salary_column("3.000.000 per month")["currency"] == "VND"

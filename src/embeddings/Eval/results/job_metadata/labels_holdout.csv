@@ -1,0 +1,31 @@
+job_id,source,employment_type,work_mode,years_required,education,salary_min,salary_max,salary_currency,salary_period,note
+3905830665,linkedin,full-time,,,bachelor,,,,,full-time opportunity; MSc/MBA highly regarded
+3891808189,linkedin,,,2,bachelor,68000,156000,USD,year,"remote patient monitoring is product, not mode"
+3891090692,linkedin,,,1,associate,,,,,Associate's OR equivalent experience -> associate (quy ước 100 JD: 'or equivalent' vẫn tính bằng); office-based not labeled
+3901901069,linkedin,,,,,,,,,no requirements stated
+3901984739,linkedin,contract,,,bachelor,60,65,USD,hour,W2 Contract to Hire; Master preferred OR 5y -> years none
+3884439533,linkedin,,,,,,,,,
+3905247985,linkedin,,remote,,bachelor,,,,,"open to remote, hire anywhere in NA; bachelor (or equivalent) -> bachelor theo quy ước"
+3905253891,linkedin,,,10,bachelor,,,,,
+3884992282,linkedin,,,5,bachelor,160800,312800,USD,year,flexible schedule is perk
+3884913858,linkedin,,,5,bachelor,,,,,Baccalaureate+5y OR equivalent combination -> bachelor theo quy ước
+3903480109,linkedin,,,,,,,,,entry level
+3891078211,linkedin,contract,onsite,,,,,,,Onsite - Indianapolis; 6-12 Month CTH
+3902753449,linkedin,,,1,,,,,,3y OR 4yr degree+1-2y OR 2yr degree+2y -> min 1; full-time only in benefits
+3905276336,linkedin,,,3,,,,,,3y customer service AND 1y mgmt -> 3; trailing 21.00 has no unit
+3901652197,linkedin,,remote,5,,,,,,"Herndon, VA or Remote"
+itviec-middle-senior-java-dev-spring-mysql-mongodb-cong-ty-tnhh-dich-vu-gia-tri-gia-tang-goldengate-4339,itviec,,,4,bachelor,,,,,
+itviec-head-of-engineering-digital-banking-payment-id10994-vpbank-5331,itviec,,,,,,,,,
+itviec-senior-data-engineer-c-python-ai-llm-itviec-recruitment-consulting-5137,itviec,,,4,bachelor,,,,,
+itviec-senior-full-stack-developer-laravel-cong-ty-tnhh-du-lich-wayfinder-holidays-2350,itviec,,onsite,4,,1300,2000,USD,month,làm việc tại văn phòng Hà Nội; 4y web incl 3y Laravel; column USD (desc 30-45tr)
+itviec-senior-software-engineer-fullstack-golang-javascript-flodesk-1201,itviec,,,,,2000,4500,USD,month,flexible hours is perk
+itviec-computer-vision-engineer-edge-ai-junior-level-safetrust-1159,itviec,,,2,bachelor,,,,,Around 2 years
+itviec-thuc-tap-sinh-lap-trinh-tinh-van-consulting-0453,itviec,internship,,,,80,100,USD,month,column USD (desc 2M/tháng)
+itviec-senior-ai-native-engineer-python-sql-llm-aws-zeya-labs-ai-0402,itviec,,hybrid,5,,,,,,Flexible hybrid work
+vietnamworks-2106603,vietnamworks,,,5,bachelor,2000,3000,USD,month,5-7y incl 3y senior mgmt
+vietnamworks-2106386,vietnamworks,,,5,associate,25000000,30000000,VND,month,"Cao Đẳng, Đại học"
+vietnamworks-2106748,vietnamworks,,,0.5,bachelor,650,900,USD,month,tối thiểu 06 tháng
+vietnamworks-2106390,vietnamworks,,,3,bachelor,,,,,
+vietnamworks-2106832,vietnamworks,,,10,bachelor,,,,,10y incl 3y equivalent
+vietnamworks-2106703,vietnamworks,,,,bachelor,400,600,USD,month,Cử nhân; experience without number
+vietnamworks-2106752,vietnamworks,,,1,,12000000,20000000,VND,month,

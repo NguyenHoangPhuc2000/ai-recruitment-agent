@@ -132,7 +132,8 @@ def job_points(job: Dict, chunk_mode: str = "section"):
             "experience": job.get("experience"), "location": job.get("location"), "source": job.get("source"),
             "market": "vn" if job.get("source") in ("itviec", "vietnamworks") else "intl", "lang": job.get("lang"),
             "date_posted": job.get("date_posted") or None, **{k: v for k, v in meta.items() if k != "salary"}}
-    sal = parse_salary_column(job.get("salary")) if base["market"] == "vn" else meta.get("salary")
+    # VN: cột lương của trang trước; cột "Thương lượng" / "You'll love it" -> lương ghi trong mô tả (vd "17-25 triệu")
+    sal = (parse_salary_column(job.get("salary")) or meta.get("salary")) if base["market"] == "vn" else meta.get("salary")
     if sal:
         base.update({f"salary_{k}": v for k, v in sal.items()})
     chunks = chunk_job(job.get("title") or "", job.get("description") or "", chunk_mode)
