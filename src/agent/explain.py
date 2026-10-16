@@ -99,6 +99,74 @@ def _has(term: str, text: str) -> bool:
     return bool(term) and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
 
 
+# --------------------------------------------------------------------------
+# Kỹ năng có trong TOÀN VĂN CV dù diễn đạt khác (LLM-as-judge 2026-10-15: ~2/3 giải thích báo "thiếu" thứ CV đã có,
+# vd "Lesson planning" khi CV ghi "planned lessons", "Bachelor degree" khi CV có "B.S.")
+# --------------------------------------------------------------------------
+_STOP = {"and", "or", "of", "the", "a", "an", "in", "for", "with", "to", "on", "at", "by", "from", "as", "&", "skill",
+         "skills", "experience", "knowledge", "ability", "proficiency", "basic", "strong", "advanced", "general",
+         # đuôi chung: "GAAP compliance" ~ "in accordance with GAAP", "Audit support" ~ "audits"
+         "compliance", "support", "assistance", "practices", "procedures"}
+_SUFFIXES = ("ations", "ation", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "ies", "es", "ed", "s")
+
+
+def _stem(w: str) -> str:
+    for _ in range(2):  # cashiering -> cashier -> cashi = cashier -> cashi
+        suf = next((x for x in _SUFFIXES if w.endswith(x) and len(w) - len(x) >= 4), None)
+        if suf is None:
+            break
+        w = w[:-len(suf)]
+    if len(w) > 4 and w[-1] == w[-2] and w[-1] not in "aeiouls":  # plann -> plan
+        w = w[:-1]
+    return w[:-1] if len(w) > 4 and w[-1] in "ei" else w  # schedule -> schedul, reconcili(ation) -> reconcil(ed)
+
+
+@lru_cache(maxsize=16)
+def _cv_index(cv_text: str) -> Tuple[List[str], Dict[str, List[int]]]:
+    raw = re.findall(r"[A-Za-z0-9+#]+", cv_text or "")
+    pos: Dict[str, List[int]] = {}
+    for i, w in enumerate(raw):
+        pos.setdefault(_stem(w.lower()), []).append(i)
+    return raw, pos
+
+
+# Bằng cấp: viết tắt (B.S., BA, MBA, GED) và bằng cao hơn thì đáp ứng bằng thấp hơn.
+# Viết tắt phân biệt hoa thường ("MS Office" không phải thạc sĩ, "I'm a" không phải M.A.).
+_DEG_RANK = [("High school", r"(?i:high school|secondary school|diploma)|\bHS\b|\bGED\b"), ("Associate", r"(?i:associate)"),
+             ("Bachelor", r"(?i:bachelor|undergraduate)|\bB\.?\s?[AS]\.?(?!\w)|\bB\.?Sc\b|\bBBA\b|\bBDS\b|\bB\.?Eng\b|\bB\.?Tech\b"),
+             ("Master", r"(?i:master)|\bM\.[AS]\.?|\bM\.?Sc\b|\bMBA\b|\bM\.?Eng\b"), ("PhD", r"(?i:ph\.?\s?d|doctor)")]
+_DEG_ANY = re.compile(r"\b(?:degree|diploma|ged|bachelor|master|associate|ph\.?d|doctorate|mba)\b", re.IGNORECASE)
+
+
+def _degree_level(s: str) -> int:
+    """Hạng bằng cao nhất nhắc trong s (0 = không có)."""
+    return max((i + 1 for i, (_, p) in enumerate(_DEG_RANK) if re.search(p, s)), default=0)
+
+
+def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
+    """Đoạn CV chứng minh có `skill` (None nếu không thấy): bằng cấp >= mức yêu cầu; hoặc mọi từ nội dung của skill
+    (đã bỏ đuôi -ing/-s/-ed...) xuất hiện trong khoảng `window` từ của CV (8 từ bắt cả tiêu đề mục: "DESIGNER Summary Visual"). Từ ngắn khớp nguyên từ ("Excel" không khớp
+    "excellent"). shortcut: không có từ điển đồng nghĩa ("Cashiering" vs "POS") — phần đó vẫn do cosine bge-m3."""
+    if not skill or not cv_text:
+        return None
+    if _DEG_ANY.search(skill) and (need := _degree_level(skill)):
+        have = _degree_level(cv_text)
+        return f"CV có bằng {_DEG_RANK[have - 1][0]}" if have >= need else None
+    words = [_stem(w.lower()) for w in re.findall(r"[A-Za-z0-9+#]+", skill) if w.lower() not in _STOP]
+    if not words:
+        return None
+    raw, pos = _cv_index(cv_text)
+    if any(w not in pos for w in words):
+        return None
+    rare = min(words, key=lambda w: len(pos[w]))
+    for i in pos[rare]:
+        if all(any(abs(j - i) <= window for j in pos[w]) for w in words):
+            lo = min(min(pos[w], key=lambda j: abs(j - i)) for w in words)
+            hi = max(min(pos[w], key=lambda j: abs(j - i)) for w in words)
+            return " ".join(raw[lo:hi + 1])
+    return None
+
+
 def llm_json(prompt: str, model: str = DEFAULT_MODEL, num_ctx: int = 4096) -> Tuple[Dict, Dict[str, int], float]:
     """Gọi Ollama ở chế độ JSON. Qwen3: tắt "thinking" (nhanh hơn nhiều, bài toán trích xuất không cần)."""
     from parsers.jd_parser import _extract_json
@@ -252,9 +320,9 @@ class SkillMatcher:
 
     def match(self, job_skills: List[str], cv_skills: List[str], cv_text: str,
               emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
-        """{'matched': [(job_skill, bằng_chứng)], 'missing': [job_skill]}.
+        """{'matched': [(job_skill, bằng_chứng)], 'missing': [job_skill], 'text_only': [job_skill khớp chỉ nhờ text_evidence]}.
         cv_skills nên gồm cả chức danh và học vấn của CV (xem cv_phrases) để "Bachelor degree" không bị báo thiếu."""
-        matched, missing = [], []
+        matched, missing, text_only = [], [], []
         if emb is not None:  # embedding đã tính sẵn theo lô (explain_jobs)
             J = np.stack([emb[s] for s in job_skills]) if job_skills else np.zeros((0, 1), dtype=np.float32)
             C = np.stack([emb[s] for s in cv_skills]) if cv_skills else np.zeros((0, 1), dtype=np.float32)
@@ -266,9 +334,12 @@ class SkillMatcher:
                 matched.append((s, "nguyên văn trong CV"))
             elif sims.shape[1] and sims[i].max() >= self.threshold:
                 matched.append((s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
+            elif ev := text_evidence(s, cv_text):  # sau cosine: text_only = đúng phần xếp hạng cũ tính là thiếu
+                matched.append((s, f"CV ghi: {ev}"))
+                text_only.append(s)
             else:
                 missing.append(s)
-        return {"matched": matched, "missing": missing}
+        return {"matched": matched, "missing": missing, "text_only": text_only}
 
 
 # Mục LLM hay trích từ JD nhưng KHÔNG phải kỹ năng: yêu cầu số năm (đã có yếu tố cấp độ riêng) và phẩm chất chung
@@ -350,6 +421,15 @@ def cv_phrases(cv: Dict) -> List[str]:
     return out
 
 
+def _rank_cov(m: Dict) -> float:
+    """Độ phủ kỹ năng cho XẾP HẠNG: như trước khi thêm text_evidence (mục chỉ khớp nhờ toàn văn CV tính là thiếu).
+    Ablation 20 CV 2026-10-16: tính cả text_evidence thì P@5 0,92 -> 0,90 (nDCG@5 0,679 -> 0,710) -> giữ cấu hình đã đo;
+    text_evidence chỉ sửa phần hiển thị / giải thích."""
+    n_ok = len(m["matched"]) - len(m["text_only"])
+    n = len(m["matched"]) + len(m["missing"])
+    return n_ok / n if n else 0.5
+
+
 def template_reason(job: Dict, cv: Dict, matched: List[str], missing: List[str]) -> str:
     n = len(matched) + len(missing)
     parts = [f"Đáp ứng {len(matched)}/{n} yêu cầu của job" + (f" ({', '.join(matched)})." if matched else ".")]
@@ -398,7 +478,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
         except Exception as e:
             print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
     return {"job_skills": job_skills, "matched_skills": matched, "match_evidence": m["matched"],
-            "missing_skills": missing, "missing_all": m["missing"], "reason": reason, "tokens": tokens, "method": method,
+            "missing_skills": missing, "missing_all": m["missing"], "skill_cov": _rank_cov(m), "reason": reason, "tokens": tokens, "method": method,
             "latency_s": time.perf_counter() - t0}
 
 

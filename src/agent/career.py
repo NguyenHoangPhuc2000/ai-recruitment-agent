@@ -59,17 +59,40 @@ def skill_gaps(report: List[Dict], matcher: Optional[SkillMatcher] = None,
             for g in keep]
 
 
-def current_level(years, report: List[Dict]) -> Optional[str]:
-    """Cấp độ hiện tại: theo số năm KN của CV; không rõ thì cấp gặp nhiều nhất trong top-K."""
+# Chức danh CV -> cấp (từ khoá đầu tiên khớp). LLM-as-judge 2026-10-15: tư vấn cho budtender / giáo viên dạy thay
+# "hướng tới Director" vì cấp chỉ theo số năm. Số năm vẫn là trần: "Manager" 1 năm KN không lên Mid-Senior.
+_TITLE_LEVEL = [(r"\b(?:intern|internship|trainee|thực tập)", "Internship"),
+                (r"\b(?:chief|ceo|cfo|coo|cto|president|vp|vice president|founder|owner)\b", "Executive"),
+                (r"\b(?:director|head)\b|giám đốc", "Director"),
+                (r"\b(?:manager|senior|sr\.?|lead|principal|supervisor|architect)\b|quản lý|trưởng", "Mid-Senior level"),
+                (r"\b(?:specialist|analyst|engineer|accountant|coordinator|consultant|teacher|nurse|developer|"
+                 r"designer|officer|advocate|expert|chef|inspector)\b|chuyên viên", "Associate"),
+                (r"\b(?:assistant|associate|clerk|cashier|server|crew|attendant|budtender|helper|substitute|junior|"
+                 r"jr\.?|representative|aide|worker|technician)\b|nhân viên", "Entry level")]
+
+
+def title_level(title: Optional[str]) -> Optional[str]:
+    t = str(title or "")
+    return next((lv for p, lv in _TITLE_LEVEL if re.search(p, t, re.IGNORECASE)), None)
+
+
+def current_level(years, report: List[Dict], title: Optional[str] = None) -> Optional[str]:
+    """Cấp độ hiện tại = min(cấp theo số năm KN, cấp theo chức danh CV); Director / Executive chỉ khi chức danh ghi và
+    >= 10 năm. Có một trong hai thì dùng cái đó; không có cả hai thì cấp gặp nhiều nhất trong top-K."""
+    by_years = None
     try:
         y = float(years)
+        # chỉ số năm thì tối đa Mid-Senior: Director / Executive cần chức danh (số năm từ khoảng ngày hay bị thổi phồng)
+        by_years = next((lv for bound, lv in ((2, "Entry level"), (5, "Associate")) if y < bound), "Mid-Senior level")
     except (TypeError, ValueError):
-        levels = [r.get("experience_level") for r in report if r.get("experience_level") in LADDER]
-        return Counter(levels).most_common(1)[0][0] if levels else None
-    for bound, level in ((2, "Entry level"), (5, "Associate"), (10, "Mid-Senior level"), (15, "Director")):
-        if y < bound:
-            return level
-    return "Executive"
+        pass
+    by_title = title_level(title)
+    if by_years and by_title:
+        return by_title if LADDER.index(by_title) > LADDER.index("Mid-Senior level") and y >= 10 else             min(by_years, by_title, key=LADDER.index)
+    if by_years or by_title:
+        return by_years or by_title
+    levels = [r.get("experience_level") for r in report if r.get("experience_level") in LADDER]
+    return Counter(levels).most_common(1)[0][0] if levels else None
 
 
 def next_level(level: Optional[str]) -> Optional[str]:

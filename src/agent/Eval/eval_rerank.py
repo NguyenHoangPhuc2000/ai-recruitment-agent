@@ -169,7 +169,7 @@ def stage_skills(cands: Dict[str, Dict]) -> None:
             if r["method"] != "llm":
                 continue  # không lưu: để lần chạy sau tính lại
             n = len(r["matched_skills"]) + len(r.get("missing_all", r["missing_skills"]))
-            rows.append({"cv_id": cid, "job_id": j["job_id"], "skill_cov": len(r["matched_skills"]) / n if n else 0.5,
+            rows.append({"cv_id": cid, "job_id": j["job_id"], "skill_cov": r.get("skill_cov", len(r["matched_skills"]) / n if n else 0.5),
                          "n_job_skills": n,
                          "exp_fit": exp_fit(c["cv"]["parsed"].get("years_experience"), j.get("experience"))})
         save_features(rows, skill_features_path())

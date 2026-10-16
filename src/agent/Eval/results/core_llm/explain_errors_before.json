@@ -1,0 +1,150 @@
+{
+ "explain": {
+  "n": 100,
+  "n_missing": 807,
+  "false_missing": 49,
+  "items_false_missing": 33,
+  "years_wrong": 69,
+  "score_leak": 7,
+  "false_missing_rate": 0.061,
+  "items_false_missing_rate": 0.33,
+  "years_wrong_rate": 0.69,
+  "score_leak_rate": 0.07
+ },
+ "career": {
+  "n": 20,
+  "n_gaps": 107,
+  "false_gap": 12,
+  "overreach": 9,
+  "false_gap_rate": 0.112,
+  "overreach_rate": 0.45
+ },
+ "examples": [
+  [
+   "21853199",
+   "GAAP compliance",
+   "GAAP"
+  ],
+  [
+   "21853199",
+   "Reconciliations",
+   "Reconciled"
+  ],
+  [
+   "21853199",
+   "Reconciliation",
+   "Reconciled"
+  ],
+  [
+   "36102323",
+   "Lab procedures",
+   "lab"
+  ],
+  [
+   "56025640",
+   "Cleaning",
+   "cleaner"
+  ],
+  [
+   "24703983",
+   "Reporting",
+   "reports"
+  ],
+  [
+   "22615491",
+   "Customer service",
+   "service issues Recorded customer"
+  ],
+  [
+   "22615491",
+   "Customer service",
+   "service issues Recorded customer"
+  ],
+  [
+   "22615491",
+   "Customer service",
+   "service issues Recorded customer"
+  ],
+  [
+   "45077654",
+   "Pre-registration",
+   "registration patient pre"
+  ],
+  [
+   "45077654",
+   "Pre-registration",
+   "registration patient pre"
+  ],
+  [
+   "45077654",
+   "Patient registration",
+   "registration patient"
+  ],
+  [
+   "19364677",
+   "Construction scheduling",
+   "scheduling design bidding construction"
+  ],
+  [
+   "19364677",
+   "Project scope management",
+   "management support for project scope"
+  ],
+  [
+   "19364677",
+   "Design-build",
+   "Design and Build"
+  ],
+  [
+   "19364677",
+   "Budget development",
+   "Develop and Control Project Budget"
+  ],
+  [
+   "19364677",
+   "Budget development",
+   "Develop and Control Project Budget"
+  ],
+  [
+   "20176584",
+   "Engineering design",
+   "Engineering Quality Systems Design"
+  ],
+  [
+   "12674307",
+   "Visual design",
+   "DESIGNER Summary Visual"
+  ],
+  [
+   "12674307",
+   "Visual design",
+   "DESIGNER Summary Visual"
+  ],
+  [
+   "96029688",
+   "Manufacturing support",
+   "Manufacturing"
+  ],
+  [
+   "96761538",
+   "Cashiering",
+   "Cash"
+  ],
+  [
+   "96761538",
+   "Cashiering",
+   "Cash"
+  ],
+  [
+   "96761538",
+   "Cashiering",
+   "Cash"
+  ],
+  [
+   "24025053",
+   "Documentation",
+   "documents"
+  ]
+ ],
+ "rows": "rows_cv2job-core.jsonl"
+}

@@ -38,12 +38,16 @@ def _lines(items: Iterable[str]) -> str:
     return ", ".join(items) if items else "(không có)"
 
 
+# "≈ Accounting (0.83)": điểm cosine là chi tiết kỹ thuật, LLM chép nguyên vào câu cho ứng viên (LLM-as-judge 2026-10-15)
+_SCORE_TAIL = re.compile(r"\s*\(\d[.,]\d+\)\s*$")
+
+
 def explain_facts(cv: Dict, job: Dict, matched: Sequence, missing: Sequence[str]) -> Dict:
     """matched: [(kỹ năng job, bằng chứng)] như explain.explain_job()['match_evidence']."""
     return {"cv_title": cv.get("title") or "", "cv_years": cv.get("years_experience"),
             "cv_skills": list(cv.get("skills") or [])[:15],
             "job_title": job.get("title") or job.get("name") or "", "job_level": job.get("experience") or job.get("experience_level") or "",
-            "matched": [[s, e] for s, e in matched], "missing": list(missing)}
+            "matched": [[s, _SCORE_TAIL.sub("", str(e))] for s, e in matched], "missing": list(missing)}
 
 
 def render_explain(f: Dict) -> str:
@@ -152,6 +156,8 @@ def template_explain(f: Dict) -> str:
              + (f", gồm {_lines(matched[:4])}." if matched else ".")]
     if f["missing"]:
         parts.append(f"Còn thiếu {_lines(f['missing'][:4])}.")
+    if f.get("cv_years") is not None and f.get("job_level"):
+        parts.append(f"Kinh nghiệm theo CV: {f['cv_years']} năm; cấp độ vị trí: {f['job_level']}.")
     return " ".join(parts)
 
 
@@ -167,6 +173,11 @@ def template_career(f: Dict) -> str:
     return " ".join(parts) or "Chưa đủ dữ kiện để tư vấn hướng phát triển."
 
 
+_YEARS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*\+?\s*năm")
+_SCORE_RE = re.compile(r"(?<![\d.,])0[.,]\d{2}(?!\d)")
+_LEVELS = ("Director", "Executive", "giám đốc")  # cấp cao LLM hay tự "hướng tới"; chỉ được nêu khi là cấp trong dữ kiện
+
+
 def check(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str] = ()) -> str:
     """"" nếu đạt; không thì lý do (dùng câu mẫu thay)."""
     if not text:
@@ -175,6 +186,20 @@ def check(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str] = 
         return "quá dài"
     if not _VI.search(text):
         return "không phải tiếng Việt"
+    years = {float(n.replace(",", ".")) for n in _YEARS_RE.findall(text)}
+    if years and (f.get("cv_years") is None or years != {float(f["cv_years"])}):
+        return "số năm không khớp CV"  # số năm chỉ lấy từ parsers/experience.py, LLM không tự viết
+    if _SCORE_RE.search(text):
+        return "lộ điểm số kỹ thuật"
+    rest = text.casefold()
+    for t in sorted(allowed_terms(f), key=len, reverse=True):  # "Account Executive" là chức danh trong dữ kiện
+        if len(t) > 9:
+            rest = rest.replace(t.casefold(), " ")
+    levels = [lv for lv in _LEVELS if lv.casefold() in rest
+              and lv not in (f.get("current_level"), f.get("next_level"), f.get("job_level"))
+              and not (lv == "giám đốc" and "Director" in (f.get("current_level"), f.get("next_level"), f.get("job_level")))]
+    if task == "career" and levels:
+        return f"cấp độ ngoài dữ kiện: {levels[0]}"
     bad = grounding_violations(text, f, set(base_vocab()) | set(extra_vocab))
     return f"nhắc kỹ năng ngoài dữ kiện: {', '.join(bad[:3])}" if bad else ""
 

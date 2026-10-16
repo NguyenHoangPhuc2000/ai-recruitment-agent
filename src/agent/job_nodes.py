@@ -194,9 +194,8 @@ def rank_jobs_node(state: AgentState) -> Dict:
                 j["_explain"] = r
             # token trích kỹ năng tính cho CẢ pool (kể cả job bị loại khỏi top_k), một lần ở đây
             tokens = _add_tokens(tokens, *(r["tokens"] for r in exp))
-            # độ phủ trên danh sách yêu cầu ĐẦY ĐỦ (missing_all) — cấu hình đã đo; ngưỡng 0,72 chọn bằng nhãn fit
-            cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_all"]))
-                   if r["matched_skills"] or r["missing_all"] else 0.5 for r in exp]
+            # độ phủ trên danh sách yêu cầu ĐẦY ĐỦ — cấu hình đã đo; ngưỡng 0,72 chọn bằng nhãn fit (explain._rank_cov)
+            cov = [r["skill_cov"] for r in exp]
             feats["hybrid"] = np.arange(len(jobs), 0, -1, dtype=float)  # thứ hạng search, = eval_rerank.cv_matrix
             feats["skill"] = np.array(cov)
             feats["exp"] = np.array([exp_fit(cv.get("years_experience"), j.get("experience")) for j in jobs])
@@ -333,7 +332,7 @@ def career_advice_node(state: AgentState) -> Dict:
     except Exception as e:
         notes.append(f"skill_gaps lỗi ({type(e).__name__}: {e})")
     try:
-        cur = current_level(cv.get("years_experience"), report)
+        cur = current_level(cv.get("years_experience"), report, cv.get("title"))
         nxt = next_level(cur)
         advice.update(current_level=cur, next_level=nxt)
         query = build_job_query(cv, state.get("cv_clean_text", ""))

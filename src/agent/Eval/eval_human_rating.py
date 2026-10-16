@@ -39,11 +39,11 @@ ROWS = _HERE / "results" / "core_llm" / "rows_cv2job-core.jsonl"
 N_CV, SEED = 20, 20261015
 
 
-def make_items() -> List[Dict]:
+def make_items(rows_path: Path = ROWS) -> List[Dict]:
     from agent.Eval.eval_explain import load_pairs
 
     pairs = {p["cv"]["cv_id"]: p for p in load_pairs()}
-    rows = [r for r in map(json.loads, ROWS.open(encoding="utf-8"))]
+    rows = [r for r in map(json.loads, rows_path.open(encoding="utf-8"))]
     cv_ids = sorted({r["cv_id"] for r in rows})
     rng = random.Random(SEED)
     pick = rng.sample(cv_ids, N_CV)
@@ -129,8 +129,8 @@ document.getElementById("dl").onclick=()=>{const rows=[["item_id","rater","dung"
 </script></body></html>"""
 
 
-def make() -> None:
-    items = make_items()
+def make(rows_path: Path = ROWS) -> None:
+    items = make_items(rows_path)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "items.json").write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
     page_items = [{**g, "explain": [{k: v for k, v in e.items() if k != "source"} for e in g["explain"]],
@@ -224,11 +224,15 @@ def score(paths: List[Path], llm_judge: bool = False) -> None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--make", action="store_true")
+    ap.add_argument("--rows", type=Path, default=ROWS, help="rows của eval_core_llm (vd rows_cv2job-core_v2.jsonl)")
+    ap.add_argument("--out", type=Path, default=None, help="thư mục ra (mặc định results/human_rating)")
     ap.add_argument("--score", nargs="+", type=Path)
     ap.add_argument("--llm-judge", action="store_true", help="file chấm do LLM tạo (LLM-as-judge), không phải người")
     a = ap.parse_args()
+    global OUT
+    OUT = a.out or OUT
     if a.make:
-        make()
+        make(a.rows)
     if a.score:
         score(a.score, a.llm_judge)
 

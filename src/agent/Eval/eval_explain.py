@@ -81,6 +81,11 @@ def load_pairs() -> List[Dict]:
                 cached[cid] = {"cv_id": cid, "category": q["category"], "text": res["text"], "parsed": res["fields"]}
                 f.write(json.dumps(cached[cid], ensure_ascii=False) + "\n")
                 print(f"  parsed CV {cid} ({q['category']})", flush=True)
+    # fixture parse trước khi cv_parser tính số năm bằng code (parsers/experience.py) -> áp lại như agent chạy thật
+    from parsers.experience import years_of_experience
+
+    for c in cached.values():
+        c["parsed"]["years_experience"] = years_of_experience(c["text"], c["parsed"].get("years_experience"))[0]
     return [{"cv": cached[str(q["cv_id"])], "jobs": [jobs[j["job_id"]] for j in q["retrieved"] if j["job_id"] in jobs]}
             for q in log["per_query"]]
 
