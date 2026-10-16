@@ -265,20 +265,18 @@ def busy() -> bool:
 
 def warm_up() -> None:
     """Nạp trước các model nặng (giữ _busy để lượt đầu chờ thay vì nạp song song): đo trên cv_007 lượt đầu mất
-    ~40 s chỉ để import torch, nạp bge-m3 + encode khởi động, nạp cross-encoder và RapidOCR."""
+    ~40 s chỉ để import torch, nạp bge-m3 + encode khởi động và RapidOCR."""
     def _run():
         with _busy:
             _warming.set()
             t = time.perf_counter()
             try:
                 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-                from agent.rerank import _cross_encoder
                 from embedding import encode_query
                 from parsers.cv_parser import _ocr_engine
 
                 _agent()
                 encode_query("warm up")
-                _cross_encoder()
                 _ocr_engine()
                 # Nạp trang bảng / index job_postings vào cache Postgres: container DB vừa khởi động thì lượt tìm
                 # đầu tiên đọc đĩa lạnh và vượt statement_timeout 30 s (đo trong Docker 2026-10-13)

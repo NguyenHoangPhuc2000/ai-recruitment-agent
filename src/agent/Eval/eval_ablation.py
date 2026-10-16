@@ -8,7 +8,7 @@ CÙNG metric top-5 (job chưa nhãn = không phù hợp; báo judged@5):
   V1_hybrid   dense 0,9 + keyword 0,1 (embeddings/search.py; = R0 của eval_rerank)
   V2_ce       V1 top-10 -> cross-encoder bge-reranker-v2-m3
   V3_multi    V1 + độ phủ kỹ năng + khớp cấp độ, trọng số leave-one-CV-out
-  Vfinal_agent CE 0,5 + kỹ năng 1 + cấp độ 0,5 (trọng số cố định trong agent/rerank.py)
+  Vfinal_agent trọng số cố định trong agent/rerank.WEIGHTS (hybrid 1 + kỹ năng 2 + cấp độ 0, không CE)
 Query mọi cách = text CV thô 2000 ký tự (agent/job_nodes.build_job_query).
 Mọi cách tìm trên CÙNG corpus: bảng job_postings hiện tại (đã gộp trùng; bản sao nằm ở job_postings_dup, không dùng).
 Không dùng lại cache weights/runs.jsonl (tạo trên corpus 94k trước khi gộp trùng).

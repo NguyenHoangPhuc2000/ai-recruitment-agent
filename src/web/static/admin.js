@@ -91,7 +91,7 @@ function renderOverview(ov) {
   const rows = [
     ["Đọc CV (LLM)", m.cv_parser], ["Trích kỹ năng job (LLM)", `${m.job_skills} · nhãn lưu ${m.job_skills_label}`],
     ["Đọc JD (chiều JD → CV)", m.jd_parser], ["Embedding", `${m.embedding} (${m.embedding_device})`],
-    ["Cross-encoder", m.reranker], ["Trọng số xếp hạng lại", Object.entries(m.rerank_weights).map(([k, v]) => `${k} ${v}`).join(" · ")],
+    ["Trọng số xếp hạng lại", Object.entries(m.rerank_weights).map(([k, v]) => `${k} ${v}`).join(" · ")],
     ["IVFFlat probes", String(m.ivfflat_probes)],
   ];
   $("model-table").tBodies[0].replaceChildren(...rows.map(([k, v]) => el("tr", {}, el("th", { scope: "row", textContent: k }), el("td", { textContent: v }))));

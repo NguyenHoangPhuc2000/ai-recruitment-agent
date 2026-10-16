@@ -168,14 +168,14 @@ def models() -> Dict[str, Any]:
     import agent.nodes  # noqa: F401
     import parsers.cv_parser as cvp
     from agent.explain import DEFAULT_MODEL, skills_label
-    from agent.rerank import CE_MODEL, WEIGHTS
+    from agent.rerank import WEIGHTS
     from config import settings
     from embedding import get_device
     from parsers.jd_parser import LOCAL_LLM_MODEL
 
     return {"cv_parser": cvp.CV_PARSER_MODEL, "job_skills": DEFAULT_MODEL, "job_skills_label": skills_label(DEFAULT_MODEL),
             "jd_parser": LOCAL_LLM_MODEL, "embedding": settings.embedding_model_name, "embedding_device": get_device(),
-            "reranker": CE_MODEL, "rerank_weights": WEIGHTS, "ivfflat_probes": settings.ivfflat_probes}
+            "rerank_weights": WEIGHTS, "ivfflat_probes": settings.ivfflat_probes}
 
 
 def set_cv_parser_model(name: str) -> str:

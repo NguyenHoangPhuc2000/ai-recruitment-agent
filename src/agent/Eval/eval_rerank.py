@@ -36,7 +36,7 @@ import numpy as np
 import pandas as pd
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/, Eval/)
-from agent.rerank import exp_fit  # cùng công thức với Agent
+from agent.rerank import WEIGHTS, exp_fit  # cùng công thức / trọng số với Agent
 
 _HERE = Path(__file__).resolve().parent
 LAB = _HERE / "results" / "labeling_cv2job"
@@ -232,7 +232,7 @@ GRIDS = {
     "R0_hybrid": [{"hybrid": 1.0}],
     "R1_crossenc": [{"ce": 1.0}],
     "R2_multifactor": [{"hybrid": 1.0, "skill": s, "exp": e} for s, e in itertools.product([0, .25, .5, 1, 2], [0, .25, .5, 1])],
-    "R3_agent": [{"ce": 0.5, "skill": 1.0, "exp": 0.5}],  # trọng số cố định đang dùng trong agent/rerank.py
+    "R3_agent": [WEIGHTS],  # trọng số cố định đang dùng trong agent/rerank.py
     "R3_ce_factors": [{"hybrid": h, "ce": c, "skill": s, "exp": e}
                       for h, c, s, e in itertools.product([0, 1], [.5, 1, 2], [0, .5, 1], [0, .5, 1])],
 }

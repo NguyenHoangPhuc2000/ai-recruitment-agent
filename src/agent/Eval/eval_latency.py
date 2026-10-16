@@ -5,7 +5,7 @@ Metric hệ thống: thời gian từng bước của Agent CV -> Job chạy TR�
 chữ, nửa ảnh phải OCR), giống lượt web nhưng bỏ bước người dùng kiểm tra hồ sơ (human_review=False).
   - từng node LangGraph (stream "updates"), tổng lượt
   - 2 bước LLM viết theo yêu cầu trên web: giải thích job #1 (khi mở "Xem bằng chứng") và tư vấn nghề
-Trước khi đo chạy 1 lượt nạp model (torch, bge-m3, cross-encoder, RapidOCR, Ollama), ghi riêng cold_start.json.
+Trước khi đo chạy 1 lượt nạp model (torch, bge-m3, RapidOCR, Ollama), ghi riêng cold_start.json.
 Báo p50 / p95 / mean / max mỗi bước (p95 trên 20 lượt = lượt chậm thứ 2, chỉ là ước lượng thô).
 Tài nguyên mỗi lượt (lấy mẫu 1 s/lần): RAM tiến trình eval (đỉnh), RAM máy còn trống (thấp nhất), GPU cả máy qua
 nvidia-smi (đỉnh bộ nhớ, % dùng trung bình — gồm cả Ollama vì Ollama là tiến trình riêng).
@@ -189,7 +189,7 @@ def write_md(s: dict, path: Path) -> None:
         lines += [row(k, st) for k, st in res.items()]
     acts = ", ".join(f"{k} {v}" for k, v in s["decisions"].items()) or "không có"
     lines += ["", f"Quyết định của agent trong {s['n_warm']} lượt: {acts}.",
-              "", "Đo trên laptop 8 GB RAM, GPU 4 GB (Ollama + bge-m3 CPU + cross-encoder + Postgres Docker cùng máy). "
+              "", "Đo trên laptop 8 GB RAM, GPU 4 GB (Ollama + bge-m3 CPU + Postgres Docker cùng máy). "
               "RAM trống chỉ ~0,4 GB trong lúc đo -> Postgres bị đẩy ra đĩa, retrieve_jobs dao động 0,2–30 s. "
               "rank_jobs / career_advice gồm trích kỹ năng job chưa có trong cache (LLM lõi), nên giảm khi cache đầy."]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -218,7 +218,7 @@ def main():
 
         app = build_job_recommendation_agent()
         cvs = pick_cvs(args.n, args.offset)
-        # lượt nạp model (torch, bge-m3, cross-encoder, OCR, Ollama) chạy riêng, không vào p50/p95; dùng CV NGOÀI bộ đo
+        # lượt nạp model (torch, bge-m3, OCR, Ollama) chạy riêng, không vào p50/p95; dùng CV NGOÀI bộ đo
         # (offset 0: CV đầu bộ đo -> lượt đo đầu có sẵn cache kỹ năng job, nhanh bất thường)
         if not args.no_warmup:
             warm_cv = sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset - 1] if args.offset else cvs[0]

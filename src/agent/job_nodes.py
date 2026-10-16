@@ -8,8 +8,8 @@ Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
   retrieve_jobs → SEARCH_BACKEND=qdrant (mặc định): embeddings/qdrant_jobs.py::hybrid_search() — collection "jobs",
                   bge-m3 dense + sparse; Qdrant lỗi hoặc SEARCH_BACKEND=pgvector -> search.py::weighted_hybrid_search_top_k()
                   (pgvector + FTS). Lấy RERANK_POOL (>= 10) ứng viên
-  rank_jobs     → agent/rerank.py (R3): 0,5·cross-encoder + 1·độ phủ kỹ năng + 0,5·khớp cấp độ -> top_k;
-                  nhãn fit thật: P@5 0,83 -> 0,89, MRR 0,835 -> 0,975. Cảnh báo nếu cv_guard đánh giá CV high/critical
+  rank_jobs     → agent/rerank.py: 1·thứ hạng hybrid + 2·độ phủ kỹ năng (cấp độ trọng số 0) -> top_k;
+                  ablation nhãn fit thật: P@5 0,86 -> 0,92, nDCG@5 0,619 -> 0,679 so với giữ thứ tự hybrid. Cảnh báo nếu cv_guard đánh giá CV high/critical
   explain_jobs  → agent/explain.py: LLM (qwen2.5:3b) trích kỹ năng job (cache theo job_id), code so khớp với CV
                   (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
                   LLM lỗi -> giải thích rule-based.
@@ -165,7 +165,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
 # 3. Rank
 # --------------------------------------------------------------------------
 def rank_jobs_node(state: AgentState) -> Dict:
-    """Rerank R3 (agent/rerank.py) trên ứng viên từ search rồi giữ top_k. Kỹ năng job trích ở đây được gắn vào
+    """Rerank đa yếu tố (agent/rerank.py) trên ứng viên từ search rồi giữ top_k. Kỹ năng job trích ở đây được gắn vào
     job (khoá "_explain") để explain_jobs dùng lại, không gọi LLM lần nữa. Yếu tố nào lỗi thì bỏ yếu tố đó;
     lỗi hết thì giữ thứ tự hybrid."""
     print("[CV->Job 3] Reranking jobs...")
@@ -174,7 +174,7 @@ def rank_jobs_node(state: AgentState) -> Dict:
     import numpy as np
 
     from agent.explain import explain_jobs
-    from agent.rerank import ce_scores, combine, exp_fit
+    from agent.rerank import combine, exp_fit
 
     k = int(state.get("top_k") or DEFAULT_TOP_K)
     cv = state.get("parsed_cv") or {}
@@ -197,16 +197,11 @@ def rank_jobs_node(state: AgentState) -> Dict:
             # độ phủ trên danh sách yêu cầu ĐẦY ĐỦ (missing_all) — cấu hình đã đo; ngưỡng 0,72 chọn bằng nhãn fit
             cov = [len(r["matched_skills"]) / (len(r["matched_skills"]) + len(r["missing_all"]))
                    if r["matched_skills"] or r["missing_all"] else 0.5 for r in exp]
+            feats["hybrid"] = np.arange(len(jobs), 0, -1, dtype=float)  # thứ hạng search, = eval_rerank.cv_matrix
             feats["skill"] = np.array(cov)
             feats["exp"] = np.array([exp_fit(cv.get("years_experience"), j.get("experience")) for j in jobs])
         except Exception as e:
             notes.append(f"bỏ yếu tố kỹ năng/cấp độ ({type(e).__name__}: {e})")
-        try:
-            t0 = time.perf_counter()
-            feats["ce"] = ce_scores(cv_text or str(cv), jobs)
-            timing.append(f"cross-encoder {time.perf_counter() - t0:.1f}s")
-        except Exception as e:
-            notes.append(f"bỏ cross-encoder ({type(e).__name__}: {e})")
     if feats:
         score = combine(feats)
         order = np.argsort(-score, kind="stable")
@@ -215,7 +210,7 @@ def rank_jobs_node(state: AgentState) -> Dict:
             for name, v in feats.items():
                 jobs[i][f"rerank_{name}"] = float(v[i])
         jobs = [jobs[i] for i in order]
-        msg = f"Reranked {len(order)} job (R3: {', '.join(feats)}) -> top-{k}"
+        msg = f"Reranked {len(order)} job (rerank: {', '.join(feats)}) -> top-{k}"
     else:
         msg = f"Rerank lỗi hết — giữ thứ tự hybrid, top-{k}"
     if timing:
