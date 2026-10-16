@@ -11,7 +11,7 @@ eval_fit_agreement.py
 
 CHẠY (từ src/; --make cần Postgres để lấy văn bản job):
   python -m agent.Eval.eval_fit_agreement --make
-  python -m agent.Eval.eval_fit_agreement --score path/to/fit_labels_rater2.csv
+  python -m agent.Eval.eval_fit_agreement --score path/to/rater2.csv --rater "tên hoặc model"
 ĐẦU RA: labeling_cv2job/agreement/{sample.json, labeling_supplement.html, agreement.md, agreement.json}
 """
 
@@ -72,7 +72,7 @@ def make(n: int, seed: int) -> None:
           f"-> {OUT / 'labeling_supplement.html'}")
 
 
-def score(path: Path, n_boot: int, seed: int) -> None:
+def score(path: Path, n_boot: int, seed: int, rater: str) -> None:
     labels = load_labels()
     pairs = [tuple(p) for p in json.loads((OUT / "sample.json").read_text(encoding="utf-8"))["pairs"]]
     second = read_labels(path)
@@ -94,17 +94,18 @@ def score(path: Path, n_boot: int, seed: int) -> None:
     conf = np.zeros((3, 3), dtype=int)
     for x, y in zip(a, b):
         conf[x, y] += 1
-    res = {"n_sample": len(pairs), "n_rated": len(common), "rater2_file": path.name,
+    res = {"n_sample": len(pairs), "n_rated": len(common), "rater2": rater, "rater2_file": path.name,
            **{k: round(v, 3) for k, v in full.items()}, "ci95": ci, "confusion": conf.tolist()}
     (OUT / "agreement.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     band = lambda k: ("kém" if k < 0.2 else "khá thấp" if k < 0.4 else "trung bình" if k < 0.6  # noqa: E731
                       else "khá cao" if k < 0.8 else "rất cao")
     md = [f"# Độ đồng thuận nhãn fit CV -> Job ({len(common)}/{len(pairs)} cặp, phân tầng theo nhãn)\n",
+          f"Nhãn gốc vs **{rater}**. Người gán thứ 2 là LLM thì đây là độ khớp người–LLM, không phải κ giữa người.\n",
           "| chỉ số | giá trị | CI 95% | mức (Landis & Koch) |", "|---|---|---|---|"]
     for k, name in (("exact", "tỉ lệ trùng"), ("kappa", "Cohen's κ"), ("kappa_quadratic", "κ trọng số bậc hai"),
                     ("kappa_binary", "κ nhị phân (≥ 1)")):
         md.append(f"| {name} | {full[k]:.3f} | [{ci[k][0]:.3f}; {ci[k][1]:.3f}] | {band(full[k]) if k != 'exact' else ''} |")
-    md += ["\n## Ma trận nhầm lẫn (hàng: nhãn gốc, cột: người thứ 2)\n", "| | 0 | 1 | 2 |", "|---|---|---|---|"]
+    md += [f"\n## Ma trận nhầm lẫn (hàng: nhãn gốc, cột: {rater})\n", "| | 0 | 1 | 2 |", "|---|---|---|---|"]
     md += [f"| **{i}** | " + " | ".join(str(v) for v in conf[i]) + " |" for i in range(3)]
     (OUT / "agreement.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
@@ -115,6 +116,7 @@ def main():
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--make", action="store_true")
     g.add_argument("--score", type=Path)
+    ap.add_argument("--rater", default="người gán thứ 2", help="tên / model người gán thứ 2 (ghi vào báo cáo)")
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--bootstrap", type=int, default=2000)
@@ -122,7 +124,7 @@ def main():
     if a.make:
         make(a.n, a.seed)
     else:
-        score(a.score, a.bootstrap, a.seed)
+        score(a.score, a.bootstrap, a.seed, a.rater)
 
 
 if __name__ == "__main__":
