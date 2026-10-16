@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -114,6 +115,8 @@ def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int
             jobs, dups = split_reposts(jobs, cur)
         if dups:  # bỏ, không ghi DB: jsonl đã giữ job_id nên lần crawl sau không tải lại
             print(f"  bỏ {len(dups)} tin đăng lại: " + ", ".join(f"{j['job_id']}~{rep}" for j, rep in dups[:5]), flush=True)
+        if os.getenv("EMBEDDING_DEVICE", "").lower() == "cuda":
+            _unload_llm()  # LLM còn giữ VRAM từ lần trước -> bge-m3 thiếu chỗ trên GPU
         n = 0
         for i in range(0, len(jobs), batch):
             part = jobs[i:i + batch]
@@ -139,21 +142,55 @@ def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int
                 sync_jobs([j["job_id"] for j in part])
             except Exception as e:  # Qdrant tắt: Postgres đã có, nút "cập nhật Vector DB" của admin nạp bù
                 print(f"  Qdrant sync lỗi ({type(e).__name__}: {e})", flush=True)
-            if extract_skills:
-                from agent.explain import cached_job_skills
+        if extract_skills and jobs:
+            # Nhúng xong hết rồi mới gọi LLM: GPU 4 GB không chứa cùng lúc bge-m3 fp32 (~2,2 GB) và cv2job-core
+            # (~2,9 GB) -> tràn sang RAM, trích kỹ năng 17 s/job thay vì ~3 s (đo 2026-10-16)
+            _free_embedding_gpu()
+            from agent.explain import cached_job_skills
 
-                for j in part:
-                    try:
-                        cached_job_skills(j)
-                    except Exception as e:  # Ollama tắt: bỏ phần còn lại, agent tự trích khi gặp job (chậm hơn)
-                        print(f"  Trích kỹ năng lỗi, bỏ qua ({type(e).__name__}: {e})", flush=True)
-                        extract_skills = False
-                        break
-                else:
-                    print(f"  trích kỹ năng {n}/{len(jobs)}", flush=True)
+            for k, j in enumerate(jobs, 1):
+                try:
+                    cached_job_skills(j)
+                except Exception as e:  # Ollama tắt: bỏ phần còn lại, agent tự trích khi gặp job (chậm hơn)
+                    print(f"  Trích kỹ năng lỗi, bỏ qua ({type(e).__name__}: {e})", flush=True)
+                    break
+                if k % batch == 0 or k == len(jobs):
+                    print(f"  trích kỹ năng {k}/{len(jobs)}", flush=True)
+            _unload_llm()
         return n
     finally:
         conn.close()
+
+
+def _free_embedding_gpu() -> None:
+    """Bỏ bge-m3 khỏi GPU (lô sau nạp lại, ~20 s). Chạy trên CPU (web app) thì không làm gì."""
+    import embedding
+
+    if embedding._device != "cuda" or embedding._model is None:
+        return
+    import gc
+
+    import qdrant_jobs
+    import torch
+
+    embedding._model, qdrant_jobs._enc = None, None  # qdrant_jobs dùng chung trọng số
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+def _unload_llm() -> None:
+    """Ollama nhả model khỏi VRAM ngay (mặc định giữ 5 phút) để lô sau nạp bge-m3 lên GPU không bị thiếu VRAM."""
+    import requests
+
+    from agent.explain import DEFAULT_MODEL
+
+    if os.getenv("LLM_BACKEND", "ollama").lower() != "ollama":
+        return
+    try:
+        requests.post(os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate"),
+                      json={"model": DEFAULT_MODEL, "keep_alive": 0}, timeout=30)
+    except requests.RequestException:
+        pass
 
 
 def ensure_filter_support() -> int:

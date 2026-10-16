@@ -184,13 +184,13 @@ class VietnamWorks:
     sitemap_cache = CACHE_DIR / "vietnamworks_sitemap_jobs.xml"
 
     def job_urls(self, client: PoliteClient) -> Iterator[str]:
-        """Từng trang 50 job (lấy dần: crawl dừng khi đủ limit, không tải hết ~200 trang). API lỗi ngay trang đầu ->
+        """Từng trang 100 job (tối đa API cho; lấy dần: crawl dừng khi đủ limit). API chỉ trả 99 trang ~ 9.900 tin mới nhất. API lỗi ngay trang đầu ->
         dùng bản sitemap đã lưu (tin cũ)."""
         page = 0
         try:
             while True:
                 d = client.post_json(self.search_url, {
-                    "userId": 0, "query": "", "filter": [], "ranges": [], "hitsPerPage": 50, "page": page,
+                    "userId": 0, "query": "", "filter": [], "ranges": [], "hitsPerPage": 100, "page": page,
                     "order": [{"field": "approvedOn", "value": "desc"}], "retrieveFields": ["jobId", "jobUrl", "alias"]})
                 data = d.get("data") or []
                 # jobUrl chỉ được điền khi lấy kèm "alias" (thiếu -> mọi jobUrl rỗng, crawler lật trang mãi không ra job)
