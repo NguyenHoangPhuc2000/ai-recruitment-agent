@@ -42,6 +42,7 @@ from agent.explain import SkillMatcher, _has, cv_phrases, explain_job
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
 JOBS_FIXTURE = _HERE / "cv2job_jobs.jsonl"
+BACKFILL = _HERE / "cv2job_backfill.jsonl"
 CVS_FIXTURE = _HERE / "cv2job_cvs.jsonl"
 EVAL_LOG = _SRC.parent / "logs" / "eval_cv2job_latest.json"
 OUT_DIR = _HERE / "results"
@@ -81,13 +82,31 @@ def load_pairs() -> List[Dict]:
                 cached[cid] = {"cv_id": cid, "category": q["category"], "text": res["text"], "parsed": res["fields"]}
                 f.write(json.dumps(cached[cid], ensure_ascii=False) + "\n")
                 print(f"  parsed CV {cid} ({q['category']})", flush=True)
-    # fixture parse trước khi cv_parser tính số năm bằng code (parsers/experience.py) -> áp lại như agent chạy thật
-    from parsers.experience import years_of_experience
+    # fixture parse trước khi cv_parser tính số năm bằng code (parsers/experience.py) -> áp lại như agent chạy thật,
+    # "Current" = năm cuối ghi trong CV (CV Resume.csv viết ~2015-2021; tính tới hôm nay thì 8 năm thành 19)
+    from parsers.experience import latest_year_as_of, years_of_experience
 
     for c in cached.values():
-        c["parsed"]["years_experience"] = years_of_experience(c["text"], c["parsed"].get("years_experience"))[0]
-    return [{"cv": cached[str(q["cv_id"])], "jobs": [jobs[j["job_id"]] for j in q["retrieved"] if j["job_id"] in jobs]}
-            for q in log["per_query"]]
+        c["parsed"]["years_experience"] = years_of_experience(c["text"], c["parsed"].get("years_experience"),
+                                                              as_of=latest_year_as_of(c["text"]))[0]
+    top = {str(q["cv_id"]): [jobs[j["job_id"]] for j in q["retrieved"] if j["job_id"] in jobs] for q in log["per_query"]}
+    return [{"cv": cached[cid], "jobs": _dedupe_top(cached[cid], top[cid])} for cid in top]
+
+
+def _dedupe_top(cv: Dict, jobs: List[Dict], k: int = 5) -> List[Dict]:
+    """Top-k của log eval sinh trước khi gộp tin trùng (4/24 CV có 2-4 bản sao một tin). Gộp như agent
+    (agent/dedupe.py, retrieve_jobs); thiếu thì bù job kế tiếp từ search hiện tại (hybrid 0,9, text CV 2000 ký tự),
+    cache ở cv2job_backfill.jsonl để chạy lại không cần Postgres."""
+    from agent.dedupe import dedupe_jobs
+
+    out = dedupe_jobs(jobs)
+    if len(out) >= k:
+        return out[:k]
+    from agent.Eval.tune_cv2job_weights import run_searches
+
+    runs = run_searches([cv], [0.9], 10, BACKFILL)
+    extra = next(r["jobs"] for r in runs if r["cv_id"] == cv["cv_id"] and r["query"] == "rawtext" and r["sw"] == 0.9)
+    return dedupe_jobs(out + extra)[:k]
 
 
 # --------------------------------------------------------------------------

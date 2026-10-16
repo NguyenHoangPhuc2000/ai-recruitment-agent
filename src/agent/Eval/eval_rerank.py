@@ -189,17 +189,12 @@ YEARS_MODE = "rule"  # "rule": parsers/experience.py (như cv_parser hiện tạ
 def cv_years(c: Dict):
     """Số năm KN dùng cho yếu tố cấp độ. CV Resume.csv viết ~2018-2019 nên "Current" tính tới năm muộn nhất
     ghi trong CV (không phải hôm nay, sẽ cộng dư ~7 năm)."""
-    import re
-    from datetime import date
-
-    from parsers.experience import years_of_experience
+    from parsers.experience import latest_year_as_of, years_of_experience
 
     llm = c["cv"]["parsed"].get("years_experience")
     if YEARS_MODE == "llm":
         return llm
-    yrs = [int(y) for y in re.findall(r"(?<!\d)(19[5-9]\d|20[0-2]\d)(?!\d)", c["cv"]["text"])]
-    as_of = date(max(yrs), 12, 1) if yrs else None
-    return years_of_experience(c["cv"]["text"], llm, as_of=as_of)[0]
+    return years_of_experience(c["cv"]["text"], llm, as_of=latest_year_as_of(c["cv"]["text"]))[0]
 
 
 def cv_matrix(cid: str, c: Dict, feats: Dict[tuple, Dict]) -> Dict[str, np.ndarray]:

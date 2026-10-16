@@ -96,6 +96,13 @@ def merged_years(intervals: List[Tuple[int, int]]) -> float:
     return total / 12
 
 
+def latest_year_as_of(text: str) -> Optional[date]:
+    """Mốc "Current" cho CV cũ (eval trên Resume.csv viết ~2015-2021): tháng 12 của năm muộn nhất ghi trong CV.
+    Production để as_of = hôm nay (CV nộp bây giờ)."""
+    yrs = [int(y) for y in re.findall(r"(?<!\d)(19[5-9]\d|20[0-4]\d)(?!\d)", text or "")]
+    return date(min(max(yrs), date.today().year), 12, 1) if yrs else None
+
+
 def years_of_experience(text: str, llm_value=None, as_of: Optional[date] = None) -> Tuple[Optional[int], str]:
     """(số năm, nguồn: 'statement' | 'date_ranges' | 'llm' | 'none')."""
     m = STATEMENT_RE.search(text or "") or STATEMENT_VI_RE.search(text or "")

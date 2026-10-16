@@ -152,7 +152,8 @@ def base_vocab() -> tuple:
 
 def template_explain(f: Dict) -> str:
     matched = [s for s, _ in f["matched"]]
-    parts = [f"Bạn đáp ứng {len(matched)}/{len(matched) + len(f['missing'])} yêu cầu của vị trí {f['job_title']}"
+    # không ghi "k/n": n sau khi lọc mục không phải kỹ năng khác số mục người đọc thấy trích từ JD (LLM-as-judge v2)
+    parts = [f"Bạn đáp ứng {len(matched)} yêu cầu của vị trí {f['job_title']}"
              + (f", gồm {_lines(matched[:4])}." if matched else ".")]
     if f["missing"]:
         parts.append(f"Còn thiếu {_lines(f['missing'][:4])}.")
@@ -221,6 +222,7 @@ def generate(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: Optiona
     except Exception as e:
         return {"text": fallback, "source": "template", "note": f"LLM lỗi ({type(e).__name__})",
                 "seconds": round(time.perf_counter() - t0, 1)}
+    text = " ".join(dict.fromkeys(re.split(r"(?<=[.!?])\s+", text))) if text else text  # bỏ câu lặp nguyên văn
     why = check(text, f, task, extra_vocab)
     if why:
         return {"text": fallback, "source": "template", "note": why, "seconds": round(time.perf_counter() - t0, 1)}

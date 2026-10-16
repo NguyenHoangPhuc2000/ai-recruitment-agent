@@ -106,11 +106,36 @@ def _has(term: str, text: str) -> bool:
 _STOP = {"and", "or", "of", "the", "a", "an", "in", "for", "with", "to", "on", "at", "by", "from", "as", "&", "skill",
          "skills", "experience", "knowledge", "ability", "proficiency", "basic", "strong", "advanced", "general",
          # đuôi chung: "GAAP compliance" ~ "in accordance with GAAP", "Audit support" ~ "audits"
-         "compliance", "support", "assistance", "practices", "procedures"}
-_SUFFIXES = ("ations", "ation", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "ies", "es", "ed", "s")
+         "compliance", "support", "assistance", "practices", "procedures",
+         # "Supplier relationship management" ~ mục "Supplier Management" (LLM-as-judge v2, 2026-10-16)
+         "relationship", "relationships"}
+_SUFFIXES = ("ations", "ation", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "es", "ed", "s")
+_CANON = {"custom": "client", "vendor": "suppl"}  # customer ~ client, vendor ~ supplier (sau _stem)
+
+# Nhóm đồng nghĩa rõ ràng: kỹ năng khớp regex -> có trong CV nếu có MỘT cụm thay thế (so như text_evidence).
+# Từ ghi chú LLM-as-judge v2: MS Office vs "MS Word, Excel, Outlook"; Cash handling vs "Key Cashier"; Cost savings vs
+# "reduced costs by 37%"; Insurance verification vs "verify medical benefits and eligibility".
+_SYNONYMS = [
+    (r"^(?:microsoft |ms )?office(?: suite| applications| programs)?$|^microsoft office suite$|^computer(?: skills| literacy)?$",
+     ["microsoft office", "ms office", "office suite", "microsoft word", "ms word", "excel", "outlook", "powerpoint"]),
+    (r"^(?:microsoft |ms )?excel$", ["microsoft office", "ms office", "office suite"]),
+    (r"^(?:microsoft |ms )?(?:word|outlook|powerpoint)$", ["microsoft office", "ms office", "office suite"]),
+    (r"^cash(?:ier)?(?: handling)?$|^cashiering$|^money handling$|^pos(?: system| operation)?s?$",
+     ["cash handling", "cashier", "cash register", "cash drawer", "handled cash", "money handling", "point of sale", "pos"]),
+    (r"^cost (?:savings?|reduction|control|containment)$",
+     ["cost saving", "cost reduction", "reduced cost", "cut cost", "lower cost", "saved budget", "budget saving",
+      "control budget", "manage budget"]),
+    (r"^insurance (?:verification|eligibility)$",
+     ["verify insurance", "insurance eligibility", "verify benefit", "benefit verification", "verify eligibility",
+      "eligibility verification"]),
+    (r"^(?:client|customer) (?:relationship )?management$|^crm$",
+     ["client relation", "client management", "account management", "crm"]),
+]
 
 
 def _stem(w: str) -> str:
+    if w.endswith("ies") and len(w) > 5:  # entries -> entry
+        w = w[:-3] + "y"
     for _ in range(2):  # cashiering -> cashier -> cashi = cashier -> cashi
         suf = next((x for x in _SUFFIXES if w.endswith(x) and len(w) - len(x) >= 4), None)
         if suf is None:
@@ -118,16 +143,23 @@ def _stem(w: str) -> str:
         w = w[:-len(suf)]
     if len(w) > 4 and w[-1] == w[-2] and w[-1] not in "aeiouls":  # plann -> plan
         w = w[:-1]
-    return w[:-1] if len(w) > 4 and w[-1] in "ei" else w  # schedule -> schedul, reconcili(ation) -> reconcil(ed)
+    w = w[:-1] if len(w) > 4 and w[-1] in "ei" else w  # schedule -> schedul, reconcili(ation) -> reconcil(ed)
+    return _CANON.get(w, w)
 
 
 @lru_cache(maxsize=16)
-def _cv_index(cv_text: str) -> Tuple[List[str], Dict[str, List[int]]]:
-    raw = re.findall(r"[A-Za-z0-9+#]+", cv_text or "")
+def _cv_index(cv_text: str) -> Tuple[List[str], Dict[str, List[int]], List[int]]:
+    """(từ, vị trí theo từ gốc, mục của từng từ). Mục = đoạn giữa 2 lần xuống dòng / >= 3 dấu cách (Resume.csv tách
+    tiêu đề mục như vậy) -> bằng chứng không ghép chữ của 2 mục ("DESIGNER Summary Visual")."""
+    raw, seg = [], []
+    for k, part in enumerate(re.split(r"\n|\s{3,}", cv_text or "")):
+        for w in re.findall(r"[A-Za-z0-9+#]+", part):
+            raw.append(w)
+            seg.append(k)
     pos: Dict[str, List[int]] = {}
     for i, w in enumerate(raw):
         pos.setdefault(_stem(w.lower()), []).append(i)
-    return raw, pos
+    return raw, pos, seg
 
 
 # Bằng cấp: viết tắt (B.S., BA, MBA, GED) và bằng cao hơn thì đáp ứng bằng thấp hơn.
@@ -143,27 +175,39 @@ def _degree_level(s: str) -> int:
     return max((i + 1 for i, (_, p) in enumerate(_DEG_RANK) if re.search(p, s)), default=0)
 
 
+def _phrase_in_cv(phrase: str, cv_text: str, window: int) -> Optional[str]:
+    """Mọi từ nội dung của phrase (từ gốc) nằm trong `window` từ của nhau, cùng một mục CV -> đoạn CV đó."""
+    words = [_stem(w.lower()) for w in re.findall(r"[A-Za-z0-9+#]+", phrase) if w.lower() not in _STOP]
+    if not words:
+        return None
+    raw, pos, seg = _cv_index(cv_text)
+    if any(w not in pos for w in words):
+        return None
+    rare = min(words, key=lambda w: len(pos[w]))
+    for i in pos[rare]:
+        near = [[j for j in pos[w] if abs(j - i) <= window and seg[j] == seg[i]] for w in words]
+        if all(near):
+            hit = [min(js, key=lambda j: abs(j - i)) for js in near]
+            return " ".join(raw[min(hit):max(hit) + 1])
+    return None
+
+
 def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
-    """Đoạn CV chứng minh có `skill` (None nếu không thấy): bằng cấp >= mức yêu cầu; hoặc mọi từ nội dung của skill
-    (đã bỏ đuôi -ing/-s/-ed...) xuất hiện trong khoảng `window` từ của CV (8 từ bắt cả tiêu đề mục: "DESIGNER Summary Visual"). Từ ngắn khớp nguyên từ ("Excel" không khớp
-    "excellent"). shortcut: không có từ điển đồng nghĩa ("Cashiering" vs "POS") — phần đó vẫn do cosine bge-m3."""
+    """Đoạn CV chứng minh có `skill` (None nếu không thấy): bằng cấp >= mức yêu cầu; mọi từ nội dung của skill (đã bỏ
+    đuôi -ing/-s/-ed...) trong khoảng `window` từ, cùng một mục CV; hoặc một cụm trong nhóm đồng nghĩa (_SYNONYMS).
+    Từ ngắn khớp nguyên từ ("Excel" không khớp "excellent"). shortcut: đồng nghĩa ngoài _SYNONYMS ("Content creation" vs
+    "wrote press releases") vẫn sót — cần so nghĩa với câu CV (bge-m3) nếu muốn bắt."""
     if not skill or not cv_text:
         return None
     if _DEG_ANY.search(skill) and (need := _degree_level(skill)):
         have = _degree_level(cv_text)
         return f"CV có bằng {_DEG_RANK[have - 1][0]}" if have >= need else None
-    words = [_stem(w.lower()) for w in re.findall(r"[A-Za-z0-9+#]+", skill) if w.lower() not in _STOP]
-    if not words:
-        return None
-    raw, pos = _cv_index(cv_text)
-    if any(w not in pos for w in words):
-        return None
-    rare = min(words, key=lambda w: len(pos[w]))
-    for i in pos[rare]:
-        if all(any(abs(j - i) <= window for j in pos[w]) for w in words):
-            lo = min(min(pos[w], key=lambda j: abs(j - i)) for w in words)
-            hi = max(min(pos[w], key=lambda j: abs(j - i)) for w in words)
-            return " ".join(raw[lo:hi + 1])
+    if ev := _phrase_in_cv(skill, cv_text, window):
+        return ev
+    key = " ".join(skill.lower().split())
+    for pat, alts in _SYNONYMS:
+        if re.search(pat, key):
+            return next((ev for a in alts if (ev := _phrase_in_cv(a, cv_text, window))), None)
     return None
 
 
@@ -390,7 +434,7 @@ def normalize_skills(skills: List[str]) -> List[str]:
 _SOFT_RE = re.compile(
     r"^(?:(?:strong|excellent|good|effective|clear|kỹ năng)\s+)*"
     r"(?:(?:written|verbal|oral|interpersonal)(?:\s*(?:and|&|/)\s*(?:written|verbal|oral))?\s+)?"
-    r"(?:communications?|interpersonal|team\s*work|teamwork|team collaboration|collaboration|cross-functional collaboration|"
+    r"(?:communications?|interpersonal|verbal|written|oral|team\s*work|teamwork|team collaboration|collaboration|cross-functional collaboration|"
     r"problem[- ]?solving|critical thinking|analytical(?: thinking)?|strategic thinking|logical thinking|"
     r"time management|organi[sz]ational|organi[sz]ation|multi[- ]?tasking|independent work|working independently|"
     r"relationship building|technical expertise|industry trends|confidentiality|"

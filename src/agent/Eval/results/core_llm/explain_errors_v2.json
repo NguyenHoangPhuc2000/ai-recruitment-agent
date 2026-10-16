@@ -1,0 +1,145 @@
+{
+ "explain": {
+  "n": 100,
+  "n_missing": 757,
+  "false_missing": 28,
+  "items_false_missing": 24,
+  "years_wrong": 50,
+  "score_leak": 0,
+  "false_missing_rate": 0.037,
+  "items_false_missing_rate": 0.24,
+  "years_wrong_rate": 0.5,
+  "score_leak_rate": 0.0
+ },
+ "career": {
+  "n": 20,
+  "n_gaps": 100,
+  "false_gap": 4,
+  "overreach": 1,
+  "false_gap_rate": 0.04,
+  "overreach_rate": 0.05
+ },
+ "examples": [
+  [
+   "21853199",
+   "Microsoft Excel",
+   "Microsoft Office"
+  ],
+  [
+   "21853199",
+   "Microsoft Excel",
+   "Microsoft Office"
+  ],
+  [
+   "21853199",
+   "Microsoft Excel",
+   "Microsoft Office"
+  ],
+  [
+   "21853199",
+   "Excel",
+   "Microsoft Office"
+  ],
+  [
+   "56025640",
+   "Customer relationship management",
+   "manager for 100 000 00 customer"
+  ],
+  [
+   "22615491",
+   "Microsoft Office",
+   "Microsoft word"
+  ],
+  [
+   "45077654",
+   "Microsoft Office applications",
+   "Microsoft Access Excel Office"
+  ],
+  [
+   "27850777",
+   "Client relationship management",
+   "managing key corporate accounts"
+  ],
+  [
+   "27850777",
+   "Client relationship management",
+   "managing key corporate accounts"
+  ],
+  [
+   "27850777",
+   "Client relationship management",
+   "managing key corporate accounts"
+  ],
+  [
+   "27850777",
+   "Customer relationship management",
+   "managing key corporate accounts"
+  ],
+  [
+   "27850777",
+   "Client relationship management",
+   "managing key corporate accounts"
+  ],
+  [
+   "19364677",
+   "Cost control",
+   "Control Project Budget"
+  ],
+  [
+   "20176584",
+   "Cost savings",
+   "reducing Lotus Pet Foods labor cost"
+  ],
+  [
+   "20176584",
+   "Cost savings",
+   "reducing Lotus Pet Foods labor cost"
+  ],
+  [
+   "20176584",
+   "Cost savings",
+   "reducing Lotus Pet Foods labor cost"
+  ],
+  [
+   "20176584",
+   "Cost savings",
+   "reducing Lotus Pet Foods labor cost"
+  ],
+  [
+   "20176584",
+   "Cost savings",
+   "reducing Lotus Pet Foods labor cost"
+  ],
+  [
+   "96761538",
+   "Microsoft Office",
+   "Microsoft Word"
+  ],
+  [
+   "29211919",
+   "Cash handling",
+   "Cashier"
+  ],
+  [
+   "29211919",
+   "Cash handling",
+   "Cashier"
+  ],
+  [
+   "29211919",
+   "Cash handling",
+   "Cashier"
+  ],
+  [
+   "29211919",
+   "Cash handling",
+   "Cashier"
+  ],
+  [
+   "29211919",
+   "MS Office Suite",
+   "Excel"
+  ]
+ ],
+ "rows": "rows_cv2job-core_v2.jsonl"
+}

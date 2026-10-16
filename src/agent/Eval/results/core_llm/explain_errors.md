@@ -24,3 +24,27 @@ Lưu ý khi đọc:
 - Cấp độ hiện tại = min(theo số năm, theo chức danh CV); chỉ số năm thì tối đa Mid-Senior (career.current_level).
 - Xếp hạng không đổi: độ phủ kỹ năng cho rerank giữ cách tính cũ (explain._rank_cov). Tính cả text_evidence vào xếp
   hạng: P@5 0,92 -> 0,90, nDCG@5 0,679 -> 0,710 (20 CV, ablation) -> không dùng.
+
+## v2 -> v3 (2026-10-17, vòng cuối)
+
+Đo cùng luật hiện tại (text_evidence v3, số năm với as_of = năm cuối ghi trong CV). v2 = rows_cv2job-core_v2.jsonl (2 giám
+khảo LLM đã chấm: đúng 1,61/3), v3 = rows_cv2job-core_v3.jsonl -> human_rating_v3/rating.html.
+
+| Chỉ số | v2 | v3 |
+|---|---|---|
+| giải thích có ≥ 1 mục "thiếu" mà CV có | 24/100 | 0/100 |
+| mục "thiếu" có trong CV | 28/757 = 3,7% | 0/733 |
+| câu nêu số năm khác code (as_of năm cuối CV) | 50/100 | 0/100 |
+| kỹ năng "nên học" CV đã có | 4/100 | 0/91 |
+| tư vấn vượt cấp | 1/20 | 0/20 |
+| CV có job trùng trong top-5 | 4/20 | 0/20 |
+
+Đổi ở v3: as_of = năm cuối trong CV cho eval (parsers/experience.latest_year_as_of, dùng chung với eval_rerank.cv_years;
+production vẫn là hôm nay); text_evidence thêm nhóm đồng nghĩa (Office suite, cash handling, cost savings, insurance
+verification, client relationship), entries ~ entry, bỏ "relationship", không ghép chữ của 2 mục CV; fixture top-5 gộp tin
+trùng (agent/dedupe.py) + bù từ search hiện tại (cv2job_backfill.jsonl); bỏ "Verbal"/"Written" đứng riêng; câu mẫu không ghi
+"k/n"; bỏ câu lặp nguyên văn. Ablation không đổi: Vfinal P@5 0,92, nDCG@5 0,679.
+
+Còn lại (không làm v4): đồng nghĩa ngoài nhóm ("Content creation" vs "wrote press releases", "Lesson planning" khi CV chỉ ghi
+"curriculum") vẫn sót — cần so nghĩa với câu CV; cosine bge-m3 vẫn ghép điểm khớp vô nghĩa với cụm rác trong CV
+("Vast knowledge of strains"); 12/120 mục rơi về câu mẫu (quá dài / nhắc kỹ năng ngoài dữ kiện).

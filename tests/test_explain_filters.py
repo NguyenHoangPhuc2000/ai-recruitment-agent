@@ -28,7 +28,8 @@ def test_text_evidence_paraphrase_degree_and_no_false_hits():
     assert text_evidence("Cashiering", cv) == "Cashier"
     assert text_evidence("Bachelor degree", cv) and text_evidence("High school diploma", cv)
     assert text_evidence("Master degree", cv) is None  # "MS Office", "I'm a" không phải thạc sĩ
-    assert text_evidence("Excel", cv) is None  # không khớp "Excellent"
+    assert text_evidence("Excel", "Excellent communicator.") is None  # không khớp "Excellent"
+    assert text_evidence("Excel", cv) == "MS Office"  # nhóm đồng nghĩa Office
     assert text_evidence("Construction scheduling", cv) is None
 
 
@@ -48,3 +49,17 @@ def test_hr_check_rejects_invented_years_scores_and_levels():
     assert current_level(None, [], "Finance Director") == "Director"
     assert current_level(28, [], "Not provided") == "Mid-Senior level"  # số năm một mình không lên Director
     assert current_level(37, [], "Finance Director") == "Director"
+
+
+def test_text_evidence_synonyms_lemma_and_sections():
+    from agent.explain import text_evidence
+
+    cv = ("Key Cashier Lead.   Reduced operating costs by 37% in two years.   Supplier Management\n"
+          "Verify medical benefits and eligibility.   Posted journal entry for accruals.   SET DESIGNER   Summary   Visual")
+    assert text_evidence("Cash handling", cv) == "Cashier"
+    assert text_evidence("Cost savings", cv) == "Reduced operating costs"
+    assert text_evidence("Supplier relationship management", cv) == "Supplier Management"
+    assert text_evidence("Insurance verification", cv) == "Verify medical benefits"
+    assert text_evidence("Journal entries", cv) == "journal entry"
+    assert text_evidence("Visual design", cv) is None  # không ghép chữ của 2 mục CV
+    assert text_evidence("Cost accounting", cv) is None and text_evidence("Microsoft Office", cv) is None
