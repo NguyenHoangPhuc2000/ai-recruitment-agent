@@ -9,3 +9,4 @@ langgraph>=0.2.0
 rapidfuzz>=3.0
 prometheus-client>=0.20
 pytest>=8.0
+numpy==2.2.6   # agent/explain.py (tests/test_explain_filters.py, test_rerank.py)
