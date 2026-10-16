@@ -9,14 +9,15 @@ Chạy nền, tắt cửa sổ vẫn chạy:
   Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','src\crawler\crawl_batches.ps1'
 
 Dừng khi: tới giờ -Until (qua nửa đêm thì là giờ đó ngày mai), đủ -MaxBatches, hết job mới, hoặc trang chặn bot.
-Lô lỗi (DB / mạng) -> nghỉ 1 phút rồi chạy lô sau. Log: logs\crawl_batches_<ngày>.log (ghi khi xong mỗi lô).
+Lô lỗi (DB / mạng) -> nghỉ 1 phút rồi chạy lô sau. Mỗi dòng tiến độ in ra màn hình kèm giờ và ghi ngay vào
+logs\crawl_batches_<ngày>.log; chạy nền thì xem trực tiếp: Get-Content logs\crawl_batches_<ngày>.log -Wait -Tail 20
 Giữ máy không tự ngủ trong lúc chạy (không đổi cài đặt; gập nắp / bấm Sleep thì vẫn ngủ).
 Đo 2026-10-15 (RTX 3050 4 GB, bge-m3 CPU): ~26 phút / lô 100 job, ~7% là tin đăng lại bị bỏ.
 #>
 param(
     [string[]]$Sources = @("vietnamworks"),
     [int]$BatchSize = 100,
-    [string]$Until = "07:30",
+    [string]$Until = "12:30",
     [int]$MaxBatches = 0
 )
 $repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -28,19 +29,24 @@ $env:PYTHONIOENCODING = "utf-8"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8  # đọc đúng tiếng Việt python in ra
 Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
 [W.P]::SetThreadExecutionState([uint32]"0x80000001") | Out-Null  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
-function Log($m) { $m | Out-File $log -Append -Encoding utf8 }
+function Log($m) { $m = "$(Get-Date -Format 'HH:mm:ss') $m"; Write-Host $m; $m | Out-File $log -Append -Encoding utf8 }
 
 Set-Location (Join-Path $repo "src")
 Log "=== bắt đầu $(Get-Date -Format 'yyyy-MM-dd HH:mm'): nguồn $($Sources -join ', '), lô $BatchSize, dừng lúc $($stopAt.ToString('yyyy-MM-dd HH:mm'))"
 for ($i = 1; (Get-Date) -lt $stopAt -and ($MaxBatches -le 0 -or $i -le $MaxBatches); $i++) {
-    Log "=== lô $i bắt đầu $(Get-Date -Format 'HH:mm:ss')"
-    $out = & python -u -m crawler.run @Sources --limit $BatchSize --ingest 2>&1 | ForEach-Object { "$_" }
+    Log "=== lô $i bắt đầu"
+    $buf = New-Object Text.StringBuilder
+    # in + ghi log từng dòng ngay khi python in ra (thấy được đang chạy tới đâu)
+    & python -u -m crawler.run @Sources --limit $BatchSize --ingest 2>&1 | ForEach-Object {
+        $line = "$_"
+        [void]$buf.AppendLine($line)
+        if ($line -notmatch 'DEBUG|Loading weights|RemoteException' -and $line.Trim()) { Log $line }
+    }
     $code = $LASTEXITCODE
-    $out | Where-Object { $_ -notmatch 'DEBUG|Loading weights|RemoteException' } | ForEach-Object { Log $_ }
-    Log "=== lô $i xong $(Get-Date -Format 'HH:mm:ss'), exit $code"
-    $text = $out -join "`n"
+    Log "=== lô $i xong, exit $code"
+    $text = $buf.ToString()
     if ($text -match 'DỪNG') { Log "=== dừng: trang chặn bot"; break }
     if ($code -eq 0 -and -not ($text -match '\] \+[1-9]')) { Log "=== dừng: hết job mới"; break }
     if ($code -ne 0) { Start-Sleep 60 }
 }
-Log "=== KẾT THÚC $(Get-Date -Format 'HH:mm:ss')"
+Log "=== KẾT THÚC"

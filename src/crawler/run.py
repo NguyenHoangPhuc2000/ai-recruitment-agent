@@ -149,6 +149,8 @@ def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int
                         print(f"  Trích kỹ năng lỗi, bỏ qua ({type(e).__name__}: {e})", flush=True)
                         extract_skills = False
                         break
+                else:
+                    print(f"  trích kỹ năng {n}/{len(jobs)}", flush=True)
         return n
     finally:
         conn.close()
