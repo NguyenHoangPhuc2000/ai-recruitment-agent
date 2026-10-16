@@ -168,7 +168,7 @@ def weighted_kappa(a: List[int], b: List[int], k: int = 3) -> float:
     return float(1 - (W * O).sum() / max(1e-9, (W * E).sum()))
 
 
-def score(paths: List[Path]) -> None:
+def score(paths: List[Path], llm_judge: bool = False) -> None:
     items = json.loads((OUT / "items.json").read_text(encoding="utf-8"))
     source = {e["id"]: e["source"] for g in items for e in g["explain"]}
     source.update({g["career"]["id"]: g["career"]["source"] for g in items if g["career"]})
@@ -179,7 +179,9 @@ def score(paths: List[Path]) -> None:
         got = [r[iid] for r in raters if iid in r]
         if got:
             merged[iid] = {k: float(np.mean([g[k] for g in got])) for k in ("dung", "ich", "bia")}
-    res = {"n_raters": len(paths), "n_items_rated": len(merged), "n_items": len(source), "by_task": {}}
+    names = [next(iter(r.values()))["rater"] if r else p.stem for r, p in zip(raters, paths)]
+    res = {"n_raters": len(paths), "raters": names, "llm_judge": llm_judge, "n_items_rated": len(merged),
+           "n_items": len(source), "by_task": {}}
     for task, pre in (("explain", "ex:"), ("career", "ca:")):
         rows = {k: v for k, v in merged.items() if k.startswith(pre)}
         by_cv: Dict[str, Dict[str, List[float]]] = {}
@@ -198,8 +200,10 @@ def score(paths: List[Path]) -> None:
                             for k in ("dung", "ich")} | {"n_common": len(common)}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "human_rating.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    md = [f"# Chấm tay giải thích + tư vấn nghề (cv2job-core)\n",
-          f"{res['n_raters']} người chấm, {res['n_items_rated']}/{res['n_items']} mục. Thang 1–3; bia = tỉ lệ mục có thông "
+    who = "giám khảo LLM (LLM-as-judge)" if llm_judge else "người chấm"
+    md = [f"# {'LLM-as-judge' if llm_judge else 'Chấm tay'}: giải thích + tư vấn nghề (cv2job-core)\n",
+          f"{res['n_raters']} {who}: {', '.join(names)}. "
+          f"{res['n_items_rated']}/{res['n_items']} mục. Thang 1–3; bia = tỉ lệ mục có thông "
           "tin bịa; good = tỉ lệ mục đúng ≥ 2,5 và hữu ích ≥ 2,5 (trung bình người chấm). CI 95% bootstrap theo CV.\n",
           "| nhiệm vụ | n | đúng | hữu ích | bịa | good |", "|---|---|---|---|---|---|"]
     for t, v in res["by_task"].items():
@@ -208,7 +212,7 @@ def score(paths: List[Path]) -> None:
             md.append(f"| {t} | {v['n']} | {f('dung')} | {f('ich')} | {f('bia')} | {f('good')} |")
     if "agreement" in res:
         a = res["agreement"]
-        md.append(f"\nĐồng thuận 2 người đầu ({a['n_common']} mục): đúng exact {a['dung']['exact']:.2f}, κw "
+        md.append(f"\nĐồng thuận {names[0]} vs {names[1]} ({a['n_common']} mục): đúng exact {a['dung']['exact']:.2f}, κw "
                   f"{a['dung']['kappa_w']:.2f}; hữu ích exact {a['ich']['exact']:.2f}, κw {a['ich']['kappa_w']:.2f}.")
     (OUT / "human_rating.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
@@ -221,11 +225,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--make", action="store_true")
     ap.add_argument("--score", nargs="+", type=Path)
+    ap.add_argument("--llm-judge", action="store_true", help="file chấm do LLM tạo (LLM-as-judge), không phải người")
     a = ap.parse_args()
     if a.make:
         make()
     if a.score:
-        score(a.score)
+        score(a.score, a.llm_judge)
 
 
 if __name__ == "__main__":
