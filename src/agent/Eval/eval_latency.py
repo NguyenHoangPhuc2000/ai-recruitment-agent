@@ -171,9 +171,10 @@ def write_md(s: dict, path: Path) -> None:
             return f"| {name} | 0 | | | | |"
         return f"| {name} | {st['n']} | {st['p50']:.1f} | {st['p95']:.1f} | {st['mean']:.1f} | {st['max']:.1f} |"
 
+    warm = (f"sau khi đã nạp model; lượt nạp model: {s['cold_start_total']} s (không tính)" if s["cold_start_total"] is not None
+            else "KHÔNG warm-up: lượt đầu gồm cả nạp model")
     lines = ["# Thời gian từng bước — Agent CV -> Job (trọn luồng)", "",
-             f"{s['n_warm']} lượt sau khi đã nạp model (nửa PDF, nửa ảnh OCR); lượt nạp model: "
-             f"{s['cold_start_total']} s (không tính). LLM lõi: {', '.join(s['llm'])}. Đơn vị: giây.", "",
+             f"{s['n_warm']} lượt {warm} (nửa PDF, nửa ảnh OCR). LLM lõi: {', '.join(s['llm'])}. Đơn vị: giây.", "",
              "| Bước | n | p50 | p95 | mean | max |", "|---|---|---|---|---|---|"]
     lines += [row(n, st) for n, st in s["steps"].items()]
     lines += [row("**Tổng lượt**", s["total"]), row("  CV PDF", s["total_by_input"]["pdf"]),
@@ -201,6 +202,7 @@ def main():
     ap.add_argument("--out", default="latency", help="thư mục con trong results/ (đo lại sau khi đổi code)")
     ap.add_argument("--market", choices=("", "vn", "intl"), default="")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--no-warmup", action="store_true", help="bỏ lượt nạp model: CV đầu tính cả thời gian nạp")
     args = ap.parse_args()
     global OUT
     OUT = _HERE / "results" / args.out
@@ -218,12 +220,13 @@ def main():
         cvs = pick_cvs(args.n, args.offset)
         # lượt nạp model (torch, bge-m3, cross-encoder, OCR, Ollama) chạy riêng, không vào p50/p95; dùng CV NGOÀI bộ đo
         # (offset 0: CV đầu bộ đo -> lượt đo đầu có sẵn cache kỹ năng job, nhanh bất thường)
-        warm_cv = sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset - 1] if args.offset else cvs[0]
-        print("[latency] nạp model bằng", warm_cv.name, flush=True)
-        t = time.perf_counter()
-        run_one(app, warm_cv, filters)
-        (OUT / "cold_start.json").write_text(json.dumps({"cv": warm_cv.name, "seconds": round(time.perf_counter() - t, 1)}),
-                                             encoding="utf-8")
+        if not args.no_warmup:
+            warm_cv = sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset - 1] if args.offset else cvs[0]
+            print("[latency] nạp model bằng", warm_cv.name, flush=True)
+            t = time.perf_counter()
+            run_one(app, warm_cv, filters)
+            (OUT / "cold_start.json").write_text(json.dumps({"cv": warm_cv.name, "seconds": round(time.perf_counter() - t, 1)}),
+                                                 encoding="utf-8")
         for cv in cvs:
             key = f"{cv.parent.name}/{cv.name}"
             if key in done:
