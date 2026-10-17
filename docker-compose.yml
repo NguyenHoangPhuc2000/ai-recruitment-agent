@@ -214,6 +214,10 @@ services:
     container_name: cv2job_ollama
     restart: unless-stopped
     profiles: ["ollama"]
+    environment:
+      # giữ cv2job-core trên GPU (mặc định Ollama gỡ sau 5 phút rảnh -> người dùng sau chờ nạp lại). Crawler vẫn tự
+      # gỡ model trước khi nhúng trên GPU (crawler/run._unload_llm)
+      OLLAMA_KEEP_ALIVE: "-1"
     ports:
       - "11435:11434"              # 11434 có thể đã bị Ollama trên host dùng
     volumes:
