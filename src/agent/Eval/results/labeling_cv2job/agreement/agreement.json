@@ -1,45 +1,45 @@
 {
  "n_sample": 99,
  "n_rated": 99,
- "rater2": "LLM (không rõ model)",
- "rater2_file": "rater2_llm.csv",
+ "rater2": "Khánh",
+ "rater2_file": "rater2_khanh.csv",
  "exact": 0.737,
  "kappa": 0.606,
- "kappa_quadratic": 0.779,
- "kappa_binary": 0.806,
+ "kappa_quadratic": 0.809,
+ "kappa_binary": 0.78,
  "ci95": {
   "exact": [
    0.646,
-   0.828
+   0.818
   ],
   "kappa": [
-   0.465,
-   0.74
+   0.466,
+   0.729
   ],
   "kappa_quadratic": [
-   0.674,
-   0.863
+   0.726,
+   0.874
   ],
   "kappa_binary": [
-   0.667,
-   0.926
+   0.635,
+   0.904
   ]
  },
  "confusion": [
   [
-   25,
-   7,
-   1
+   24,
+   9,
+   0
   ],
   [
    0,
-   21,
-   12
+   18,
+   15
   ],
   [
    0,
-   6,
-   27
+   2,
+   31
   ]
  ]
 }
