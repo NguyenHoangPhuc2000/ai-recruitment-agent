@@ -106,6 +106,9 @@ jobs:
         run: |
           # login GHCR bằng GITHUB_TOKEN trong thư mục cấu hình riêng của job: không ghi đè đăng nhập PAT của máy
           export DOCKER_CONFIG="$RUNNER_TEMP/docker" CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
+          # Docker Desktop cài plugin compose trong ~/.docker/cli-plugins: DOCKER_CONFIG riêng phải chỉ lại chỗ đó
+          mkdir -p "$DOCKER_CONFIG"
+          printf '{"cliPluginsExtraDirs":["%s"]}' "$(cygpath -m "$HOME/.docker/cli-plugins")" > "$DOCKER_CONFIG/config.json"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama pull app retrieval ingestion ollama
       - name: Khởi động lại service
