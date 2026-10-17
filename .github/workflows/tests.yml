@@ -102,6 +102,10 @@ jobs:
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
     steps:
       - uses: actions/checkout@v4
+      - name: Dùng Git Bash cho các bước sau
+        # PATH của runner có C:\Windows\system32 trước Git -> "bash" là bash của WSL (đo 2026-10-17: lỗi sau 0,7 s)
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
       - name: Kéo image mới
         run: |
           # login GHCR bằng GITHUB_TOKEN trong thư mục cấu hình riêng của job: không ghi đè đăng nhập PAT của máy
