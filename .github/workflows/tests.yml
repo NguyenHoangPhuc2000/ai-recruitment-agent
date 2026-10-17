@@ -84,7 +84,9 @@ jobs:
             ${{ steps.img.outputs.name }}:${{ matrix.tag }}-${{ github.sha }}
 
   # CD: máy demo (laptop nhóm) chạy GitHub self-hosted runner nhãn "cv2job-demo" = server deploy. Bật bằng biến repo
-  # DEPLOY_ENABLED=true và DEPLOY_DIR=<thư mục repo trên máy demo, có .env + data/>. Chưa có runner thì job này bị bỏ qua.
+  # DEPLOY_ENABLED=true và DEPLOY_DIR=<thư mục repo trên máy demo, có .env + data/ + logs/>. Chưa có runner thì job bị bỏ qua.
+  # Compose file lấy từ bản checkout của runner (đúng commit vừa build); --project-directory = DEPLOY_DIR nên .env,
+  # bind mount và tên project giữ như khi chạy tay -> thay đúng các container đang chạy, không đụng repo làm việc.
   deploy:
     needs: docker-build
     if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'feature/thang-vector-db') && vars.DEPLOY_ENABLED == 'true'
@@ -92,25 +94,25 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ${{ vars.DEPLOY_DIR }}
     env:
       CV2JOB_IMAGE: ghcr.io/${{ github.repository_owner }}/ai-recruitment-agent
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
     steps:
-      - name: Cập nhật mã (compose, cấu hình giám sát) đúng commit vừa build
-        run: git fetch origin "$GITHUB_SHA" && git checkout --force "$GITHUB_SHA"
+      - uses: actions/checkout@v4
       - name: Kéo image mới
         run: |
-          export CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
+          # login GHCR bằng GITHUB_TOKEN trong thư mục cấu hình riêng của job: không ghi đè đăng nhập PAT của máy
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker" CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker compose --profile qdrant --profile ollama pull app retrieval ingestion ollama
+          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama pull app retrieval ingestion ollama
       - name: Khởi động lại service
         run: |
           export CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
-          docker compose --profile qdrant --profile ollama up -d --no-build
+          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama up -d --no-build
       - name: Kiểm health từng service
         run: |
           for url in http://localhost:8001/health http://localhost:8002/health http://localhost:8000/api/health; do
             for i in $(seq 1 60); do curl -fs "$url" >/dev/null && break; sleep 5; done
-            curl -fs "$url" || { echo "FAIL $url"; docker compose ps; exit 1; }
+            curl -fs "$url" || { echo "FAIL $url"; docker ps; exit 1; }
             echo " OK $url"
           done
