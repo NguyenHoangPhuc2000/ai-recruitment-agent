@@ -35,10 +35,16 @@ BGE-M3. Hai cơ chế xử lý:
        thử tải lên CUDA và OOM lại y hệt).
 """
 
-import torch
+from __future__ import annotations
+
 import os
 import time
-from sentence_transformers import SentenceTransformer
+
+from typing import TYPE_CHECKING
+
+# torch / sentence_transformers import trong hàm: image api / ingestion (RETRIEVAL_URL) không cài torch
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 from config import settings
 
@@ -70,6 +76,8 @@ def get_device() -> str:
         print(f"EMBEDDING_DEVICE ép cấu hình chạy embedding trên: {_device.upper()}")
         return _device
 
+    import torch
+
     if torch.cuda.is_available():
         _device = "cuda"
         print("Hệ thống phát hiện thấy GPU! Tiến hành cấu hình mô hình chạy trên CUDA để đạt tốc độ tối đa.")
@@ -85,6 +93,8 @@ def _is_cuda_oom(e: Exception) -> bool:
 
 
 def _load_model_on(device: str) -> SentenceTransformer:
+    from sentence_transformers import SentenceTransformer
+
     _debug_step(f"_load_model_on({device}) — BAT DAU goi SentenceTransformer(...)")
     model = SentenceTransformer(settings.embedding_model_name, device=device)
     _debug_step(f"_load_model_on({device}) — SentenceTransformer(...) DA XONG, dang set max_seq_length")
@@ -116,6 +126,8 @@ def get_model() -> SentenceTransformer:
                     "lần chạy này (chậm hơn nhưng ổn định) — muốn tránh cảnh báo "
                     "này, đặt EMBEDDING_DEVICE=cpu trong .env."
                 )
+                import torch
+
                 torch.cuda.empty_cache()
                 _device = "cpu"
                 _model = _load_model_on("cpu")
@@ -140,6 +152,8 @@ def _encode_with_oom_fallback(fn):
                 f"CẢNH BÁO: CUDA OOM lúc encode ({e}). Chuyển model embedding "
                 "sang CPU và thử lại 1 lần."
             )
+            import torch
+
             torch.cuda.empty_cache()
             _device = "cpu"
             _model = _load_model_on("cpu")

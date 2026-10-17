@@ -5,12 +5,13 @@
 # Model HuggingFace (bge-m3, bge-reranker-v2-m3) dùng chung cache của host (HF_CACHE) để không tải lại ~4,5 GB.
 
 services:
-  # 1. Web app + Agent (FastAPI, LangGraph)
+  # 1. API Gateway / Frontend: web app + Agent (FastAPI, LangGraph). Không torch, không GPU: bge-m3 ở retrieval,
+  #    crawl ở ingestion, LLM ở llm (Ollama). CV2JOB_IMAGE=ghcr.io/<owner>/ai-recruitment-agent -> dùng image CI đã đẩy.
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ai-recruitment-agent:cv2job
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:cv2job
     container_name: ai_recruitment_agent
     restart: unless-stopped
     init: true                     # tini: chuyển tín hiệu + dọn process con (tránh zombie khi docker stop)
@@ -25,6 +26,7 @@ services:
       OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434/api/generate}   # container: http://ollama:11434/api/generate
       PORT: "8000"
       RETRIEVAL_URL: http://retrieval:8001   # bge-m3 + Qdrant ở service retrieval; app không nạp bge-m3
+      INGESTION_URL: http://ingestion:8002   # nút Crawl / Trích kỹ năng của admin chạy ở service ingestion
       QDRANT_URL: http://vector-db:6333   # agent tìm job trên Qdrant; profile qdrant chưa bật -> fallback pgvector
       REDIS_URL: redis://redis:6379/0   # cache kết quả tìm job (src/redis_cache.py); Redis tắt -> chạy không cache
       # .env của máy dev có HF_HUB_OFFLINE=1; container cần tải bge-m3 + reranker lần đầu nếu HF_CACHE còn trống
@@ -36,13 +38,6 @@ services:
       - ${HF_CACHE:-~/.cache/huggingface}:/root/.cache/huggingface
       - ./logs:/app/logs           # logs/web_runs (kết quả + bản hồ sơ người dùng sửa), agent_runs.jsonl dự phòng
       - ./data/cache:/app/data/cache
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
     depends_on:
       db:
         condition: service_healthy
@@ -50,13 +45,15 @@ services:
         condition: service_started
       retrieval:
         condition: service_healthy
+      ingestion:
+        condition: service_healthy
 
   # 1b. Retrieval: nơi duy nhất nạp bge-m3 và đọc / ghi Qdrant (src/retrieval_service.py: /search, /embed, /jobs/*)
   retrieval:
     build:
       context: .
       dockerfile: Dockerfile.retrieval
-    image: ai-recruitment-agent:retrieval
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:retrieval
     container_name: cv2job_retrieval
     restart: unless-stopped
     init: true
@@ -85,6 +82,38 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+
+  # 1c. Data Ingestion: crawl ITviec / VietnamWorks -> làm sạch, metadata -> nhúng (qua retrieval) -> Postgres + Qdrant
+  #     -> trích kỹ năng (LLM). Không torch, không GPU. Chạy tay: docker compose exec ingestion python -m crawler.run ...
+  ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile.ingestion
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:ingestion
+    container_name: cv2job_ingestion
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: cv_matching
+      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434/api/generate}
+      RETRIEVAL_URL: http://retrieval:8001
+      QDRANT_URL: http://vector-db:6333
+      REDIS_URL: redis://redis:6379/0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/crawl:/app/data/crawl   # jsonl đã crawl (job_id đã thấy -> lần sau không tải lại)
+    depends_on:
+      db:
+        condition: service_healthy
+      retrieval:
+        condition: service_healthy
 
   # 2. PostgreSQL 16 + pgvector: job_postings (94.440 job, embedding bge-m3, FTS, job_skills), agent_runs
   db:
@@ -178,7 +207,10 @@ services:
   # 7. Ollama trong Docker (máy không cài Ollama): bootstrap.sh tạo model cv2job-core từ bundle/models (GGUF).
   #    docker compose --profile ollama up -d ollama ; app dùng khi .env có DOCKER_OLLAMA_URL=http://ollama:11434/api/generate
   ollama:
-    image: ollama/ollama:0.5.7
+    build:
+      context: .
+      dockerfile: Dockerfile.llm
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:llm
     container_name: cv2job_ollama
     restart: unless-stopped
     profiles: ["ollama"]

@@ -292,9 +292,27 @@ def delete_job(job_id: str) -> bool:
 # --------------------------------------------------------------------------
 # Việc nền: cập nhật Vector DB
 # --------------------------------------------------------------------------
+def _ingestion(path: str, limit: Optional[int] = None):
+    """Crawl / trích kỹ năng chạy ở service ingestion (ingestion_service.py) khi có INGESTION_URL; None = chạy tại chỗ."""
+    url = os.getenv("INGESTION_URL", "").rstrip("/")
+    if not url:
+        return None
+    r = (requests.post(url + path, json={"limit": limit}, timeout=30) if limit is not None
+         else requests.get(url + path, timeout=10))
+    if r.status_code == 409:
+        raise RuntimeError(r.json().get("detail", "Đang có việc cùng loại chạy."))
+    r.raise_for_status()
+    return r.json()
+
+
 def list_tasks() -> List[Dict[str, Any]]:
     with _tasks_lock:
-        return sorted((dict(t) for t in _tasks.values()), key=lambda t: -t["started_at"])[:10]
+        local = [dict(t) for t in _tasks.values()]
+    try:
+        local += _ingestion("/tasks") or []
+    except requests.RequestException as e:  # service ingestion tắt: vẫn hiện việc tại chỗ
+        print(f"[admin] ingestion /tasks lỗi ({type(e).__name__}: {e})")
+    return sorted(local, key=lambda t: -t["started_at"])[:10]
 
 
 def _running(kind: str) -> bool:
@@ -398,6 +416,10 @@ def start_refresh_meta(batch: int) -> Dict[str, Any]:
 def start_crawl(limit: int) -> Dict[str, Any]:
     """Crawl tối đa `limit` job MỚI mỗi nguồn (ITviec, VietnamWorks — crawler/sources.py) rồi nhúng + ghi DB.
     Phần tải trang không cần khoá máy (chỉ mạng, >= 3 s/request); phần nhúng giữ runs._busy theo lô."""
+    # shortcut: crawl ở service ingestion thì từ điển gợi ý (suggest) của app không tự làm mới, cần khởi động lại app
+    remote = _ingestion("/crawl", limit)
+    if remote is not None:
+        return remote
     if _running("crawl"):
         raise RuntimeError("Đang có việc crawl chạy.")
     from crawler.run import OUT_DIR, db_job_ids, ingest, load_jsonl
@@ -442,6 +464,9 @@ def start_crawl(limit: int) -> Dict[str, Any]:
 
 def start_extract_skills(limit: int) -> Dict[str, Any]:
     """Trích sẵn kỹ năng cho `limit` job chưa có (như agent.batch_job_skills) -> rank_jobs không phải gọi LLM."""
+    remote = _ingestion("/extract-skills", limit)
+    if remote is not None:
+        return remote
     if _running("skills"):
         raise RuntimeError("Đang có việc trích kỹ năng chạy.")
     from agent.explain import DEFAULT_MODEL, extract_job_skills, skills_label

@@ -10,3 +10,4 @@ rapidfuzz>=3.0
 prometheus-client>=0.20
 pytest>=8.0
 numpy==2.2.6   # agent/explain.py (tests/test_explain_filters.py, test_rerank.py)
+beautifulsoup4==4.15.0   # crawler/http.html_to_text (tests/test_data_pipeline.py)

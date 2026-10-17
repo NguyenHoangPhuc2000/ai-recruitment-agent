@@ -55,3 +55,22 @@ def test_no_url_means_local(monkeypatch):
     monkeypatch.delenv("RETRIEVAL_URL", raising=False)
     assert retrieval_client.url() is None
     assert qdrant_jobs.sync_jobs([]) == 0  # đường local, không gọi HTTP
+
+
+def test_admin_crawl_goes_to_ingestion_service(monkeypatch):
+    from web import admin
+
+    sent = []
+
+    def fake_post(url, json, timeout):
+        sent.append((url, json))
+        r = _Resp({"detail": "Đang có việc crawl chạy."} if len(sent) > 1 else {"id": "abc", "kind": "crawl"})
+        r.status_code = 409 if len(sent) > 1 else 202
+        return r
+
+    monkeypatch.setenv("INGESTION_URL", "http://ingestion:8002")
+    monkeypatch.setattr(admin.requests, "post", fake_post)
+    assert admin.start_crawl(5) == {"id": "abc", "kind": "crawl"}
+    with pytest.raises(RuntimeError, match="crawl"):  # main.py đổi thành HTTP 409 như việc chạy tại chỗ
+        admin.start_crawl(5)
+    assert sent[0] == ("http://ingestion:8002/crawl", {"limit": 5})

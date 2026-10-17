@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+# Service Data Ingestion (src/ingestion_service.py), cổng 8002: crawl -> làm sạch / metadata -> nhúng qua service
+# retrieval (RETRIEVAL_URL) -> Postgres + Qdrant -> trích kỹ năng (LLM). Không cài torch.
+# Các layer đến "COPY src" giống hệt Dockerfile của app -> Docker dùng chung cache (libgl thừa cho ingestion nhưng
+# không tốn thêm đĩa vì layer dùng chung).
+FROM python:3.10-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/root/.cache/huggingface \
+    NLTK_DATA=/usr/share/nltk_data
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY docker/requirements.lock /app/requirements.lock
+RUN --mount=type=bind,source=docker/wheels,target=/wheels \
+    grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors)==' /app/requirements.lock \
+        > /app/requirements.slim \
+    && pip install --no-index --no-deps --find-links /wheels -r /app/requirements.slim \
+    && (pip check || true)
+
+COPY docker/nltk_data /usr/share/nltk_data
+
+COPY src ./src
+
+WORKDIR /app/src
+EXPOSE 8002
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s CMD curl -fs http://localhost:8002/health || exit 1
+CMD ["python", "ingestion_service.py"]

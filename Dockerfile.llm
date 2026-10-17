@@ -1,0 +1,6 @@
+# Service LLM Generation: Ollama phục vụ cv2job-core (Qwen2.5-3B QLoRA, GGUF Q4) cho cv_parser, trích kỹ năng job,
+# giải thích, tư vấn nghề. Model không nằm trong image (~1,9 GB): docker/bootstrap.sh tạo vào volume ollama_models.
+# Thay bằng vLLM: profile vllm trong docker-compose.yml (LLM_BACKEND=openai).
+FROM ollama/ollama:0.5.7
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s CMD ollama list || exit 1
