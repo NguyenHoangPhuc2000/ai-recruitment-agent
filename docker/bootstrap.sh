@@ -2,9 +2,11 @@
 # Dựng trọn hệ thống trên máy mới từ bundle/ (tạo bằng docker/export_bundle.sh trên máy có dữ liệu):
 #   bash docker/bootstrap.sh                 # Ollama chạy trong container (profile ollama)
 #   bash docker/bootstrap.sh --host-ollama   # dùng Ollama đã cài trên máy (cần tự `ollama create cv2job-core ...`)
+#   CV2JOB_IMAGE=ghcr.io/nguyenhoangphuc2000/ai-recruitment-agent bash docker/bootstrap.sh
+#                                            # kéo 4 image CI đã build (cần `docker login ghcr.io` trước), không build
 # Cần: Docker Desktop có GPU NVIDIA (WSL2) hoặc Docker + nvidia-container-toolkit; Git Bash trên Windows; mạng lần đầu
-# (app tự tải bge-m3 + bge-reranker-v2-m3 ~4,5 GB vào HF_CACHE). Build image cần docker/wheels (xem docker/README.md)
-# nếu chưa có sẵn image ai-recruitment-agent:cv2job (vd `docker load` từ máy khác).
+# (service retrieval tự tải bge-m3 ~2,2 GB vào HF_CACHE). Không có CV2JOB_IMAGE thì build 4 image tại chỗ, cần
+# docker/wheels (xem docker/README.md).
 # Chạy lại an toàn: bước nào đã xong (DB có dữ liệu, collection đã có, model đã tạo, image đã có) thì bỏ qua.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash: giữ nguyên /tmp/... (đường dẫn TRONG container)
@@ -41,6 +43,9 @@ if [ "${VRAM:-0}" -lt 6000 ] && ! grep -q '^CV2JOB_RERANK_DEVICE=' .env; then
   echo "CV2JOB_RERANK_DEVICE=cpu" >> .env; echo "  GPU ${VRAM} MiB < 6 GB -> rerank trên CPU (chừa VRAM cho LLM)"
 fi
 DB_USER=$(grep -E '^DB_USER=' .env | cut -d= -f2-); DB_USER=${DB_USER:-postgres}
+# ghi vào .env: các lệnh docker compose sau này (tay hoặc job deploy) dùng cùng image GHCR
+if [ -n "${CV2JOB_IMAGE:-}" ] && ! grep -q '^CV2JOB_IMAGE=' .env; then echo "CV2JOB_IMAGE=$CV2JOB_IMAGE" >> .env; fi
+IMG=$(grep -E '^CV2JOB_IMAGE=' .env | cut -d= -f2- || true)
 
 echo "[3/7] Postgres"
 docker volume inspect pgdata > /dev/null 2>&1 || docker volume create pgdata > /dev/null
@@ -92,17 +97,18 @@ else
   fi
 fi
 
-echo "[6/7] Image app"
-if docker image inspect ai-recruitment-agent:cv2job > /dev/null 2>&1; then
-  echo "  đã có image ai-recruitment-agent:cv2job (đổi code: docker build -t ai-recruitment-agent:cv2job .)"
+echo "[6/7] Image 4 service (app, retrieval, ingestion, llm)"
+SVCS=(app retrieval ingestion); [ $HOST_OLLAMA = 0 ] && SVCS+=(ollama)
+if [ -n "$IMG" ]; then
+  docker compose "${PROFILES[@]}" pull "${SVCS[@]}" || die "kéo image $IMG lỗi — đã 'docker login ghcr.io' bằng PAT read:packages chưa?"
 else
-  ls docker/wheels/torch-2.6.0* > /dev/null 2>&1 || die "chưa có docker/wheels — tải theo docker/README.md hoặc docker load image"
-  docker build -t ai-recruitment-agent:cv2job .
+  ls docker/wheels/torch-2.6.0* > /dev/null 2>&1 || die "chưa có docker/wheels — tải theo docker/README.md, hoặc đặt CV2JOB_IMAGE để kéo từ GHCR"
+  docker compose "${PROFILES[@]}" build "${SVCS[@]}"
 fi
 
 echo "[7/7] Khởi động"
 docker compose "${PROFILES[@]}" up -d
-echo "  chờ app nạp model (lần đầu tải bge-m3 + reranker ~4,5 GB)..."
+echo "  chờ các service sẵn sàng (lần đầu retrieval tải bge-m3 ~2,2 GB)..."
 wait_for "App" 1800 curl -sf 127.0.0.1:8000/api/health
 echo
 echo "XONG: http://127.0.0.1:8000   (admin: http://127.0.0.1:8000/admin, mã trong .env ADMIN_TOKEN)"
