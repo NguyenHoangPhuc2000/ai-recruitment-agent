@@ -1,0 +1,57 @@
+"""
+test_retrieval_client.py — có RETRIEVAL_URL thì qdrant_jobs gọi service retrieval qua HTTP (không nạp bge-m3, không
+cần Qdrant / Postgres); không có thì không gọi HTTP.
+"""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+# cuối sys.path: src/embeddings/main.py không được che src/main.py của test_api
+sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))
+
+import qdrant_jobs  # noqa: E402
+import retrieval_client  # noqa: E402
+
+
+class _Resp:
+    def __init__(self, data):
+        self.data = data
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.data
+
+
+@pytest.fixture()
+def calls(monkeypatch):
+    seen = []
+
+    def fake_post(url, json, timeout):
+        seen.append((url, json))
+        return _Resp({"/search": [{"job_id": "7", "title": "Nurse"}], "/jobs/sync": {"n": 2},
+                      "/jobs/delete": {"n": 1}}[url.split(":8001")[1]])
+
+    monkeypatch.setenv("RETRIEVAL_URL", "http://retrieval:8001/")
+    monkeypatch.setattr(retrieval_client._session, "post", fake_post)
+    return seen
+
+
+def test_search_sync_delete_go_through_service(calls):
+    assert qdrant_jobs.hybrid_search("nurse", k=5, filters={"market": "vn"}) == [{"job_id": "7", "title": "Nurse"}]
+    assert qdrant_jobs.sync_jobs([1, 2]) == 2
+    qdrant_jobs.delete_jobs([3])
+    assert calls == [
+        ("http://retrieval:8001/search", {"query": "nurse", "k": 5, "filters": {"market": "vn"}, "collection": "jobs"}),
+        ("http://retrieval:8001/jobs/sync", {"job_ids": ["1", "2"], "collection": "jobs"}),
+        ("http://retrieval:8001/jobs/delete", {"job_ids": ["3"], "collection": "jobs"}),
+    ]
+
+
+def test_no_url_means_local(monkeypatch):
+    monkeypatch.delenv("RETRIEVAL_URL", raising=False)
+    assert retrieval_client.url() is None
+    assert qdrant_jobs.sync_jobs([]) == 0  # đường local, không gọi HTTP

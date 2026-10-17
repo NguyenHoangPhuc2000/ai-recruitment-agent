@@ -382,6 +382,10 @@ def sync_jobs(job_ids: List[str], collection: str = COLLECTION) -> int:
     job_points + encoder như lúc nạp (whole). Id point ổn định theo job_id nên nạp lại = ghi đè."""
     if not job_ids:
         return 0
+    from retrieval_client import post, url
+
+    if url():
+        return post("/jobs/sync", {"job_ids": [str(i) for i in job_ids], "collection": collection})["n"]
     jobs = _jobs_from_db(list(job_ids))
     for j, dups in zip(jobs, _archived_duplicates([str(j["job_id"]) for j in jobs])):
         j["duplicates"] = dups  # ghi đè point không làm mất số "tin tương tự"
@@ -394,6 +398,11 @@ def sync_jobs(job_ids: List[str], collection: str = COLLECTION) -> int:
 
 
 def delete_jobs(job_ids: List[str], collection: str = COLLECTION) -> None:
+    from retrieval_client import post, url
+
+    if url():
+        post("/jobs/delete", {"job_ids": [str(i) for i in job_ids], "collection": collection})
+        return
     from qdrant_client import models as m
 
     client().delete(collection, m.FilterSelector(filter=m.Filter(must=[
@@ -406,7 +415,12 @@ def delete_jobs(job_ids: List[str], collection: str = COLLECTION) -> None:
 def hybrid_search(query: str, k: int = 10, filters: Optional[Dict] = None, collection: str = COLLECTION) -> List[Dict]:
     """Thay search.weighted_hybrid_search_top_k cho agent: cùng khoá trả về (title, company, experience, description,
     hybrid_score, in_semantic, in_keyword, semantic_sim); nhánh keyword = sparse bge-m3. Tin trùng đã gộp lúc nạp
-    (chỉ đại diện có trong Qdrant, bản sao ở "duplicates"). Chi tiết job đọc từ Postgres. Cache Redis khi có REDIS_URL."""
+    (chỉ đại diện có trong Qdrant, bản sao ở "duplicates"). Chi tiết job đọc từ Postgres. Cache Redis khi có REDIS_URL.
+    Có RETRIEVAL_URL -> gọi service retrieval (cache nằm ở service)."""
+    from retrieval_client import post, url
+
+    if url():
+        return post("/search", {"query": query, "k": k, "filters": filters, "collection": collection})
     from redis_cache import cached
 
     return cached("search", [query, k, filters, collection], lambda: _hybrid_search(query, k, filters, collection))

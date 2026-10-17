@@ -307,18 +307,13 @@ class SkillMatcher:
     def __init__(self, threshold: float = MATCH_THRESHOLD):
         self.threshold = threshold
 
-    @staticmethod
-    @lru_cache(maxsize=1)
-    def _model():
-        _ensure_paths()
-        from embedding import get_model  # src/embeddings/embedding.py (bge-m3, dùng chung với search.py)
-
-        return get_model()
-
     def _encode_raw(self, phrases: List[str]) -> np.ndarray:
+        _ensure_paths()
+        # src/embeddings/embedding.py (bge-m3, dùng chung với search.py; có RETRIEVAL_URL -> service retrieval)
+        from embedding import encode_documents
+
         with _encode_lock:  # 1 lần encode CPU mỗi lúc (các luồng trích kỹ năng gọi warm cùng lúc)
-            return np.asarray(self._model().encode(phrases, normalize_embeddings=True, show_progress_bar=False),
-                              dtype=np.float32)
+            return np.asarray(encode_documents(phrases), dtype=np.float32)
 
     def warm(self, phrases: List[str]) -> None:
         """Đưa vector của cụm kỹ năng JOB vào cache (bộ nhớ + Postgres skill_phrase_emb): lấy từ DB, thiếu thì encode

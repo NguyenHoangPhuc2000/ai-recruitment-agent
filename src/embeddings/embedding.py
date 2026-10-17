@@ -151,6 +151,12 @@ def encode_documents(texts: list[str], batch_size: int | None = None):
     """Encode văn bản JD để LƯU VÀO DATABASE (không thêm instruction
     prefix — chỉ query mới cần prefix theo khuyến nghị BGE-M3).
     Luôn normalize_embeddings=True vì hệ thống dùng cosine distance."""
+    from retrieval_client import post, url
+
+    if url():  # service retrieval giữ bge-m3 (retrieval_service.py)
+        import numpy as np
+
+        return np.asarray(post("/embed", {"texts": list(texts), "batch_size": batch_size})["vectors"], dtype=np.float32)
     get_model()
     batch_size = batch_size or settings.default_batch_size
     return _encode_with_oom_fallback(
@@ -174,6 +180,12 @@ def encode_query(query: str):
     global _last_query
     if _last_query is not None and _last_query[0] == query:
         return list(_last_query[1])
+    from retrieval_client import post, url
+
+    if url():
+        out = post("/embed", {"texts": [query], "query": True})["vectors"][0]
+        _last_query = (query, out)
+        return list(out)
     _debug_step(f"encode_query() — BAT DAU, chuan bi goi get_model() (do dai query={len(query)} ky tu)")
     get_model()
     _debug_step("encode_query() — get_model() xong, chuan bi goi model.encode()")
