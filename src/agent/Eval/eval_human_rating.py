@@ -95,7 +95,7 @@ input[type=text]{font:inherit;padding:5px 8px;border:1px solid var(--line);borde
 <b>Hữu ích</b>: giúp ứng viên hiểu vì sao hợp / chưa hợp, hoặc biết nên làm gì tiếp. <b>Bịa</b>: có nêu thông tin không có trong CV / JD.
 Đọc CV một lần ở đầu mỗi nhóm; mở JD khi cần kiểm tra.</div><div id="app"></div></main>
 <script>
-const DATA=__DATA__, KEY="cv2job-human-rating-v1";
+const DATA=__DATA__, KEY="__KEY__";
 let st={};try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}prog()};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -137,7 +137,9 @@ def make(rows_path: Path = ROWS) -> None:
                    "career": {k: v for k, v in g["career"].items() if k != "source"} if g["career"] else None}
                   for g in items]  # người chấm không thấy nguồn
     data = json.dumps(page_items, ensure_ascii=False).replace("</", "<\\/")
-    (OUT / "rating.html").write_text(_HTML.replace("__DATA__", data), encoding="utf-8")
+    # khoá lưu theo thư mục: mã mục giống nhau giữa v1/v2/v3, chung khoá thì trang tự điền điểm bản cũ
+    html = _HTML.replace("__KEY__", f"cv2job-human-rating-{OUT.name}").replace("__DATA__", data)
+    (OUT / "rating.html").write_text(html, encoding="utf-8")
     n_ex = sum(len(g["explain"]) for g in items)
     print(f"{len(items)} CV, {n_ex} giải thích + {sum(1 for g in items if g['career'])} tư vấn -> {OUT / 'rating.html'}")
 
