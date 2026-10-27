@@ -3,6 +3,8 @@ main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
 
   GET  /                    giao diện (src/web/static)
   POST /api/runs            tải CV (PDF / DOCX / PNG / JPG, <= 10 MB) -> {"run_id"}; agent chạy nền
+  POST /api/batches         nhiều CV một lần (files=..., <= 30) -> {"batch_id"}; chạy lần lượt, không dừng kiểm tra hồ sơ
+  GET  /api/batches/{id}    tiến độ lô + việc phù hợp nhất của từng CV
   GET  /api/runs/{run_id}   tiến độ từng bước + kết quả khi xong (xem lại được sau khi khởi động lại server);
                             đọc CV xong -> status "review" + "profile" (hồ sơ máy đọc) chờ người dùng kiểm tra
   POST /api/runs/{run_id}/jobs/{idx}/explain   giải thích job thứ idx (LLM viết theo yêu cầu, cache)
@@ -83,13 +85,15 @@ def health():
 
 
 @app.post("/api/runs", status_code=202)
-async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form(""), lang: str = Form(""),
+async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form("vn"), lang: str = Form(""),
                      level: str = Form(""), max_age_days: int = Form(0), employment_type: str = Form(""),
                      work_mode: str = Form(""), education: str = Form(""), has_salary: bool = Form(False)):
-    """Bộ lọc (tuỳ chọn): market vn = tin mới crawl ITviec / VietnamWorks, intl = LinkedIn; lang vi | en;
+    """Bộ lọc (tuỳ chọn): market vn (mặc định) = tin mới crawl ITviec / VietnamWorks, intl = LinkedIn, all = cả hai
+    (~69k tin, phần lớn chưa trích sẵn kỹ năng -> chậm hơn); lang vi | en;
     level = cấp độ; max_age_days = tin đăng trong N ngày (chỉ job crawl có ngày đăng).
     Metadata trích từ JD (job_sections): employment_type, work_mode (chỉ tin ghi rõ); education = bằng cao nhất của
     ứng viên (ẩn tin đòi bằng cao hơn, giữ tin không ghi bằng); has_salary = chỉ tin có ghi lương."""
+    market = "" if market == "all" else market
     if (market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS)
             or not 0 <= max_age_days <= 365 or (employment_type and employment_type not in EMPLOYMENT_TYPES)
             or (work_mode and work_mode not in WORK_MODES) or (education and education not in EDU_LEVELS)):
@@ -109,6 +113,37 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
     return {"run_id": run_id}
+
+
+@app.post("/api/batches", status_code=202)
+async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5), market: str = Form("vn"),
+                       lang: str = Form(""), level: str = Form("")):
+    """Nhiều CV một lần (HR / thư ký): mỗi CV chạy trọn luồng, không dừng kiểm tra hồ sơ, lần lượt từng CV.
+    Theo dõi bằng GET /api/batches/{id}; kết quả chi tiết từng CV mở bằng ?run=<id> như lượt thường."""
+    market = "" if market == "all" else market
+    if market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS):
+        raise HTTPException(422, "Bộ lọc không hợp lệ.")
+    if not 1 <= len(files) <= runs.MAX_BATCH:
+        raise HTTPException(422, f"Mỗi lô từ 1 đến {runs.MAX_BATCH} CV.")
+    data = []
+    for f in files:
+        ext = Path(f.filename or "").suffix.lower()
+        if ext not in ALLOWED:
+            raise HTTPException(415, f"'{f.filename}': chỉ nhận PDF, DOCX, PNG hoặc JPG.")
+        b = await f.read()
+        if not b or len(b) > MAX_BYTES:
+            raise HTTPException(413, f"'{f.filename}': file rỗng hoặc lớn hơn 10 MB.")
+        data.append((f.filename, b))
+    filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
+    return {"batch_id": runs.start_batch(data, max(1, min(10, top_k)), filters)}
+
+
+@app.get("/api/batches/{batch_id}")
+def get_batch(batch_id: str):
+    b = runs.get_batch(batch_id)
+    if b is None:
+        raise HTTPException(404, "Không tìm thấy lô này.")
+    return b
 
 
 @app.get("/api/runs/{run_id}")

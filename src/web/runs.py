@@ -126,6 +126,11 @@ def _stream(run: Dict[str, Any], payload) -> Optional[Dict[str, Any]]:
                 return out[0].value
             _mark(run, node, time.perf_counter() - t)
             STEP_SECONDS.labels(node).observe(time.perf_counter() - t)
+            if node == "verify_explanations":  # danh sách việc đã xong -> web hiện ngay, tư vấn nghề hiện sau
+                run["partial"] = _result(_state(run["id"]))
+                pre = run.pop("_prefetch", None)
+                if pre:
+                    pre.join()  # career_advice chạy sau khi phần chạy trước đã trích xong kỹ năng hướng cấp tiếp theo
         t = time.perf_counter()
     return None
 
@@ -134,13 +139,15 @@ def _state(run_id: str) -> Dict[str, Any]:
     return _agent().get_state({"configurable": {"thread_id": run_id}}).values
 
 
-def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, Any]] = None) -> None:
-    """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra)."""
+def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, Any]] = None,
+            human_review: bool = True) -> None:
+    """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra).
+    human_review=False (xử lý theo lô): chạy thẳng tới hết, không dừng hỏi."""
     run = _runs[run_id]
     with _busy:
         run["status"], run["started_at"] = "running", time.time()
         try:
-            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": True,
+            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": human_review,
                      "filters": filters or {}}
             pause = _stream(run, state)
             if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
@@ -151,7 +158,10 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
             r = _result(_state(run_id))
             run["profile"] = {"cv": pause["cv"], "cv_meta": pause.get("cv_meta") or {}, "integrity": r["integrity"],
                               "decisions": pause.get("decisions") or []}
-            run["_review_started"], run["status"] = time.time(), "review"
+            run["_jobs_ready"] = threading.Event()
+            run["_prefetch"] = threading.Thread(target=_prefetch, args=(run_id, run["_jobs_ready"]), daemon=True)
+            run["_prefetch"].start()
+            run["_review_started"], run["status"] = time.time(), "review"  # sau khi có _jobs_ready: confirm() đọc nó
         except Exception as e:  # lỗi hiển thị cho người dùng, không làm sập server
             _fail(run, e)
         finally:
@@ -159,6 +169,20 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
                 cv_path.unlink()  # không giữ file CV của người dùng (text đã đọc nằm trong checkpoint, chỉ trong bộ nhớ)
             except OSError:
                 pass
+
+
+def _prefetch(run_id: str, jobs_ready: threading.Event) -> None:
+    """Tìm job + trích kỹ năng sẵn trong lúc người dùng đọc hồ sơ (agent/job_nodes.prefetch); lỗi thì bỏ qua."""
+    try:
+        from agent.job_nodes import prefetch
+
+        t = time.perf_counter()
+        prefetch(_state(run_id), jobs_ready)
+        print(f"[web] chạy trước tìm việc xong ({time.perf_counter() - t:.1f}s)")
+    except Exception as e:
+        print(f"[web] chạy trước lỗi ({type(e).__name__}: {e}) — lượt chạy tự làm lại")
+    finally:
+        jobs_ready.set()
 
 
 def clean_edits(edits: Dict[str, Any]) -> Dict[str, Any]:
@@ -197,11 +221,17 @@ def _continue(run_id: str, edits: Dict[str, Any]) -> None:
     from langgraph.types import Command
 
     run = _runs[run_id]
+    ready = run.pop("_jobs_ready", None)
+    if ready:
+        ready.wait()  # cùng việc với retrieve/rank -> chờ xong rồi đọc cache, không chạy trùng trên GPU
     with _busy:
         try:
             _stream(run, Command(resume=edits))
             state = _state(run_id)
             run["result"] = _result(state)
+            for j, p in zip(run["result"]["jobs"], (run.pop("partial", None) or {}).get("jobs") or []):
+                if p.get("llm_explain"):  # giải thích người dùng mở trong lúc tư vấn nghề còn chạy
+                    j["llm_explain"] = p["llm_explain"]
             run["review"] = state.get("review")
             run["status"] = "done"
             # thời gian máy xử lý, không tính lúc người dùng đọc / sửa hồ sơ
@@ -233,10 +263,7 @@ def confirm(run_id: str, edits: Dict[str, Any]) -> str:
     return "ok"
 
 
-def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> Optional[str]:
-    """Tạo lượt chạy; None nếu đang có lượt khác chạy."""
-    if _busy.locked() and not _warming.is_set():
-        return None
+def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batch: Optional[str] = None):
     run_id = uuid.uuid4().hex[:12]
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     cv_path = UPLOAD_DIR / f"{run_id}{Path(filename).suffix.lower()}"
@@ -244,9 +271,60 @@ def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str
     steps = [{"node": n, "label": lab, "status": "running" if i == 0 else "pending", "seconds": None}
              for i, (n, lab) in enumerate(STEPS)]
     _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": steps, "result": None,
-                     "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {}}
+                     "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {},
+                     "batch": batch}
+    return run_id, cv_path
+
+
+def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Tạo lượt chạy; None nếu đang có lượt khác chạy."""
+    if _busy.locked() and not _warming.is_set():
+        return None
+    run_id, cv_path = _new_run(filename, data, filters)
     threading.Thread(target=_worker, args=(run_id, cv_path, top_k, filters), daemon=True).start()
     return run_id
+
+
+# --------------------------------------------------------------------------
+# Xử lý theo lô (HR / thư ký tải nhiều CV một lần): mỗi CV là một lượt bình thường (xem lại được qua ?run=<id>),
+# không dừng ở bước kiểm tra hồ sơ, chạy lần lượt trên một luồng (máy 1 GPU — chạy song song chỉ tranh nhau VRAM).
+# Danh sách lượt của lô lưu logs/web_runs/batch_<id>.json.
+# --------------------------------------------------------------------------
+MAX_BATCH = 30
+
+
+def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> str:
+    """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy)."""
+    batch_id = uuid.uuid4().hex[:12]
+    items = [(*_new_run(name, data, filters, batch_id), name) for name, data in files]
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    (RUN_DIR / f"batch_{batch_id}.json").write_text(json.dumps(
+        {"id": batch_id, "created_at": time.time(), "runs": [rid for rid, _, _ in items]}), encoding="utf-8")
+
+    def _run_all():
+        for run_id, cv_path, _ in items:
+            _worker(run_id, cv_path, top_k, filters, human_review=False)  # _worker tự chờ _busy
+
+    threading.Thread(target=_run_all, daemon=True).start()
+    return batch_id
+
+
+def get_batch(batch_id: str) -> Optional[Dict[str, Any]]:
+    """Tóm tắt lô: mỗi CV một dòng (tên, chức danh đọc được, việc phù hợp nhất, trạng thái, thời gian)."""
+    path = RUN_DIR / f"batch_{batch_id}.json"
+    if not (batch_id.isalnum() and path.exists()):
+        return None
+    rows = []
+    for rid in json.loads(path.read_text(encoding="utf-8"))["runs"]:
+        run = get(rid) or {"id": rid, "status": "error", "error": "Không còn dữ liệu lượt này"}
+        res = run.get("result") or {}
+        rows.append({"id": rid, "filename": run.get("filename"), "status": run["status"], "error": run.get("error"),
+                     "seconds": run.get("seconds"), "cv": res.get("cv") or {},
+                     "jobs": [{"name": j["name"], "company": j.get("company"), "matched": len(j.get("matched_skills") or []),
+                               "total": len(j.get("matched_skills") or []) + len(j.get("missing_skills") or [])}
+                              for j in res.get("jobs") or []]})
+    done = sum(r["status"] in ("done", "error") for r in rows)
+    return {"id": batch_id, "total": len(rows), "finished": done, "runs": rows}
 
 
 def get(run_id: str) -> Optional[Dict[str, Any]]:
@@ -326,9 +404,9 @@ def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
     from agent.hr_reasoning import generate
 
     run = _load_for_update(run_id)
-    if not run or run.get("status") != "done":
+    if not run or run.get("status") not in ("done", "running"):
         return None
-    jobs = (run.get("result") or {}).get("jobs") or []
+    jobs = (run.get("result") or run.get("partial") or {}).get("jobs") or []
     if not 0 <= idx < len(jobs) or not jobs[idx].get("hr_facts"):
         return None
     if jobs[idx].get("llm_explain"):

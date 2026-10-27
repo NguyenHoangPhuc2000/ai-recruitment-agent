@@ -301,6 +301,13 @@ def extract_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str]
     return skills[:12], tokens, sec
 
 
+def remember_vectors(phrases: List[str], vecs) -> None:
+    """Vector cụm đã encode (vd cụm CV encode cùng lời gọi /search) -> SkillMatcher.encode không gọi /embed lại.
+    Chỉ bộ nhớ, không ghi skill_phrase_emb (dữ liệu người dùng): mỗi lời gọi /embed trên máy thiếu RAM tốn ~12–15 s."""
+    with _vec_lock:
+        _vec_cache.update(zip(phrases, vecs))
+
+
 class SkillMatcher:
     """So kỹ năng job với CV: nguyên văn trong text CV, hoặc gần nghĩa (bge-m3) với một kỹ năng trong CV."""
 
@@ -354,7 +361,9 @@ class SkillMatcher:
             known = {p: _vec_cache[p] for p in phrases if p in _vec_cache}
         rest = list(dict.fromkeys(p for p in phrases if p not in known))
         if rest:
-            known.update(zip(rest, self._encode_raw(rest)))
+            vecs = self._encode_raw(rest)
+            known.update(zip(rest, vecs))
+            remember_vectors(rest, vecs)  # career_advice dùng lại cụm CV mà rank_jobs vừa encode
         return np.stack([known[p] for p in phrases])
 
     def match(self, job_skills: List[str], cv_skills: List[str], cv_text: str,

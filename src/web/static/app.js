@@ -12,21 +12,22 @@ const YEARS_SOURCE = {
 const vn = (x) => String(x).replace(".", ",");
 const CV_SOURCE = { text_layer: "đọc chữ trong file", ocr: "nhận dạng chữ trong ảnh (OCR)", text: "văn bản" };
 
-function setFile(file) {
-  if (!file) return;
+function setFile(files) {
+  if (!files || !files.length) return;
   const dt = new DataTransfer();
-  dt.items.add(file);
+  [...files].forEach((f) => dt.items.add(f));
   fileInput.files = dt.files;
-  $("file-name").textContent = file.name;
+  $("file-name").textContent = files.length === 1 ? files[0].name
+    : `${files.length} CV, xử lý theo lô: ${[...files].map((f) => f.name).join(", ")}`;
   $("file-name").hidden = false;
   $("form-error").hidden = true;
   submit.disabled = false;
 }
 
-fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+fileInput.addEventListener("change", () => setFile(fileInput.files));
 ["dragenter", "dragover"].forEach((ev) => form.addEventListener(ev, (e) => { e.preventDefault(); form.classList.add("dragging"); }));
 ["dragleave", "drop"].forEach((ev) => form.addEventListener(ev, (e) => { e.preventDefault(); form.classList.remove("dragging"); }));
-form.addEventListener("drop", (e) => setFile(e.dataTransfer.files[0]));
+form.addEventListener("drop", (e) => setFile(e.dataTransfer.files));
 
 const EMP_VN = { "full-time": "toàn thời gian", "part-time": "bán thời gian", contract: "hợp đồng", temporary: "tạm thời",
   internship: "thực tập", "per-diem": "theo ngày" };
@@ -37,6 +38,7 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const file = fileInput.files[0];
   if (!file) return;
+  if (fileInput.files.length > 1) return submitBatch();
   submit.disabled = true;
   submit.textContent = "Đang gửi CV…";
   const body = new FormData();
@@ -57,8 +59,11 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
+let shownJobs = null;  // id lượt đã hiện danh sách việc (từ partial) -> lúc xong không vẽ lại, giữ bằng chứng đang mở
 function follow(runId) {
   clearInterval(pollTimer);
+  shownJobs = null;
+  $("batch").hidden = true;
   $("empty").hidden = true;
   $("jobs").hidden = true;
   $("career").hidden = true;
@@ -74,6 +79,7 @@ function follow(runId) {
     if (!res.ok) { showError("Không tìm thấy lượt xử lý này. Hãy tải CV lại."); return; }
     const run = await res.json();
     renderProgress(run);
+    if (run.status === "running" && run.partial && shownJobs !== run.id) renderResult({ ...run, result: run.partial }, true);
     if (run.status === "review") { clearInterval(pollTimer); renderReview(run); }
     if (run.status === "done") { clearInterval(pollTimer); renderResult(run); }
     if (run.status === "error") { clearInterval(pollTimer); showError(`Xử lý dừng giữa chừng: ${run.error}. Kiểm tra Postgres và Ollama đang chạy rồi thử lại.`); }
@@ -346,86 +352,92 @@ function showError(msg) {
   submit.textContent = "Tìm việc phù hợp";
 }
 
-function renderResult(run) {
+function renderResult(run, partial = false) {
   const r = run.result;
-  $("progress").hidden = true;
-  document.querySelector(".progress-note")?.remove();
-  submit.disabled = !fileInput.files[0];
-  submit.textContent = "Tìm việc phù hợp";
+  if (!partial) {
+    $("progress").hidden = true;
+    document.querySelector(".progress-note")?.remove();
+    submit.disabled = !fileInput.files[0];
+    submit.textContent = "Tìm việc phù hợp";
+  }
+  if (shownJobs !== run.id) {
+    shownJobs = run.id;
 
-  // Hồ sơ
-  $("cv").hidden = false;
-  $("cv-name").textContent = r.cv.name || "Chưa đọc được tên";
-  $("cv-title").textContent = r.cv.title || "";
-  $("cv-years").textContent = r.cv.years_experience != null
-    ? `${r.cv.years_experience} năm, ${YEARS_SOURCE[r.cv_meta.years_source] || "ước lượng"}`
-    : "Chưa xác định được";
-  $("cv-edu").textContent = r.cv.education || "Chưa thấy trong CV";
-  $("cv-source").textContent = CV_SOURCE[r.cv_meta.source] || r.cv_meta.source || "";
-  const lvl = r.integrity.level;
-  $("cv-guard").textContent = !lvl || lvl === "clean"
-    ? "Không thấy chữ ẩn hay câu lệnh chèn vào CV"
-    : `Có dấu hiệu bất thường (${(r.integrity.findings || []).join(", ")}). Kết quả cần người duyệt.`;
-  $("cv-skills").replaceChildren(...(r.cv.skills || []).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
-  const changed = run.review?.changed || [];
-  $("cv-edited").hidden = !run.review;
-  $("cv-edited").textContent = changed.length
-    ? `Bạn đã sửa ${changed.map((k) => FIELD_VN[k] || k).join(", ")} trước khi tìm việc.`
-    : "Bạn đã giữ nguyên hồ sơ máy đọc.";
+    // Hồ sơ
+    $("cv").hidden = false;
+    $("cv-name").textContent = r.cv.name || "Chưa đọc được tên";
+    $("cv-title").textContent = r.cv.title || "";
+    $("cv-years").textContent = r.cv.years_experience != null
+      ? `${r.cv.years_experience} năm, ${YEARS_SOURCE[r.cv_meta.years_source] || "ước lượng"}`
+      : "Chưa xác định được";
+    $("cv-edu").textContent = r.cv.education || "Chưa thấy trong CV";
+    $("cv-source").textContent = CV_SOURCE[r.cv_meta.source] || r.cv_meta.source || "";
+    const lvl = r.integrity.level;
+    $("cv-guard").textContent = !lvl || lvl === "clean"
+      ? "Không thấy chữ ẩn hay câu lệnh chèn vào CV"
+      : `Có dấu hiệu bất thường (${(r.integrity.findings || []).join(", ")}). Kết quả cần người duyệt.`;
+    $("cv-skills").replaceChildren(...(r.cv.skills || []).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+    const changed = run.review?.changed || [];
+    $("cv-edited").hidden = !run.review;
+    $("cv-edited").textContent = changed.length
+      ? `Bạn đã sửa ${changed.map((k) => FIELD_VN[k] || k).join(", ")} trước khi tìm việc.`
+      : "Bạn đã giữ nguyên hồ sơ máy đọc.";
 
-  // Việc làm
-  const tpl = $("job-tpl"), list = $("jobs");
-  list.replaceChildren(...r.jobs.map((job, i) => {
-    const node = tpl.content.firstElementChild.cloneNode(true);
-    node.querySelector(".rank").textContent = i + 1;
-    node.querySelector(".job-title").textContent = job.name;
-    node.querySelector(".company").textContent = job.company || "";
-    node.querySelector(".level").textContent = (job.experience_level ? `Cấp độ: ${job.experience_level}` : "")
-      + (job.n_similar ? ` · +${job.n_similar} tin tương tự đã gộp` : "");
-    const met = job.matched_skills || [], missing = job.missing_skills || [], total = met.length + missing.length;
-    const strip = node.querySelector(".strip");
-    strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu`);
-    [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok], j) => {
-      const c = document.createElement("i");
-      c.className = ok ? "cell met" : "cell";
-      c.title = ok ? `Có: ${s}` : `Thiếu: ${s}`;
-      c.style.setProperty("--i", j);
-      c.style.setProperty("--j", i);
-      strip.append(c);
-    });
-    node.querySelector(".fit-text").textContent = total ? `Đáp ứng ${met.length}/${total} yêu cầu` : "Chưa trích được yêu cầu của tin này";
-    const why = Object.fromEntries((job.match_evidence || []).map(([s, e]) => [s, e]));
-    node.querySelector(".ev-met").replaceChildren(...(met.length ? met : ["Chưa có yêu cầu nào khớp"]).map((s) => {
-      const li = document.createElement("li");
-      li.textContent = s;
-      if (why[s]) {
-        const w = document.createElement("span");
-        w.className = "why";
-        w.textContent = why[s].replace("≈", "gần với").replace(/\((\d)\.(\d+)\)/, "(độ giống $1,$2)");
-        li.append(w);
-      }
-      return li;
+    // Việc làm
+    const tpl = $("job-tpl"), list = $("jobs");
+    list.replaceChildren(...r.jobs.map((job, i) => {
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      node.querySelector(".rank").textContent = i + 1;
+      node.querySelector(".job-title").textContent = job.name;
+      node.querySelector(".company").textContent = job.company || "";
+      node.querySelector(".level").textContent = (job.experience_level ? `Cấp độ: ${job.experience_level}` : "")
+        + (job.n_similar ? ` · +${job.n_similar} tin tương tự đã gộp` : "");
+      const met = job.matched_skills || [], missing = job.missing_skills || [], total = met.length + missing.length;
+      const strip = node.querySelector(".strip");
+      strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu`);
+      [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok], j) => {
+        const c = document.createElement("i");
+        c.className = ok ? "cell met" : "cell";
+        c.title = ok ? `Có: ${s}` : `Thiếu: ${s}`;
+        c.style.setProperty("--i", j);
+        c.style.setProperty("--j", i);
+        strip.append(c);
+      });
+      node.querySelector(".fit-text").textContent = total ? `Đáp ứng ${met.length}/${total} yêu cầu` : "Chưa trích được yêu cầu của tin này";
+      const why = Object.fromEntries((job.match_evidence || []).map(([s, e]) => [s, e]));
+      node.querySelector(".ev-met").replaceChildren(...(met.length ? met : ["Chưa có yêu cầu nào khớp"]).map((s) => {
+        const li = document.createElement("li");
+        li.textContent = s;
+        if (why[s]) {
+          const w = document.createElement("span");
+          w.className = "why";
+          w.textContent = why[s].replace("≈", "gần với").replace(/\((\d)\.(\d+)\)/, "(độ giống $1,$2)");
+          li.append(w);
+        }
+        return li;
+      }));
+      node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Không thiếu yêu cầu nào"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+      // Hai danh sách ở trên đã nói phần kỹ năng; dòng này chỉ thêm cấp độ và điểm xếp hạng
+      const parts = [];
+      if (job.experience_level) parts.push(`Tin tuyển cấp ${job.experience_level}, CV có ${r.cv.years_experience ?? "?"} năm kinh nghiệm.`);
+      if (job.rerank_score != null) parts.push(`Điểm xếp hạng ${job.rerank_score.toFixed(2).replace(".", ",")} (gộp độ liên quan, mức đáp ứng yêu cầu và cấp độ).`);
+      node.querySelector(".reason").textContent = parts.join(" ");
+      const btn = node.querySelector(".toggle"), ev = node.querySelector(".evidence");
+      btn.addEventListener("click", () => {
+        const open = ev.hidden;
+        ev.hidden = !open;
+        btn.setAttribute("aria-expanded", String(open));
+        btn.textContent = open ? "Ẩn bằng chứng" : "Xem bằng chứng";
+        if (open) loadLLM(`/api/runs/${run.id}/jobs/${i}/explain`, node.querySelector(".llm-reason"), "Đang viết giải thích…");
+      });
+      return node;
     }));
-    node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Không thiếu yêu cầu nào"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
-    // Hai danh sách ở trên đã nói phần kỹ năng; dòng này chỉ thêm cấp độ và điểm xếp hạng
-    const parts = [];
-    if (job.experience_level) parts.push(`Tin tuyển cấp ${job.experience_level}, CV có ${r.cv.years_experience ?? "?"} năm kinh nghiệm.`);
-    if (job.rerank_score != null) parts.push(`Điểm xếp hạng ${job.rerank_score.toFixed(2).replace(".", ",")} (gộp độ liên quan, mức đáp ứng yêu cầu và cấp độ).`);
-    node.querySelector(".reason").textContent = parts.join(" ");
-    const btn = node.querySelector(".toggle"), ev = node.querySelector(".evidence");
-    btn.addEventListener("click", () => {
-      const open = ev.hidden;
-      ev.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-      btn.textContent = open ? "Ẩn bằng chứng" : "Xem bằng chứng";
-      if (open) loadLLM(`/api/runs/${run.id}/jobs/${i}/explain`, node.querySelector(".llm-reason"), "Đang viết giải thích…");
-    });
-    return node;
-  }));
-  list.hidden = false;
-  list.classList.remove("reveal");
-  void list.offsetWidth;
-  list.classList.add("reveal");
+    list.hidden = false;
+    list.classList.remove("reveal");
+    void list.offsetWidth;
+    list.classList.add("reveal");
+  }
+  if (partial) return;  // tư vấn nghề + thời gian xử lý hiện khi lượt xong
 
   renderCareer(r);
   renderDecisions(r);
@@ -553,6 +565,61 @@ function renderCareer(r) {
   }));
 }
 
-// Mở lại kết quả cũ qua ?run=<id>
-const existing = new URLSearchParams(location.search).get("run");
-if (existing) follow(existing);
+// ---------- Xử lý theo lô: nhiều CV một lần, chạy lần lượt, không dừng kiểm tra hồ sơ ----------
+async function submitBatch() {
+  submit.disabled = true;
+  submit.textContent = "Đang gửi CV…";
+  const body = new FormData();
+  [...fileInput.files].forEach((f) => body.append("files", f));
+  for (const name of ["market", "lang", "level"]) body.append(name, form.elements[name].value);
+  try {
+    const res = await fetch("/api/batches", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Không gửi được CV.");
+    history.replaceState(null, "", `?batch=${data.batch_id}`);
+    followBatch(data.batch_id);
+  } catch (err) {
+    $("form-error").textContent = err.message;
+    $("form-error").hidden = false;
+    submit.disabled = false;
+    submit.textContent = "Tìm việc phù hợp";
+  }
+}
+
+const STATUS_VN = { queued: "Đang chờ", running: "Đang chạy", done: "Xong", error: "Lỗi" };
+function followBatch(batchId) {
+  clearInterval(pollTimer);
+  for (const id of ["empty", "jobs", "career", "agent-notes", "review", "cv", "run-error", "run-meta", "progress"]) $(id).hidden = true;
+  $("results-title").textContent = "Kết quả theo lô";
+  $("batch").hidden = false;
+  const poll = async () => {
+    const res = await fetch(`/api/batches/${batchId}`);
+    if (!res.ok) { clearInterval(pollTimer); showError("Không tìm thấy lô này."); return; }
+    const b = await res.json();
+    $("batch-sum").textContent = `Đã xử lý ${b.finished}/${b.total} CV. Mỗi CV chạy lần lượt; bấm “Xem chi tiết” để mở đầy đủ kết quả của CV đó.`;
+    $("batch-rows").replaceChildren(...b.runs.map((r, i) => {
+      const tr = document.createElement("tr");
+      const top = r.jobs[0];
+      const cells = [i + 1, r.filename, [r.cv.name, r.cv.title].filter(Boolean).join(" · "),
+        top ? `${top.name}${top.company ? ` (${top.company})` : ""}, đáp ứng ${top.matched}/${top.total}` : "",
+        (STATUS_VN[r.status] || r.status) + (r.seconds != null ? `, ${vn(r.seconds)} giây` : "") + (r.error ? `: ${r.error}` : "")];
+      cells.forEach((c) => tr.append(Object.assign(document.createElement("td"), { textContent: c })));
+      const link = document.createElement("td");
+      if (r.status === "done") link.append(Object.assign(document.createElement("a"), { href: `?run=${r.id}`, textContent: "Xem chi tiết" }));
+      tr.append(link);
+      return tr;
+    }));
+    if (b.finished === b.total) {
+      clearInterval(pollTimer);
+      submit.disabled = !fileInput.files[0];
+      submit.textContent = "Tìm việc phù hợp";
+    }
+  };
+  poll();
+  pollTimer = setInterval(poll, 2000);
+}
+
+// Mở lại kết quả cũ qua ?run=<id> / ?batch=<id>
+const params = new URLSearchParams(location.search);
+if (params.get("run")) follow(params.get("run"));
+else if (params.get("batch")) followBatch(params.get("batch"));

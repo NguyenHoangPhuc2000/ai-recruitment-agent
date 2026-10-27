@@ -48,6 +48,7 @@ class SearchReq(BaseModel):
     k: int = 10
     filters: Optional[Dict] = None
     collection: str = qdrant_jobs.COLLECTION
+    embed: List[str] = []  # encode thêm (như /embed) trong cùng lượt, lúc bge-m3 đã nằm trong RAM
 
 
 class EmbedReq(BaseModel):
@@ -81,7 +82,10 @@ def health():
 @app.post("/search")
 def search(req: SearchReq):
     with _lock:
-        return qdrant_jobs.hybrid_search(req.query, k=req.k, filters=req.filters, collection=req.collection)
+        jobs = qdrant_jobs.hybrid_search(req.query, k=req.k, filters=req.filters, collection=req.collection)
+        if not req.embed:
+            return jobs
+        return {"jobs": jobs, "vectors": embedding.encode_documents(req.embed).tolist()}
 
 
 @app.post("/embed")

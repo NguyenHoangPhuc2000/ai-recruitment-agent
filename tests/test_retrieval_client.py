@@ -51,6 +51,18 @@ def test_search_sync_delete_go_through_service(calls):
     ]
 
 
+def test_search_and_embed_one_call(monkeypatch):
+    monkeypatch.setenv("RETRIEVAL_URL", "http://retrieval:8001/")
+    seen, reply = [], {}
+    monkeypatch.setattr(retrieval_client._session, "post", lambda url, json, timeout: seen.append(json) or _Resp(reply["v"]))
+    reply["v"] = {"jobs": [{"job_id": "7"}], "vectors": [[0.6, 0.8], [1.0, 0.0]]}
+    jobs, vecs = qdrant_jobs.search_and_embed("nurse", k=5, texts=["ICU", "BLS"])
+    assert jobs == [{"job_id": "7"}] and vecs.shape == (2, 2) and seen[-1]["embed"] == ["ICU", "BLS"]
+    reply["v"] = [{"job_id": "7"}]  # service cũ bỏ qua "embed" -> người gọi tự encode
+    assert qdrant_jobs.search_and_embed("nurse", texts=["ICU"]) == ([{"job_id": "7"}], None)
+    assert len(seen) == 2
+
+
 def test_no_url_means_local(monkeypatch):
     monkeypatch.delenv("RETRIEVAL_URL", raising=False)
     assert retrieval_client.url() is None

@@ -122,9 +122,14 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     jobs = None
     if backend == "qdrant":
         try:
-            from qdrant_jobs import hybrid_search
+            from agent.explain import cv_phrases, remember_vectors
+            from qdrant_jobs import search_and_embed
 
-            jobs = hybrid_search(query, k=fetch, filters=state.get("filters"))
+            # cụm CV cho rank_jobs encode luôn trong lời gọi tìm kiếm (1 lần nạp bge-m3 thay vì 2)
+            phrases = cv_phrases(cv)
+            jobs, vecs = search_and_embed(query, k=fetch, filters=state.get("filters"), texts=phrases)
+            if vecs is not None:
+                remember_vectors(phrases, vecs)
         except Exception as e:  # Qdrant tắt / chưa nạp -> vẫn tìm được bằng pgvector
             print(f"[CV->Job 2] Qdrant lỗi ({type(e).__name__}: {e}) -> pgvector")
             backend = "pgvector (Qdrant lỗi)"
@@ -159,6 +164,44 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
         jobs, msg = prev, msg + "; giữ kết quả lần trước (tốt hơn)"  # đổi truy vấn không cải thiện -> không thay
     return {"retrieved_jobs": jobs, "retrieve_status": status, "retrieve_attempts": attempts,
             "retrieve_top_sim": max(top_sim, float(state.get("retrieve_top_sim") or 0)), "execution_logs": _log(state, msg)}
+
+
+def prefetch(state: AgentState, jobs_ready=None) -> None:
+    """Chạy nền trong lúc người dùng kiểm tra hồ sơ (web/runs.py), với hồ sơ máy đọc: tìm job (Qdrant; encode query
+    nằm trong lru_cache / Redis), trích kỹ năng job cho pool và cho hướng cấp tiếp theo. Kỹ năng job cache theo job_id
+    nên người dùng sửa hồ sơ thì rank_jobs / career_advice vẫn dùng lại được, chỉ phần so khớp chạy lại (nhanh).
+    jobs_ready (threading.Event): set khi xong phần retrieve/rank cần, trước phần hướng cấp tiếp theo."""
+    import os
+
+    from agent.career import current_level, next_level, next_paths
+    from agent.explain import cv_phrases, explain_jobs, remember_vectors
+    from qdrant_jobs import search_and_embed
+
+    cv, text = state.get("parsed_cv") or {}, state.get("cv_clean_text", "")
+    query = build_job_query(cv, text)
+    if not query or os.getenv("SEARCH_BACKEND", "qdrant") != "qdrant":
+        return
+    k = int(state.get("top_k") or DEFAULT_TOP_K)
+    pool = max(RERANK_POOL, 2 * k)
+    dedupe = os.getenv("CV2JOB_DEDUPE", "1") != "0"
+    # cùng tham số với retrieve_jobs_node -> cùng khoá cache
+    phrases = cv_phrases(cv)
+    jobs, vecs = search_and_embed(query, k=max(DEDUPE_FETCH, pool) if dedupe else pool, filters=state.get("filters"),
+                                  texts=phrases)
+    if vecs is not None:
+        remember_vectors(phrases, vecs)
+    if dedupe and jobs:
+        from agent.dedupe import dedupe_jobs
+
+        jobs = dedupe_jobs(jobs)
+    jobs = jobs[:pool]
+    explain_jobs(jobs, cv, text, verbalize=False)
+    if jobs_ready:
+        jobs_ready.set()  # phần của retrieve/rank xong; phần dưới chỉ career_advice cần
+    nxt = next_level(current_level(cv.get("years_experience"), [], cv.get("title")))
+    if nxt:
+        # shortcut: loại trừ theo top-k hybrid (chưa rerank) -> có thể lệch 1–2 hướng so với lượt thật, các hướng đó gọi LLM lại
+        next_paths(query, nxt, cv, text, [j["title"] for j in jobs[:k]], filters=state.get("filters"))
 
 
 # --------------------------------------------------------------------------

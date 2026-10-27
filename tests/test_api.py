@@ -36,13 +36,17 @@ class FakeAgent:
             cv = {"name": "A", "title": "Kế toán", "years_experience": 2, "education": "Cử nhân", "skills": ["Excel"]}
             self.states[tid] = {"parsed_cv": cv, "cv_meta": {"pages": 1}, "agent_decisions": []}
             yield {"parse_cv": {}}
-            yield {"__interrupt__": (SimpleNamespace(value={"cv": cv, "decisions": []}),)}
-            return
-        if self.fail:
-            raise RuntimeError("Ollama 500")
+            if payload.get("human_review", True):
+                yield {"__interrupt__": (SimpleNamespace(value={"cv": cv, "decisions": []}),)}
+                return
+            resume = {}  # xử lý theo lô: chạy thẳng, không dừng hỏi
+        else:
+            if self.fail:
+                raise RuntimeError("Ollama 500")
+            resume = payload.resume
         st = self.states[tid]
-        st["parsed_cv"] = {**st["parsed_cv"], **{k: v for k, v in payload.resume.items() if not k.startswith("_")}}
-        st["review"] = {"changed": [k for k in payload.resume if k in ("title", "skills")]}
+        st["parsed_cv"] = {**st["parsed_cv"], **{k: v for k, v in resume.items() if not k.startswith("_")}}
+        st["review"] = {"changed": [k for k in resume if k in ("title", "skills")]}
         st["final_ranking_report"] = [{"id": "j1", "name": "Kế toán tổng hợp", "company": "X", "matched_skills": ["Excel"],
                                        "missing_skills": ["SAP"], "reason": "khớp", "hr_facts": {"job": "j1"},
                                        "job_skills": ["Excel", "SAP"]}]
@@ -108,6 +112,10 @@ def test_upload_passes_clamped_top_k_and_filters(client, monkeypatch):
                     data={"top_k": "99", "market": "vn", "lang": "", "max_age_days": "30"})
     assert r.status_code == 202 and r.json() == {"run_id": "abc123"}
     assert seen == {"fn": "My CV.PNG", "top_k": 10, "f": {"market": "vn", "max_age_days": 30}}
+    client.post("/api/runs", files={"file": PDF})  # mặc định: chỉ tin Việt Nam
+    assert seen["f"] == {"market": "vn"}
+    client.post("/api/runs", files={"file": PDF}, data={"market": "all"})  # cả LinkedIn khi người dùng chọn
+    assert seen["f"] == {}
 
 
 def test_upload_busy_returns_429(client):
@@ -170,6 +178,23 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     runs._runs.clear()
     again = client.get(f"/api/runs/{rid}").json()
     assert again["status"] == "done" and again["result"]["jobs"][0]["llm_explain"]["text"] == "explain ok"
+
+
+def test_batch(client, fake_agent):
+    from web import runs
+
+    assert client.post("/api/batches", files=[("files", ("a.txt", b"x", "text/plain"))]).status_code == 415
+    assert client.post("/api/batches", files=[("files", PDF)] * (runs.MAX_BATCH + 1)).status_code == 422
+    r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", b"img", "image/png"))])
+    assert r.status_code == 202
+    bid = r.json()["batch_id"]
+    t = time.time()
+    while (b := client.get(f"/api/batches/{bid}").json())["finished"] < 2 and time.time() - t < 5:
+        time.sleep(0.02)
+    assert b["total"] == 2 and [x["status"] for x in b["runs"]] == ["done", "done"], b
+    assert b["runs"][1]["filename"] == "b.png" and b["runs"][0]["jobs"][0]["name"] == "Kế toán tổng hợp"
+    assert client.get(f"/api/runs/{b['runs'][0]['id']}").json()["batch"] == bid  # mở chi tiết như lượt thường
+    assert client.get("/api/batches/nope").status_code == 404 and runs.get_batch("../x") is None
 
 
 def test_run_error_is_reported(client, monkeypatch):
@@ -295,4 +320,5 @@ def test_upload_passes_metadata_filters(client, monkeypatch):
     r = client.post("/api/runs", files={"file": PDF}, data={"employment_type": "contract", "work_mode": "remote",
                                                            "education": "bachelor", "has_salary": "true"})
     assert r.status_code == 202
-    assert seen["f"] == {"employment_type": "contract", "work_mode": "remote", "education": "bachelor", "has_salary": True}
+    assert seen["f"] == {"market": "vn", "employment_type": "contract", "work_mode": "remote", "education": "bachelor",
+                         "has_salary": True}

@@ -18,6 +18,7 @@ def client(monkeypatch, tmp_path):
     from web import runs
 
     monkeypatch.setattr(runs, "warm_up", lambda: None)          # không nạp model khi startup
+    monkeypatch.setattr(runs, "_prefetch", lambda run_id, ready: ready.set())  # không tìm job thật lúc chờ review
     monkeypatch.setattr(runs, "RUN_DIR", tmp_path / "web_runs")  # không đọc / ghi logs/ thật
     monkeypatch.setattr(runs, "UPLOAD_DIR", tmp_path / "web_uploads")
     monkeypatch.setattr(runs, "_runs", {})

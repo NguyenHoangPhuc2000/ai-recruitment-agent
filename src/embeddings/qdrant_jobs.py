@@ -426,6 +426,21 @@ def hybrid_search(query: str, k: int = 10, filters: Optional[Dict] = None, colle
     return cached("search", [query, k, filters, collection], lambda: _hybrid_search(query, k, filters, collection))
 
 
+def search_and_embed(query: str, k: int = 10, filters: Optional[Dict] = None, texts: List[str] = (),
+                     collection: str = COLLECTION) -> tuple:
+    """(hybrid_search, vector dense của `texts` như embedding.encode_documents) trong CÙNG một lời gọi service: máy thiếu
+    RAM nạp lại trọng số bge-m3 từ swap ~12–18 s MỖI lời gọi, dù chỉ vài cụm (đo 2026-10-27). vectors = None khi không
+    có RETRIEVAL_URL hoặc service cũ chưa biết trường "embed" -> người gọi tự encode như cũ."""
+    from retrieval_client import post, url
+
+    if not (texts and url()):
+        return hybrid_search(query, k, filters, collection), None
+    out = post("/search", {"query": query, "k": k, "filters": filters, "collection": collection, "embed": list(texts)})
+    if isinstance(out, list):
+        return out, None
+    return out["jobs"], np.asarray(out["vectors"], dtype=np.float32)
+
+
 def _hybrid_search(query: str, k: int, filters: Optional[Dict], collection: str) -> List[Dict]:
     from config import settings
 

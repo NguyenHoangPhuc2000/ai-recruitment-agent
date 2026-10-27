@@ -324,15 +324,16 @@ def store_phrase_vectors(rows: list, model: str) -> int:
         conn.close()
 
 
-def jobs_missing_skills(model: str, limit: int) -> list:
-    """Job chưa có kỹ năng của `model` (theo id tăng dần — chạy lại tiếp từ chỗ dừng)."""
+def jobs_missing_skills(model: str, limit: int, vn_only: bool = False) -> list:
+    """Job chưa có kỹ năng của `model` (theo id tăng dần — chạy lại tiếp từ chỗ dừng). vn_only: chỉ tin ITviec / VietnamWorks."""
     conn = get_db_connection()
     if not conn:
         return []
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT job_id, title, description FROM job_postings "
-                        "WHERE job_skills IS NULL OR job_skills_model IS DISTINCT FROM %s ORDER BY id LIMIT %s;",
+                        "WHERE (job_skills IS NULL OR job_skills_model IS DISTINCT FROM %s)"
+                        + (" AND source IN ('itviec', 'vietnamworks')" if vn_only else "") + " ORDER BY id LIMIT %s;",
                         (model, limit))
             return [{"job_id": str(r[0]), "title": r[1], "description": r[2]} for r in cur.fetchall()]
     finally:
