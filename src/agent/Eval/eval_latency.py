@@ -174,7 +174,8 @@ def write_md(s: dict, path: Path) -> None:
     warm = (f"sau khi đã nạp model; lượt nạp model: {s['cold_start_total']} s (không tính)" if s["cold_start_total"] is not None
             else "KHÔNG warm-up: lượt đầu gồm cả nạp model")
     lines = ["# Thời gian từng bước — Agent CV -> Job (trọn luồng)", "",
-             f"{s['n_warm']} lượt {warm} (nửa PDF, nửa ảnh OCR). LLM lõi: {', '.join(s['llm'])}. Đơn vị: giây.", "",
+             f"{s['n_warm']} lượt {warm} ({s['total_by_input']['pdf'].get('n', 0)} PDF, "
+             f"{s['total_by_input']['images'].get('n', 0)} ảnh OCR). LLM lõi: {', '.join(s['llm'])}. Đơn vị: giây.", "",
              "| Bước | n | p50 | p95 | mean | max |", "|---|---|---|---|---|---|"]
     lines += [row(n, st) for n, st in s["steps"].items()]
     lines += [row("**Tổng lượt**", s["total"]), row("  CV PDF", s["total_by_input"]["pdf"]),
@@ -202,6 +203,7 @@ def main():
     ap.add_argument("--out", default="latency", help="thư mục con trong results/ (đo lại sau khi đổi code)")
     ap.add_argument("--market", choices=("", "vn", "intl"), default="")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--pdf-only", action="store_true", help="chỉ CV PDF có chữ (không OCR): n CV từ cv_<offset>")
     ap.add_argument("--no-warmup", action="store_true", help="bỏ lượt nạp model: CV đầu tính cả thời gian nạp")
     args = ap.parse_args()
     global OUT
@@ -217,7 +219,8 @@ def main():
         from agent.workflow import build_job_recommendation_agent
 
         app = build_job_recommendation_agent()
-        cvs = pick_cvs(args.n, args.offset)
+        cvs = (sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset:args.offset + args.n] if args.pdf_only
+               else pick_cvs(args.n, args.offset))
         # lượt nạp model (torch, bge-m3, OCR, Ollama) chạy riêng, không vào p50/p95; dùng CV NGOÀI bộ đo
         # (offset 0: CV đầu bộ đo -> lượt đo đầu có sẵn cache kỹ năng job, nhanh bất thường)
         if not args.no_warmup:
