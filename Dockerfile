@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Service API Gateway / Frontend: web app + Agent CV -> Job (src/main.py), cổng 8000. KHÔNG cài torch: bge-m3 + Qdrant ở
+# Service API Gateway / Frontend: web app + Agent CV -> Job (src/main.py), cổng 8000. Torch chỉ bản CPU cho OCR: bge-m3 + Qdrant ở
 # service retrieval (Dockerfile.retrieval, RETRIEVAL_URL), crawl ở service ingestion (Dockerfile.ingestion), LLM ở
 # service llm (Dockerfile.llm hoặc Ollama trên host), Postgres + pgvector ở service db.
 #
@@ -30,6 +30,12 @@ RUN --mount=type=bind,source=docker/wheels,target=/wheels \
 
 # Stopwords cho nhánh keyword của search (sparse_search.py); thiếu thì code rơi về danh sách rút gọn -> kết quả lệch
 COPY docker/nltk_data /usr/share/nltk_data
+
+# EasyOCR + torch CPU cho CV scan tiếng Việt; chỉ import khi gặp CV đó nên không tốn RAM với CV khác. Model có sẵn trong image.
+COPY docker/requirements.ocr.lock /app/requirements.ocr.lock
+RUN --mount=type=bind,source=docker/wheels,target=/wheels \
+    pip install --no-index --no-deps --find-links /wheels -r /app/requirements.ocr.lock \
+    && mkdir -p /root/.EasyOCR/model && cp /wheels/easyocr/latin_g2.pth /root/.EasyOCR/model/
 
 COPY src ./src
 

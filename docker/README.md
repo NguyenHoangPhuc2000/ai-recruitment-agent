@@ -36,7 +36,13 @@ pip download torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 --e
 # phụ thuộc CUDA của torch có marker "Linux" nên pip trên Windows bỏ qua -> tải riêng
 pip download nvidia-cuda-nvrtc-cu12==12.4.127 nvidia-cuda-runtime-cu12==12.4.127 nvidia-cuda-cupti-cu12==12.4.127 nvidia-cudnn-cu12==9.1.0.70 nvidia-cublas-cu12==12.4.5.8 nvidia-cufft-cu12==11.2.1.3 nvidia-curand-cu12==10.3.5.147 nvidia-cusolver-cu12==11.6.1.9 nvidia-cusparse-cu12==12.3.1.170 nvidia-cusparselt-cu12==0.6.2 nvidia-nccl-cu12==2.21.5 nvidia-nvtx-cu12==12.4.127 nvidia-nvjitlink-cu12==12.4.127 triton==3.2.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple $P
 grep -v '^#' docker/requirements.lock > /tmp/lock.txt && pip download --no-deps -r /tmp/lock.txt $P
+# image app: EasyOCR + torch CPU (CV scan tiếng Việt) và model nhận dạng của nó
+pip download --no-deps -r docker/requirements.ocr.lock --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple $P
+curl -fsSL -o /tmp/latin_g2.zip https://github.com/JaidedAI/EasyOCR/releases/download/v1.3/latin_g2.zip && unzip -o /tmp/latin_g2.zip -d docker/wheels/easyocr
 ```
+
+Thư mục có cả `torch-2.6.0+cu124` lẫn `+cpu`: `Dockerfile.retrieval` ghi `torch==2.6.0` vẫn lấy bản CUDA vì pip chọn bản
+cao hơn (`cu124` > `cpu`). Không có `docker/wheels/easyocr/latin_g2.pth` thì build image app lỗi.
 
 `docker/requirements.lock` ghim toàn bộ cây phụ thuộc của `requirements.txt` theo phiên bản trong môi trường
 dev (Python 3.10). Mạng nhanh thì có thể bỏ thư mục wheels: sửa 2 lệnh `pip install` trong Dockerfile thành cài

@@ -56,7 +56,7 @@ jobs:
         if: matrix.wheels != 'none'
         with:
           python-version: "3.10"
-      # Dockerfile cài offline từ docker/wheels (không commit). api / ingestion không cài torch (Dockerfile lọc khỏi lock).
+      # Dockerfile cài offline từ docker/wheels (không commit). api / ingestion không cài torch từ lock chính (Dockerfile lọc).
       # retrieval dùng torch CUDA 12.4 như image build trên máy nhóm: bản CPU của torch 2.6 + transformers 5.19 lỗi ngay khi
       # import ("Cannot access accelerator device when none is available", đo 2026-10-17). Image ~10 GB -> dọn đĩa runner.
       - if: matrix.wheels == 'torch'
@@ -68,6 +68,12 @@ jobs:
         run: |
           grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors)==' docker/requirements.lock > /tmp/slim.lock
           pip download -d docker/wheels --no-deps --only-binary=:all: -r ${{ matrix.wheels == 'torch' && 'docker/requirements.lock' || '/tmp/slim.lock' }}
+      # app: EasyOCR + torch CPU cho CV scan tiếng Việt (ingestion không cần). Bản CPU chỉ lỗi khi đi cùng transformers, app không cài.
+      - if: matrix.service == 'app'
+        run: |
+          pip download -d docker/wheels --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r docker/requirements.ocr.lock
+          curl -fsSL -o /tmp/latin_g2.zip https://github.com/JaidedAI/EasyOCR/releases/download/v1.3/latin_g2.zip
+          unzip -o /tmp/latin_g2.zip -d docker/wheels/easyocr
       - id: img
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai-recruitment-agent" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
