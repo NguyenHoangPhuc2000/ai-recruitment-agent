@@ -177,6 +177,19 @@ def template_career(f: Dict) -> str:
 _YEARS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*\+?\s*năm")
 _SCORE_RE = re.compile(r"(?<![\d.,])0[.,]\d{2}(?!\d)")
 _LEVELS = ("Director", "Executive", "giám đốc")  # cấp cao LLM hay tự "hướng tới"; chỉ được nêu khi là cấp trong dữ kiện
+_LACK_RE = re.compile(r"(?:thiếu|chưa có|chưa đáp ứng|cần bổ sung)([^.!?]*)", re.I)
+
+
+def matched_called_missing(text: str, f: Dict) -> List[str]:
+    """Kỹ năng đã đáp ứng nhưng câu lại xếp vào phần còn thiếu ("thiếu Bachelor degree" khi CV có bằng)."""
+    bad = []
+    for clause in _LACK_RE.findall(text):
+        clause = clause.casefold()
+        for s in sorted(f.get("missing") or [], key=len, reverse=True):  # "Advanced Accounting" thiếu, "Accounting" đã có
+            clause = clause.replace(s.casefold(), " ")
+        bad += [s for s, _ in f.get("matched") or []
+                if re.search(rf"(?<!\w){re.escape(s.casefold())}(?!\w)", clause)]
+    return bad
 
 
 def check(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str] = ()) -> str:
@@ -192,6 +205,9 @@ def check(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str] = 
         return "số năm không khớp CV"  # số năm chỉ lấy từ parsers/experience.py, LLM không tự viết
     if _SCORE_RE.search(text):
         return "lộ điểm số kỹ thuật"
+    wrong = matched_called_missing(text, f)
+    if wrong:
+        return f"ghi đã đáp ứng thành còn thiếu: {', '.join(wrong[:3])}"
     rest = text.casefold()
     for t in sorted(allowed_terms(f), key=len, reverse=True):  # "Account Executive" là chức danh trong dữ kiện
         if len(t) > 9:

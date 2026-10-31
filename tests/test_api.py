@@ -179,6 +179,14 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     again = client.get(f"/api/runs/{rid}").json()
     assert again["status"] == "done" and again["result"]["jobs"][0]["llm_explain"]["text"] == "explain ok"
 
+    # Ollama lỗi tạm thời không dính cache; câu bị check() loại thì giữ
+    job = runs._load_for_update(rid)["result"]["jobs"][0]
+    job["llm_explain"] = {"text": "mẫu", "source": "template", "note": "LLM lỗi (ConnectionError)"}
+    assert client.post(f"/api/runs/{rid}/jobs/0/explain").json()["text"] == "explain ok"
+    job = runs._load_for_update(rid)["result"]["jobs"][0]
+    job["llm_explain"] = {"text": "mẫu", "source": "template", "note": "quá dài"}
+    assert client.post(f"/api/runs/{rid}/jobs/0/explain").json()["text"] == "mẫu"
+
 
 def test_batch(client, fake_agent):
     from web import runs

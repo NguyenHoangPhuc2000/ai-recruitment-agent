@@ -508,6 +508,7 @@ async function loadLLM(url, box, waitText) {
   }
   const res = await llmCache.get(url);
   if (!res) { box.hidden = true; llmCache.delete(url); return; }
+  if (res.source !== "llm") llmCache.delete(url); // câu mẫu: lần mở sau hỏi lại server, Ollama có thể đã lên
   text.textContent = res.text;
   src.textContent = res.source === "llm"
     ? `Mô hình ngôn ngữ viết từ các dữ kiện ở trên (${res.seconds} giây).`

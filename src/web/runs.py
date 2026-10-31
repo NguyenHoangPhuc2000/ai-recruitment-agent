@@ -399,6 +399,11 @@ def _extra_vocab(result: Dict[str, Any]) -> list:
     return out
 
 
+def _usable(gen: Optional[Dict[str, Any]]) -> bool:
+    # Ollama lỗi tạm thời không được dính vào lượt: lần mở sau gọi lại. Câu bị check() loại vẫn giữ (temperature 0, gọi lại vẫn thế)
+    return bool(gen) and not str(gen.get("note") or "").startswith("LLM lỗi")
+
+
 def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
     """{text, source, note, seconds} cho job thứ idx (0-based) của lượt; None nếu không có."""
     from agent.hr_reasoning import generate
@@ -409,10 +414,10 @@ def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
     jobs = (run.get("result") or run.get("partial") or {}).get("jobs") or []
     if not 0 <= idx < len(jobs) or not jobs[idx].get("hr_facts"):
         return None
-    if jobs[idx].get("llm_explain"):
+    if _usable(jobs[idx].get("llm_explain")):
         return jobs[idx]["llm_explain"]
     with _gen_lock:  # 1 lời gọi LLM mỗi lúc (GPU 4 GB)
-        if not jobs[idx].get("llm_explain"):
+        if not _usable(jobs[idx].get("llm_explain")):
             jobs[idx]["llm_explain"] = generate("explain", jobs[idx]["hr_facts"], _extra_vocab(run["result"]))
             _save(run)
     return jobs[idx]["llm_explain"]
@@ -427,10 +432,10 @@ def career_text(run_id: str) -> Optional[Dict[str, Any]]:
     career = (run.get("result") or {}).get("career") or {}
     if not career.get("facts"):
         return None
-    if career.get("llm_advice"):
+    if _usable(career.get("llm_advice")):
         return career["llm_advice"]
     with _gen_lock:
-        if not career.get("llm_advice"):
+        if not _usable(career.get("llm_advice")):
             career["llm_advice"] = generate("career", career["facts"], _extra_vocab(run["result"]))
             _save(run)
     return career["llm_advice"]

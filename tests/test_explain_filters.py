@@ -33,6 +33,18 @@ def test_text_evidence_paraphrase_degree_and_no_false_hits():
     assert text_evidence("Construction scheduling", cv) is None
 
 
+def test_hr_check_rejects_matched_skill_called_missing():
+    from agent.hr_reasoning import check
+
+    f = {"cv_title": "Staff Accountant", "cv_years": 19, "cv_skills": ["Excel"], "job_title": "Sale Accountant",
+         "matched": [["Bachelor degree", "CV ghi: CV có bằng Bachelor"], ["Accounting", "nguyên văn trong CV"]],
+         "missing": ["Advanced Accounting", "Sharp calculation"]}
+    assert check("Tuy nhiên, thiếu Bachelor degree và Sharp calculation.", f, "explain") \
+        == "ghi đã đáp ứng thành còn thiếu: Bachelor degree"
+    assert check("Bạn có Bachelor degree. Còn thiếu Sharp calculation.", f, "explain") == ""
+    assert check("Bạn có Accounting nhưng còn thiếu Advanced Accounting.", f, "explain") == ""  # tên chứa kỹ năng đã có
+
+
 def test_hr_check_rejects_invented_years_scores_and_levels():
     from agent.career import current_level
     from agent.hr_reasoning import check
