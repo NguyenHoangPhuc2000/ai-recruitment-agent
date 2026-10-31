@@ -5,8 +5,9 @@ Parse CV upload (PDF / DOCX / ảnh) thành JSON có cấu trúc — B3 trong so
 02-Modules/CV-OCR-baselines.md:
 
   1. Lấy text:  PDF/DOCX có text layer -> security/cv_guard.inspect_cv() (chỉ giữ chữ NHÌN THẤY, lọc chữ ẩn,
-                 gắn cờ prompt injection / nhồi keyword).
-                PDF scan / ảnh            -> PP-OCR (RapidOCR, rec tiếng Anh) — phần OCR tốt nhất của baseline B1.
+                 gắn cờ prompt injection / nhồi keyword). Text layer rác (cid) -> OCR; phần là ảnh trong PDF lai -> OCR thêm.
+                PDF scan / ảnh            -> PP-OCR (RapidOCR, rec tiếng Anh) — phần OCR tốt nhất của baseline B1;
+                                             CV tiếng Việt đọc lại từng dòng bằng EasyOCR để giữ dấu (baselines.py).
   2. Trích JSON: Local LLM (Ollama qwen2.5) với CV bọc trong <cv_data> + cảnh báo "dữ liệu không tin cậy".
                  LLM lỗi -> fallback rule-based (regex email/sđt, danh sách kỹ năng phổ biến).
 
@@ -24,7 +25,7 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
@@ -34,10 +35,14 @@ from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _KNOWN_SKILL
 # Model đọc CV = LLM lõi duy nhất CV2JOB_LLM (vd "cv2job-core", src/finetune/Modelfile.cv2job-core); mặc định như
 # JD parser (qwen2.5:3b). CV_PARSER_MODEL ghi đè riêng bước này (so sánh / admin đổi model).
 CV_PARSER_MODEL = os.getenv("CV_PARSER_MODEL") or os.getenv("CV2JOB_LLM") or LOCAL_LLM_MODEL
-from security.cv_guard import UNTRUSTED_NOTICE, inspect_cv, inspect_text, wrap_untrusted
+from security.cv_guard import UNTRUSTED_NOTICE, in_region, inspect_cv, inspect_text, wrap_untrusted
 
 MIN_TEXT_LAYER_CHARS = 200     # ít hơn -> coi là PDF scan, chuyển sang OCR
 MAX_CV_CHARS_FOR_LLM = 6000    # qwen2.5:3b, giữ prompt gọn
+GARBLED_RATIO = 0.05           # > 5% ký tự rác -> bỏ text layer, OCR
+MIN_PAGE_CHARS = 50            # trang ít chữ hơn -> OCR cả trang nếu trang có hình
+MIN_IMAGE_AREA = 0.08          # ảnh nhỏ hơn 8% trang (logo, icon, ảnh chân dung) không OCR
+MAX_CHARS_ON_IMAGE = 20        # nhiều chữ đè lên hơn -> ảnh nền, text layer đã đủ
 
 _PROMPT = """You extract information from a resume. {notice}
 
@@ -83,13 +88,71 @@ def ocr_pages(path: Path, max_pages: int = 3, dpi: int = 150) -> str:
     return "\n\n".join(_ocr_engine().text(p) for p in pages)
 
 
+def _garbled(text: str) -> bool:
+    """Text layer rác: font không có bảng mã Unicode, pdfplumber trả "(cid:12)" hoặc ký tự vùng riêng."""
+    import unicodedata
+
+    t = re.sub(r"\s", "", text)
+    bad = sum(len(m) for m in re.findall(r"\(cid:\d+\)", t))
+    bad += sum(c == "�" or unicodedata.category(c) in ("Co", "Cn") for c in t)
+    return bool(t) and bad / len(t) > GARBLED_RATIO
+
+
+def _regions_without_text(path: Path, max_pages: int = 3) -> List[Tuple[int, Tuple[float, float, float, float]]]:
+    """[(trang, bbox)] phần nội dung nằm ngoài text layer: ảnh lớn không có chữ đè lên (ảnh nền có chữ đè thì bỏ qua),
+    và cả trang gần như không có chữ mà vẫn có hình (trang scan / chữ chuyển thành path trong PDF lai).
+    shortcut: ảnh bị cắt thành nhiều mảnh nhỏ (< MIN_IMAGE_AREA mỗi mảnh) không được tính; gặp thật thì gộp mảnh liền kề."""
+    import pdfplumber
+
+    out = []
+    with pdfplumber.open(path) as pdf:
+        for i, page in enumerate(pdf.pages[:max_pages]):
+            if len(page.chars) < MIN_PAGE_CHARS:
+                if page.images or page.curves:
+                    out.append((i, page.bbox))
+                continue
+            px0, ptop, px1, pbottom = page.bbox
+            for im in page.images:
+                box = (max(im["x0"], px0), max(im["top"], ptop), min(im["x1"], px1), min(im["bottom"], pbottom))
+                if (box[2] - box[0]) * (box[3] - box[1]) < MIN_IMAGE_AREA * (px1 - px0) * (pbottom - ptop):
+                    continue
+                on_top = sum(in_region(c["x0"], c["top"], c["x1"], c["bottom"], box) for c in page.chars)
+                if on_top < MAX_CHARS_ON_IMAGE:
+                    out.append((i, box))
+    return out
+
+
+def _ocr_missing(path: Path, text: str, dpi: int = 150) -> str:
+    """OCR phần ngoài text layer, chỉ giữ dòng text layer chưa có. Không có vùng nào thì không tốn thời gian OCR."""
+    regions = _regions_without_text(path)
+    if not regions:
+        return ""
+    import pypdfium2 as pdfium
+
+    scale, folded, lines = dpi / 72, _fold(text), []
+    pdf = pdfium.PdfDocument(str(path))
+    try:
+        for i, box in regions:
+            crop = pdf[i].render(scale=scale).to_pil().convert("RGB").crop(tuple(int(v * scale) for v in box))
+            lines +=[l for l in _ocr_engine().text(crop).splitlines() if len(_fold(l)) >= 3 and not _in_text(l, folded)]
+    finally:
+        pdf.close()
+    return "\n".join(lines)
+
+
 def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) -> Dict[str, Any]:
     """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict).
     force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/controller.py)."""
     path = Path(path)
-    if path.suffix.lower() in (".pdf", ".docx", ".dotx") and not (force_ocr and path.suffix.lower() == ".pdf"):
+    is_pdf = path.suffix.lower() == ".pdf"
+    if path.suffix.lower() in (".pdf", ".docx", ".dotx") and not (force_ocr and is_pdf):
         rep = inspect_cv(str(path), jd_text)
-        if len(rep.clean_text.strip()) >= MIN_TEXT_LAYER_CHARS or path.suffix.lower() != ".pdf":
+        if not is_pdf:
+            return {"text": rep.clean_text, "source": "text_layer", "integrity": rep.to_dict()}
+        if len(rep.clean_text.strip()) >= MIN_TEXT_LAYER_CHARS and not _garbled(rep.clean_text):
+            extra = _ocr_missing(path, rep.clean_text)
+            if extra:
+                rep = inspect_cv(str(path), jd_text, extra_text=extra)
             return {"text": rep.clean_text, "source": "text_layer", "integrity": rep.to_dict()}
     text = ocr_pages(path)
     return {"text": text, "source": "ocr", "integrity": inspect_text(text, jd_text, source=str(path)).to_dict()}

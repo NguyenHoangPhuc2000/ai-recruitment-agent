@@ -93,6 +93,11 @@ def _device() -> str:
 # --------------------------------------------------------------------------
 # OCR (dùng chung cho B1 và cho cv_parser sau này)
 # --------------------------------------------------------------------------
+# Từ mục CV tiếng Việt khi model en đã làm mất dấu; cần >= 2 từ khác nhau mới coi là CV Việt
+_VI_MARKERS = re.compile(r"kinh nghiem|hoc van|ky nang|dai hoc|cao dang|cu nhan|cong ty|quan ly|ky su|nhan vien|"
+                         r"lam viec|muc tieu|so dien thoai|dia chi|chuyen vien|thuc tap|truong phong")
+
+
 class RapidOCREngine:
     """PP-OCR (det v4) + model nhận dạng TIẾNG ANH v3: model mặc định ch_PP-OCRv4 nuốt dấu cách trong
     tiếng Anh ("WilliamJohnson"), bản en giữ đúng khoảng trắng và nhanh hơn ~30%."""
@@ -104,6 +109,7 @@ class RapidOCREngine:
         from rapidocr_onnxruntime import RapidOCR
 
         self.engine = RapidOCR(rec_model_path=hf_hub_download(*self.EN_REC))
+        self.vi_reader = None
 
     def lines(self, image: Image.Image) -> List[Tuple[str, Tuple[float, float, float, float], float]]:
         """[(text, (x0,y0,x1,y1), score)] theo thứ tự đọc (trên->dưới, trái->phải)."""
@@ -129,8 +135,35 @@ class RapidOCREngine:
                 cx += w + (x1 - x0) / max(total, 1)
         return words, [[max(0, min(1000, v)) for v in b] for b in boxes]
 
+    def _vietnamese(self, image: Image.Image, lines: List) -> List:
+        """Đọc lại các dòng bằng EasyOCR "vi" (model en mất dấu, latin_PP-OCRv5 thiếu hầu hết chữ Việt).
+        Chỉ thay phần nhận dạng, box giữ của PP-OCR. Lỗi / chưa cài -> giữ bản không dấu, LLM vẫn đọc được."""
+        try:
+            if self.vi_reader is None:
+                import easyocr
+
+                self.vi_reader = easyocr.Reader(["vi"], gpu=False, detector=False, verbose=False)
+            W, H = image.size
+            pad = lambda v, hi: int(min(max(v, 0), hi))  # noqa: E731
+            boxes = [[pad(b[0] - 3, W), pad(b[2] + 3, W), pad(b[1] - 3, H), pad(b[3] + 3, H)] for _, b, _ in lines]
+            res = self.vi_reader.recognize(np.asarray(image), horizontal_list=boxes, free_list=[])
+            return [(t, (p[0][0], p[0][1], p[2][0], p[2][1]), float(s)) for p, t, s in res if t.strip()] or lines
+        except Exception as e:
+            print(f"[ocr][FALLBACK] EasyOCR lỗi ({type(e).__name__}: {e}) — giữ text không dấu")
+            return lines
+
     def text(self, image: Image.Image) -> str:
-        return "\n".join(t for t, _, _ in self.lines(image))
+        """Text theo thứ tự đọc: tách cột trước (ghép theo y sẽ xen dòng 2 cột), CV Việt thì đọc lại có dấu."""
+        from security.cv_guard import column_regions, in_region
+
+        lines = self.lines(image)
+        if len(set(_VI_MARKERS.findall(" ".join(t.lower() for t, _, _ in lines)))) >= 2:
+            lines = self._vietnamese(image, lines)
+        out = []
+        for r in column_regions([b for _, b, _ in lines], (0, 0, *image.size)):
+            part = [l for l in lines if in_region(*l[1], r)]
+            out += [t for t, _, _ in sorted(part, key=lambda l: (round(l[1][1] / 10), l[1][0]))]
+        return "\n".join(out)
 
 
 # --------------------------------------------------------------------------

@@ -13,7 +13,7 @@ Nguyen tac: KHONG tu dong loai ung vien. Moi CV nhan mot GuardReport gom
   sparse_text  - clean_text da cap so lan lap (dung cho BM25 / to_tsquery)
   risk_score, level, action, skills_weight, findings - de gan co / chuyen recruiter
 
-Phu thuoc: pdfplumber, python-docx (da co trong requirements.txt). Khong can them lib.
+Phu thuoc: pdfplumber (keo theo pypdfium2), python-docx, numpy (da co trong requirements.txt). Khong can them lib.
 
 Dung:
     from security.cv_guard import inspect_cv
@@ -32,6 +32,8 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
 
 # --------------------------------------------------------------------------
 # Cau hinh - cac nguong la DIEM KHOI DAU, nen hieu chinh lai tren tap CV that
@@ -54,6 +56,19 @@ class GuardConfig:
     min_skill_tokens: int = 15
     zero_width_flag: int = 5
     sparse_max_repeat: int = 4
+
+
+RENDER_SCALE = 2           # render trang de do tuong phan that (~144 dpi)
+VISIBLE_PIXELS = 0.10      # >= 10% diem anh trong o chu khac han mau chu = chu nhin thay duoc
+
+# Tach cot (ti le theo be ngang vung chu)
+Box = Tuple[float, float, float, float]  # x0, y0, x1, y1
+COL_BINS = 200
+COL_MIN_GAP = 0.015        # khoang trong nho hon = khoang cach tu thuong
+COL_MIN_WIDTH = 0.18       # moi cot rong it nhat 18% (cot ngay thang sat le phai khong phai cot noi dung)
+COL_MAX_CROSS = 0.25       # toi da 25% so dong duoc de len ranh cot (ten, tom tat tran 2 cot)
+COL_MIN_LINES = 4
+COL_MIN_RATIO = 0.2        # cot it dong < 20% cot kia: thuong la cot moc thoi gian, giu dong ngang de khong mat lien ket
 
 
 # --------------------------------------------------------------------------
@@ -126,8 +141,125 @@ def contrast_ratio(a, b) -> float:
 # --------------------------------------------------------------------------
 
 
-def _pdf_reasons(ch: Dict[str, Any], rects: List[Dict[str, Any]], bbox, median_size: float,
-                 cfg: GuardConfig) -> List[str]:
+def _group_lines(boxes: List[Box]) -> List[List[Box]]:
+    """Gom box (x0, y0, x1, y1) thanh dong, tren -> duoi."""
+    tol = 0.5 * statistics.median(b[3] - b[1] for b in boxes)
+    lines: List[List[Box]] = []
+    for b in sorted(boxes, key=lambda b: b[1]):
+        if lines and b[1] - lines[-1][0][1] <= tol:
+            lines[-1].append(b)
+        else:
+            lines.append([b])
+    return lines
+
+
+def _crosses(line: List[Box], x: float, min_gap: float) -> bool:
+    """Dong co chu de len x, hoac chu 2 ben sat nhau (khoang cach tu thuong, khong phai ranh cot)."""
+    if any(b[0] < x < b[2] for b in line):
+        return True
+    left = [b[2] for b in line if b[2] <= x]
+    right = [b[0] for b in line if b[0] >= x]
+    return bool(left and right) and min(right) - max(left) < min_gap
+
+
+def _find_gutter(lines: List[List[Box]]) -> Optional[float]:
+    """Toa do x cua ranh giua 2 cot, None neu la 1 cot. Nguong chu dong: nhan nham (tach cot ngay thang ben phai
+    dong chuc danh) hai hon bo sot (doc xen cot nhu truoc, LLM van doc duoc)."""
+    x0 = min(b[0] for l in lines for b in l)
+    x1 = max(b[2] for l in lines for b in l)
+    width = x1 - x0
+    if len(lines) < COL_MIN_LINES or width <= 0:
+        return None
+    min_gap = COL_MIN_GAP * width
+    bins = np.zeros(COL_BINS, dtype=int)  # moi vach: so dong de len vach do
+    for line in lines:
+        hit = np.zeros(COL_BINS, dtype=bool)
+        spans = sorted(line)
+        for i, b in enumerate(spans):
+            end = spans[i + 1][0] if i + 1 < len(spans) and spans[i + 1][0] - b[2] < min_gap else b[2]
+            hit[int((b[0] - x0) / width * (COL_BINS - 1)):int((end - x0) / width * (COL_BINS - 1)) + 1] = True
+        bins += hit
+
+    lo, hi = int(COL_MIN_WIDTH * COL_BINS), int((1 - COL_MIN_WIDTH) * COL_BINS)
+    best, best_key = None, None
+    i = lo
+    while i < hi:
+        if bins[i] > COL_MAX_CROSS * len(lines):
+            i += 1
+            continue
+        j = i
+        while j < hi and bins[j] <= COL_MAX_CROSS * len(lines):
+            j += 1
+        if (j - i) * width / COL_BINS >= min_gap:
+            low = bins[i:j].min()
+            at = np.flatnonzero(bins[i:j] == low) + i
+            x = x0 + float(at[len(at) // 2] + 0.5) / COL_BINS * width
+            sides = [l for l in lines if not _crosses(l, x, min_gap)]
+            n_left = sum(any(b[2] <= x for b in l) for l in sides)
+            n_right = sum(any(b[0] >= x for b in l) for l in sides)
+            ok = min(n_left, n_right) >= COL_MIN_LINES and min(n_left, n_right) >= COL_MIN_RATIO * max(n_left, n_right)
+            if ok and (best_key is None or (low, -(j - i)) < best_key):
+                best, best_key = x, (low, -(j - i))
+        i = j
+    return best
+
+
+def column_regions(boxes: List[Box], bbox: Box, depth: int = 1) -> List[Box]:
+    """Chia trang thanh cac vung theo thu tu doc: dai ngang (tieu de, dong tran 2 cot) giu nguyen vi tri,
+    giua cac dai thi het cot trai roi moi den cot phai. Dung chung cho text layer va OCR."""
+    if not boxes:
+        return [bbox]
+    lines = _group_lines(boxes)
+    x = _find_gutter(lines)
+    if x is None:
+        return [bbox]
+    width = max(b[2] for b in boxes) - min(b[0] for b in boxes)
+    min_gap = COL_MIN_GAP * width
+    bands: List[Tuple[bool, List[List[Box]]]] = []
+    for line in lines:
+        cross = _crosses(line, x, min_gap)
+        if bands and bands[-1][0] == cross:
+            bands[-1][1].append(line)
+        else:
+            bands.append((cross, [line]))
+
+    out: List[Box] = []
+    for i, (cross, band) in enumerate(bands):
+        y0 = bbox[1] if i == 0 else (max(b[3] for b in bands[i - 1][1][-1]) + min(b[1] for b in band[0])) / 2
+        y1 = bbox[3] if i == len(bands) - 1 else (max(b[3] for b in band[-1]) + min(b[1] for b in bands[i + 1][1][0])) / 2
+        if cross:
+            out.append((bbox[0], y0, bbox[2], y1))
+            continue
+        for sub in ((bbox[0], y0, x, y1), (x, y0, bbox[2], y1)):
+            inside = [b for l in band for b in l if sub[0] <= (b[0] + b[2]) / 2 < sub[2]]
+            out += column_regions(inside, sub, depth - 1) if depth > 0 else [sub]  # depth: CV 3 cot
+    return out
+
+
+def in_region(x0: float, y0: float, x1: float, y1: float, r: Box) -> bool:
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return r[0] <= cx < r[2] and r[1] <= cy < r[3]
+
+
+def _page_text(page) -> str:
+    """extract_text theo tung cot; pdfplumber doc ca dong ngang qua 2 cot neu de nguyen."""
+    words = page.extract_words()
+    regions = column_regions([(w["x0"], w["top"], w["x1"], w["bottom"]) for w in words], page.bbox)
+    if len(regions) == 1:
+        return page.extract_text() or ""
+    parts = [page.filter(lambda o, r=r: o.get("object_type") != "char" or
+                         in_region(o["x0"], o["top"], o["x1"], o["bottom"], r)).extract_text() for r in regions]
+    return "\n".join(p for p in parts if p)
+
+
+def _render_luminance(pdf_doc, index: int) -> np.ndarray:
+    """Do sang tung diem anh cua trang THAT SU hien thi: nen la rect, path hay anh deu nhu nhau."""
+    rgb = np.asarray(pdf_doc[index].render(scale=RENDER_SCALE).to_pil().convert("RGB"), dtype=np.float32) / 255
+    v = np.where(rgb <= 0.03928, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    return v @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+
+
+def _pdf_reasons(ch: Dict[str, Any], lum: np.ndarray, bbox, median_size: float, cfg: GuardConfig) -> List[str]:
     reasons: List[str] = []
     size = float(ch.get("size") or 0)
     if size < cfg.min_font_pt:
@@ -140,35 +272,36 @@ def _pdf_reasons(ch: Dict[str, Any], rects: List[Dict[str, Any]], bbox, median_s
     if x1 < px0 or x0 > px1 or bottom < ptop or top > pbottom:
         reasons.append("off_page")
 
-    cx, cy = (x0 + x1) / 2, (top + bottom) / 2
-    bg = (1.0, 1.0, 1.0)
-    for r in rects:  # rect ve sau nam tren
-        if r["x0"] <= cx <= r["x1"] and r["top"] <= cy <= r["bottom"]:
-            bg = r["_rgb"]
-    if contrast_ratio(_to_rgb(ch.get("non_stroking_color")), bg) < cfg.min_contrast:
-        reasons.append("low_contrast")
+    # Chu nhin thay duoc khi trong o cua no co du diem anh khac han mau chu (o co ca nen lan net chu).
+    # Chu trang tren nen trang: ca o trung mau chu -> an. Chu trang tren sidebar toi: phan lon o la nen toi -> thay.
+    sx, sy = lum.shape[1] / (px1 - px0), lum.shape[0] / (pbottom - ptop)
+    cell = lum[max(int((top - ptop) * sy), 0):max(int((bottom - ptop) * sy), 0),
+               max(int((x0 - px0) * sx), 0):max(int((x1 - px0) * sx), 0)]
+    if cell.size:
+        lc = _luminance(_to_rgb(ch.get("non_stroking_color")))
+        ratio = (np.maximum(cell, lc) + 0.05) / (np.minimum(cell, lc) + 0.05)
+        if (ratio >= cfg.min_contrast).mean() < VISIBLE_PIXELS:
+            reasons.append("low_contrast")
     return reasons
 
 
 def extract_pdf(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, Any]], float]:
     """Tra ve (visible_text, hidden_text, findings, hidden_char_ratio)."""
     import pdfplumber
+    import pypdfium2 as pdfium
 
     visible_pages: List[str] = []
     hidden_parts: List[str] = []
     findings: List[Dict[str, Any]] = []
     total_chars = hidden_chars = 0
 
+    rendered = pdfium.PdfDocument(path)
     with pdfplumber.open(path) as pdf:
         sizes = [float(c["size"]) for p in pdf.pages for c in p.chars if c.get("text", "").strip()]
         median_size = statistics.median(sizes) if sizes else 0.0
 
         for pno, page in enumerate(pdf.pages, 1):
-            rects = [
-                dict(r, _rgb=_to_rgb(r.get("non_stroking_color")))
-                for r in page.rects
-                if r.get("fill") and r.get("non_stroking_color") is not None
-            ]
+            lum = _render_luminance(rendered, pno - 1) if page.chars else None
             bbox = page.bbox
             flagged: Dict[Tuple[float, float, str], List[str]] = {}
             per_reason: Counter = Counter()
@@ -177,7 +310,7 @@ def extract_pdf(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, A
                 if not ch.get("text", "").strip():
                     continue
                 total_chars += 1
-                reasons = _pdf_reasons(ch, rects, bbox, median_size, cfg)
+                reasons = _pdf_reasons(ch, lum, bbox, median_size, cfg)
                 if reasons:
                     flagged[(round(ch["x0"], 2), round(ch["top"], 2), ch["text"])] = reasons
                     hidden_chars += 1
@@ -187,41 +320,70 @@ def extract_pdf(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, A
                 return o.get("object_type") == "char" and (
                     (round(o["x0"], 2), round(o["top"], 2), o["text"]) in _f)
 
-            visible_pages.append(page.filter(lambda o: not is_bad(o)).extract_text() or "")
+            visible_pages.append(_page_text(page.filter(lambda o: not is_bad(o))))
             if flagged:
                 hid = page.filter(lambda o: is_bad(o)).extract_text() or ""
                 hidden_parts.append(hid)
                 for reason, n in per_reason.items():
                     findings.append({"type": "hidden_text", "reason": reason, "page": pno,
                                      "chars": n, "sample": hid[:80]})
+    rendered.close()
 
     ratio = hidden_chars / total_chars if total_chars else 0.0
     return "\n".join(visible_pages), "\n".join(hidden_parts), findings, ratio
 
 
 _WHITE_THEMES = {"BACKGROUND_1", "LIGHT_1"}
+_WHITE = (1.0, 1.0, 1.0)
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_WPS = "{http://schemas.microsoft.com/office/word/2010/wordprocessingShape}"
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
 def _iter_docx_paragraphs(doc):
-    seen = set()
-    for p in doc.paragraphs:
-        yield p
-    for t in doc.tables:
-        for row in t.rows:
-            for cell in row.cells:
-                if id(cell._tc) in seen:
-                    continue
-                seen.add(id(cell._tc))
-                for p in cell.paragraphs:
-                    yield p
+    """Moi w:p theo dung thu tu tai lieu: trong bang, text box, content control deu co. Word luu text box 2 lan
+    (mc:Choice va ban VML mc:Fallback) -> bo Fallback de khong lap chu."""
+    heads, feet = [], []
     for s in doc.sections:
-        for part in (s.header, s.footer):
-            for p in part.paragraphs:
+        for roots, part in ((heads, s.header), (heads, s.first_page_header), (feet, s.footer), (feet, s.first_page_footer)):
+            if part._element not in roots:  # section sau mac dinh dung lai header section truoc
+                roots.append(part._element)
+    for root in heads + [doc.element.body] + feet:
+        for p in root.iter(f"{_W}p"):
+            if not any(a.tag == _MC_FALLBACK for a in p.iterancestors()):
                 yield p
+
+
+def _docx_background(r) -> Optional[Tuple[float, float, float]]:
+    """Mau nen cua run (shading run / doan / o bang, nen text box). None = mau theo theme, khong rut ra duoc.
+    shortcut: khong xet nen trang (w:background) va nen bang dat trong table style, gap CV loai do thi moi can them."""
+    def _rgb(val):
+        return tuple(int(val[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+    for el in [r, *r.iterancestors()]:
+        for prop in ("rPr", "pPr", "tcPr"):
+            shd = el.find(f"{_W}{prop}/{_W}shd")
+            if shd is None:
+                continue
+            theme = shd.get(f"{_W}themeFill")
+            if theme:
+                return _WHITE if theme.lower() in ("background1", "light1") else None
+            fill = shd.get(f"{_W}fill")
+            if fill and fill.lower() != "auto":
+                return _rgb(fill)
+        solid = el.find(f"{_WPS}spPr/{_A}solidFill")
+        if solid is not None:
+            srgb, scheme = solid.find(f"{_A}srgbClr"), solid.find(f"{_A}schemeClr")
+            if srgb is not None:
+                return _rgb(srgb.get("val"))
+            return _WHITE if scheme is not None and scheme.get("val") in ("bg1", "lt1") else None
+    return _WHITE
 
 
 def extract_docx(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, Any]], float]:
     import docx
+    from docx.text.run import Run
 
     doc = docx.Document(path)
     visible_lines: List[str] = []
@@ -231,7 +393,12 @@ def extract_docx(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, 
 
     for p in _iter_docx_paragraphs(doc):
         vis = []
-        for run in p.runs:
+        # p.iter thay p.runs: p.runs bo sot chu trong w:hyperlink (email, link). Run cua text box long ben trong
+        # thuoc doan cua text box, doan do tu duoc duyet.
+        for r in p.iter(f"{_W}r"):
+            if next(r.iterancestors(f"{_W}p")) is not p or any(a.tag == _MC_FALLBACK for a in r.iterancestors()):
+                continue
+            run = Run(r, None)
             txt = run.text
             if not txt.strip():
                 vis.append(txt)
@@ -245,10 +412,11 @@ def extract_docx(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, 
             try:
                 if f.color is not None and f.color.type is not None:
                     rgb = f.color.rgb
-                    if rgb is not None:
-                        if contrast_ratio(tuple(int(x) / 255 for x in rgb), (1, 1, 1)) < cfg.min_contrast:
-                            reasons.append("low_contrast")
-                    elif f.color.theme_color is not None and f.color.theme_color.name in _WHITE_THEMES:
+                    color = (tuple(int(x) / 255 for x in rgb) if rgb is not None else
+                             _WHITE if f.color.theme_color is not None and f.color.theme_color.name in _WHITE_THEMES
+                             else None)
+                    bg = _docx_background(r)
+                    if color is not None and bg is not None and contrast_ratio(color, bg) < cfg.min_contrast:
                         reasons.append("low_contrast")
             except Exception:
                 pass
@@ -455,7 +623,8 @@ def _finalize(source: str, visible: str, hidden: str, findings: List[Dict[str, A
     )
 
 
-def inspect_cv(path: str, jd_text: str = "", cfg: Optional[GuardConfig] = None) -> GuardReport:
+def inspect_cv(path: str, jd_text: str = "", cfg: Optional[GuardConfig] = None, extra_text: str = "") -> GuardReport:
+    """extra_text: chu OCR tu phan anh trong PDF, cung qua lop ngon ngu (injection dat trong anh)."""
     cfg = cfg or GuardConfig()
     ext = Path(path).suffix.lower()
     if ext == ".pdf":
@@ -464,6 +633,8 @@ def inspect_cv(path: str, jd_text: str = "", cfg: Optional[GuardConfig] = None) 
         vis, hid, findings, ratio = extract_docx(path, cfg)
     else:
         vis, hid, findings, ratio = Path(path).read_text(encoding="utf-8", errors="ignore"), "", [], 0.0
+    if extra_text:
+        vis = f"{vis}\n\n{extra_text}"
     return _finalize(path, vis, hid, findings, ratio, jd_text, cfg)
 
 
