@@ -63,6 +63,8 @@ let shownJobs = null;  // id lượt đã hiện danh sách việc (từ partial
 function follow(runId) {
   clearInterval(pollTimer);
   shownJobs = null;
+  $("results-title").textContent = "Đang xử lý CV";
+  $("waiting").hidden = false;
   $("batch").hidden = true;
   $("empty").hidden = true;
   $("jobs").hidden = true;
@@ -90,16 +92,30 @@ function follow(runId) {
 
 function renderProgress(run) {
   const list = $("progress");
+  // Thanh theo tỉ lệ số giây máy chạy; bước người dùng sửa hồ sơ không tính vào thang đo
+  const machine = (s) => s.node !== "review_profile" && s.seconds >= 0.05;
+  const longest = Math.max(...run.steps.filter(machine).map((s) => s.seconds), 0.1);
+  const total = run.steps.filter(machine).reduce((a, s) => a + s.seconds, 0);
+  $("progress-total").hidden = run.status !== "done";
+  $("progress-total").textContent = `Máy chạy tổng ${vn(total.toFixed(1))} giây`;
   list.replaceChildren(...run.steps.map((s) => {
     const li = document.createElement("li");
-    li.className = s.status;
+    // Lượt đã xong mà bước vẫn "running" nghĩa là graph bỏ qua bước đó (VD không có job để xếp hạng)
+    const status = run.status === "done" && s.status === "running" ? "pending" : s.status;
+    li.className = status;
     const label = document.createElement("span");
     label.textContent = s.label;
     const t = document.createElement("span");
     t.className = "t";
-    t.textContent = s.seconds != null ? `${vn(s.seconds)} giây`
-      : (s.status === "running" ? "đang chạy" : s.status === "waiting" ? "đang chờ bạn" : "");
+    t.textContent = s.seconds >= 0.05 ? `${vn(s.seconds)} giây`
+      : s.seconds != null ? (s.node === "review_profile" ? "" : "dưới 0,1 giây")
+      : (status === "running" ? "đang chạy" : status === "waiting" ? "đang chờ bạn" : "");
     li.append(label, t);
+    if (machine(s)) {
+      const bar = Object.assign(document.createElement("span"), { className: "bar" });
+      bar.style.setProperty("--w", `${(100 * s.seconds / longest).toFixed(1)}%`);
+      li.append(bar);
+    }
     return li;
   }));
   if (run.status === "running" || run.status === "queued" || run.status === "review") {
@@ -110,8 +126,8 @@ function renderProgress(run) {
       list.after(note);
     }
     note.textContent = run.status === "review"
-      ? "Hệ thống đã đọc xong CV. Kiểm tra hồ sơ ở cột bên trái rồi bấm “Tìm việc với hồ sơ này”."
-      : "Lần đầu mất vài phút vì phải nạp các mô hình. Có thể để trang mở và quay lại sau, kết quả giữ theo đường dẫn trên thanh địa chỉ.";
+      ? "Đã đọc xong CV. Kiểm tra hồ sơ rồi bấm “Tìm việc với hồ sơ này”."
+      : "Lần đầu mất vài phút để nạp mô hình. Có thể quay lại sau, kết quả giữ theo đường dẫn trên thanh địa chỉ.";
   }
 }
 
@@ -226,7 +242,8 @@ function renderSkillChips() {
         li.append(fix);
       }
     }
-    const x = Object.assign(document.createElement("button"), { type: "button", className: "rm", textContent: "×" });
+    const x = Object.assign(document.createElement("button"), { type: "button", className: "rm",
+      innerHTML: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>' });
     x.setAttribute("aria-label", `Xoá kỹ năng ${s}`);
     x.addEventListener("click", () => { skills.splice(i, 1); renderSkillChips(); loadRelated(); $("r-new-skill").focus(); });
     li.append(x);
@@ -287,12 +304,14 @@ async function loadRelated() {
 function renderReview(run) {
   if (reviewRun === run.id) return;
   reviewRun = run.id;
+  $("results-title").textContent = "Kiểm tra hồ sơ đọc được";
+  $("waiting").hidden = true;
   submit.disabled = !fileInput.files[0];
   submit.textContent = "Tìm việc phù hợp";
   const p = run.profile, cv = p.cv;
   $("review").hidden = false;
   $("cv").hidden = true;
-  $("review-src").textContent = `Đã đọc ${CV_SOURCE[p.cv_meta.source] || "CV"}${cv.name ? ` của ${cv.name}` : ""}.`
+  $("review-src").textContent = `Cách đọc: ${CV_SOURCE[p.cv_meta.source] || "không rõ"}${cv.name ? `, CV của ${cv.name}` : ""}.`
     + (p.integrity.level && p.integrity.level !== "clean" ? " CV có dấu hiệu bất thường, kết quả cần người duyệt." : "");
   $("r-title").value = cv.title || "";
   $("r-years").value = cv.years_experience ?? "";
@@ -344,7 +363,8 @@ $("review").addEventListener("submit", async (e) => {
 const FIELD_VN = { title: "chức danh", years_experience: "số năm kinh nghiệm", education: "học vấn", skills: "kỹ năng" };
 
 function showError(msg) {
-  $("progress").hidden = true;
+  $("results-title").textContent = "Chưa xử lý xong";
+  $("waiting").hidden = true;
   document.querySelector(".progress-note")?.remove();
   $("run-error").textContent = msg;
   $("run-error").hidden = false;
@@ -354,8 +374,9 @@ function showError(msg) {
 
 function renderResult(run, partial = false) {
   const r = run.result;
+  $("waiting").hidden = true;
+  $("results-title").textContent = r.jobs.length ? `${r.jobs.length} việc hợp nhất với CV này` : "Không tìm thấy việc nào";
   if (!partial) {
-    $("progress").hidden = true;
     document.querySelector(".progress-note")?.remove();
     submit.disabled = !fileInput.files[0];
     submit.textContent = "Tìm việc phù hợp";
@@ -366,7 +387,7 @@ function renderResult(run, partial = false) {
     // Hồ sơ
     $("cv").hidden = false;
     $("cv-name").textContent = r.cv.name || "Chưa đọc được tên";
-    $("cv-title").textContent = r.cv.title || "";
+    $("cv-title").textContent = r.cv.title && key(r.cv.title) !== key(r.cv.name || "") ? r.cv.title : "";
     $("cv-years").textContent = r.cv.years_experience != null
       ? `${r.cv.years_experience} năm, ${YEARS_SOURCE[r.cv_meta.years_source] || "ước lượng"}`
       : "Chưa xác định được";
@@ -390,7 +411,7 @@ function renderResult(run, partial = false) {
       node.querySelector(".rank").textContent = i + 1;
       node.querySelector(".job-title").textContent = job.name;
       node.querySelector(".company").textContent = job.company || "";
-      node.querySelector(".level").textContent = (job.experience_level ? `Cấp độ: ${job.experience_level}` : "")
+      node.querySelector(".level").textContent = (job.experience_level || "")
         + (job.n_similar ? ` · +${job.n_similar} tin tương tự đã gộp` : "");
       const met = job.matched_skills || [], missing = job.missing_skills || [], total = met.length + missing.length;
       const strip = node.querySelector(".strip");
@@ -403,7 +424,9 @@ function renderResult(run, partial = false) {
         c.style.setProperty("--j", i);
         strip.append(c);
       });
-      node.querySelector(".fit-text").textContent = total ? `Đáp ứng ${met.length}/${total} yêu cầu` : "Chưa trích được yêu cầu của tin này";
+      const fitText = node.querySelector(".fit-text");
+      fitText.textContent = total ? `${met.length}/${total}` : "Chưa trích được";
+      fitText.classList.toggle("none", !total);
       const why = Object.fromEntries((job.match_evidence || []).map(([s, e]) => [s, e]));
       node.querySelector(".ev-met").replaceChildren(...(met.length ? met : ["Chưa có yêu cầu nào khớp"]).map((s) => {
         const li = document.createElement("li");
@@ -432,7 +455,7 @@ function renderResult(run, partial = false) {
       });
       return node;
     }));
-    list.hidden = false;
+    list.hidden = !r.jobs.length;
     list.classList.remove("reveal");
     void list.offsetWidth;
     list.classList.add("reveal");
@@ -453,7 +476,7 @@ function renderResult(run, partial = false) {
                  F.work_mode ? (MODE_VN[F.work_mode] || F.work_mode) : "",
                  F.education ? `không đòi bằng cao hơn ${EDU_VN[F.education] || F.education}` : "",
                  F.has_salary ? "có ghi lương" : ""].filter(Boolean);
-  $("run-meta").textContent = (fdesc.length ? `Bộ lọc: ${fdesc.join(", ")}. ` : "") + `Xử lý trong ${vn(run.seconds)} giây, mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
+  $("run-meta").textContent = (fdesc.length ? `Bộ lọc: ${fdesc.join(", ")}. ` : "") + `Mô hình ngôn ngữ dùng ${nTok.toLocaleString("vi-VN")} token. `
     + "Mọi mô hình chạy trên máy này, CV không được gửi ra ngoài và file tải lên đã xoá sau khi đọc.";
   $("run-meta").hidden = false;
   $("results").focus();
@@ -488,7 +511,7 @@ async function loadLLM(url, box, waitText) {
   text.textContent = res.text;
   src.textContent = res.source === "llm"
     ? `Mô hình ngôn ngữ viết từ các dữ kiện ở trên (${res.seconds} giây).`
-    : `Câu mẫu dựng từ dữ kiện${res.note ? ` (${res.note})` : ""}.`;
+    : "Câu mẫu dựng từ dữ kiện, chưa qua mô hình ngôn ngữ.";
 }
 
 // Quyết định của agent (agent/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích
@@ -504,7 +527,7 @@ function renderDecisions(r) {
   $("agent-warn").textContent = weak
     ? "Hồ sơ có ít thông tin nên các việc dưới đây chỉ khớp ở mức thấp. Hãy bổ sung chức danh và kỹ năng rồi tìm lại để có kết quả tốt hơn."
     : "";
-  $("agent-sum").textContent = `Agent đã tự điều chỉnh ${ds.length} lần trong lượt này`;
+  $("agent-sum").textContent = `Tự điều chỉnh ${ds.length} lần trong lượt này`;
   $("agent-list").replaceChildren(...ds.map((d) => Object.assign(document.createElement("li"),
     { textContent: `${ACTION_VN[d.action] || d.action}: ${d.reason}` })));
 }
@@ -589,7 +612,7 @@ async function submitBatch() {
 const STATUS_VN = { queued: "Đang chờ", running: "Đang chạy", done: "Xong", error: "Lỗi" };
 function followBatch(batchId) {
   clearInterval(pollTimer);
-  for (const id of ["empty", "jobs", "career", "agent-notes", "review", "cv", "run-error", "run-meta", "progress"]) $(id).hidden = true;
+  for (const id of ["empty", "waiting", "jobs", "career", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
   $("results-title").textContent = "Kết quả theo lô";
   $("batch").hidden = false;
   const poll = async () => {
