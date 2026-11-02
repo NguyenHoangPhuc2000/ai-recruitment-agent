@@ -238,8 +238,62 @@ def generate(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: Optiona
     except Exception as e:
         return {"text": fallback, "source": "template", "note": f"LLM lỗi ({type(e).__name__})",
                 "seconds": round(time.perf_counter() - t0, 1)}
+    return _finish(text, f, task, extra_vocab, model, fallback, t0)
+
+
+def _finish(text: Optional[str], f: Dict, task: str, extra_vocab: Iterable[str], model: str, fallback: str,
+            t0: float) -> Dict:
+    import time
+
     text = " ".join(dict.fromkeys(re.split(r"(?<=[.!?])\s+", text))) if text else text  # bỏ câu lặp nguyên văn
     why = check(text, f, task, extra_vocab)
     if why:
         return {"text": fallback, "source": "template", "note": why, "seconds": round(time.perf_counter() - t0, 1)}
     return {"text": text, "source": "llm", "note": model, "seconds": round(time.perf_counter() - t0, 1)}
+
+
+def _partial_text(raw: str, key: str) -> str:
+    """Giá trị của `key` trong JSON đang sinh dở (chưa đóng ngoặc) -> phần chữ đã có."""
+    m = re.search(rf'"{key}"\s*:\s*"((?:[^"\\]|\\.)*)', raw)
+    if not m:
+        return ""
+    s = m.group(1)
+    if s.endswith("\\") and not s.endswith("\\\\"):
+        s = s[:-1]  # dấu \ cuối chưa đủ cặp
+    try:
+        return json.loads(f'"{s}"')
+    except ValueError:  # \uXXXX chưa đủ ký tự
+        return ""
+
+
+def generate_stream(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: Optional[str] = None):
+    """Như generate() nhưng yield {"text": phần đã viết} khi LLM đang sinh, rồi {"final": kết quả của generate()}.
+    Câu vi phạm check() vẫn bị thay bằng câu mẫu ở sự kiện cuối, nên chữ hiện dở có thể đổi."""
+    import time
+
+    model = model if model is not None else HR_MODEL
+    fallback = template_explain(f) if task == "explain" else template_career(f)
+    if not model:
+        yield {"final": {"text": fallback, "source": "template", "note": "chưa bật LLM viết (CV2JOB_HR_LLM)", "seconds": 0.0}}
+        return
+    from agent.explain import _TIMEOUT
+    from llm_client import generate_stream as stream
+    from parsers.jd_parser import _extract_json
+
+    payload = {"model": model, "prompt": render_explain(f) if task == "explain" else render_career(f), "format": "json",
+               "options": {"temperature": 0, "num_ctx": 4096}}
+    if model.startswith("qwen3"):
+        payload["think"] = False
+    key, raw, shown, t0 = "summary" if task == "explain" else "advice", "", "", time.perf_counter()
+    try:
+        for piece in stream(payload, _TIMEOUT):
+            raw += piece
+            if (cur := _partial_text(raw, key)) != shown:
+                shown = cur
+                yield {"text": shown}
+        text = str(_extract_json(raw).get(key) or "").strip() or None
+    except Exception as e:
+        yield {"final": {"text": fallback, "source": "template", "note": f"LLM lỗi ({type(e).__name__})",
+                         "seconds": round(time.perf_counter() - t0, 1)}}
+        return
+    yield {"final": _finish(text, f, task, extra_vocab, model, fallback, t0)}

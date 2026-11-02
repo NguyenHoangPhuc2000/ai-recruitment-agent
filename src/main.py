@@ -25,13 +25,14 @@ CHẠY (từ src/):  python main.py      -> http://localhost:8000
 Cần Postgres cv_matching (job_postings) + Ollama (qwen2.5:3b) như Agent.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
@@ -172,6 +173,29 @@ def run_career_advice(run_id: str):
     if res is None:
         raise HTTPException(404, "Lượt này chưa có dữ kiện tư vấn.")
     return res
+
+
+def _sse(events):
+    """Mỗi sự kiện {"text"} / {"final"} thành một dòng SSE; web đọc bằng fetch (EventSource không POST được)."""
+    return StreamingResponse((f"data: {json.dumps(ev, ensure_ascii=False)}\n\n" for ev in events),
+                             media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/runs/{run_id}/jobs/{idx}/explain/stream")
+def explain_run_job_stream(run_id: str, idx: int):
+    """Như /explain nhưng gửi chữ dần khi LLM đang viết; sự kiện cuối {"final"} là kết quả đã qua kiểm."""
+    events = runs.explain_job_stream(run_id, idx)
+    if events is None:
+        raise HTTPException(404, "Không có job này trong lượt đã xong.")
+    return _sse(events)
+
+
+@app.post("/api/runs/{run_id}/career-advice/stream")
+def run_career_advice_stream(run_id: str):
+    events = runs.career_stream(run_id)
+    if events is None:
+        raise HTTPException(404, "Lượt này chưa có dữ kiện tư vấn.")
+    return _sse(events)
 
 
 class ProfileEdits(BaseModel):

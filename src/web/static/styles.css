@@ -179,6 +179,15 @@ summary { cursor: pointer; }
   color: var(--ink-2);
   border-bottom: 1px solid var(--rule);
 }
+/* Khung chờ kết quả: cùng hình dáng một hàng việc (số, tên, công ty, dải ô) nhưng để trống, không chuyển động */
+.wait-rows li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 16px; }
+.wait-rows b { font: inherit; }
+.wait-rows .bars { display: grid; gap: 9px; }
+.wait-rows .bars i { display: block; height: 14px; background: var(--rule); }
+.wait-rows .bars i:first-child { width: 62%; height: 18px; }
+.wait-rows .bars i:last-child { width: 38%; }
+.wait-rows .cell { border-color: var(--rule); }
+@media (max-width: 520px) { .wait-rows .strip { display: none; } .wait-rows li { grid-template-columns: 48px minmax(0, 1fr); } }
 
 /* ---------- Dải yêu cầu: yếu tố nhận diện của trang ---------- */
 .strip { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }

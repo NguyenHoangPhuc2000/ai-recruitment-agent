@@ -498,13 +498,32 @@ function fitStrip(met, missing) {
 
 // Giải thích / tư vấn do LLM lõi viết THEO YÊU CẦU từ dữ kiện đã kiểm (agent/hr_reasoning.py); sai -> câu mẫu.
 const llmCache = new Map();
+// Đọc SSE từ `${url}/stream`: sự kiện {text} hiện chữ dần, {final} là kết quả đã qua kiểm (có thể khác chữ đã hiện)
+async function streamLLM(url, onText) {
+  const r = await fetch(`${url}/stream`, { method: "POST" });
+  if (!r.ok) return null;
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", final = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return final;
+    buf += dec.decode(value, { stream: true });
+    const parts = buf.split("\n\n");
+    buf = parts.pop();
+    for (const p of parts) {
+      const ev = JSON.parse(p.replace(/^data: /, ""));
+      if (ev.final) final = ev.final; else onText(ev.text);
+    }
+  }
+}
+
 async function loadLLM(url, box, waitText) {
   if (!box) return;
   const text = box.querySelector(".llm-text"), src = box.querySelector(".llm-src");
   box.hidden = false;
   if (!llmCache.has(url)) {
     text.textContent = waitText; src.textContent = "";
-    llmCache.set(url, fetch(url, { method: "POST" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    llmCache.set(url, streamLLM(url, (t) => { text.textContent = t; }).catch(() => null));
   }
   const res = await llmCache.get(url);
   if (!res) { box.hidden = true; llmCache.delete(url); return; }

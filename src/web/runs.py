@@ -423,6 +423,42 @@ def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
     return jobs[idx]["llm_explain"]
 
 
+def _stream_cached(run: Dict[str, Any], holder: Dict[str, Any], facts: Dict[str, Any], out_key: str, task: str):
+    """Sự kiện {"text"} rồi {"final"}; đã có bản dùng được trong cache thì chỉ trả {"final"}."""
+    from agent.hr_reasoning import generate_stream
+
+    with _gen_lock:  # 1 lời gọi LLM mỗi lúc (GPU 4 GB); khoá giữ suốt lúc stream
+        if not _usable(holder.get(out_key)):
+            for ev in generate_stream(task, facts, _extra_vocab(run.get("result") or run.get("partial") or {})):
+                if "final" in ev:
+                    holder[out_key] = ev["final"]
+                    _save(run)
+                else:
+                    yield ev
+        yield {"final": holder[out_key]}
+
+
+def explain_job_stream(run_id: str, idx: int):
+    """Như explain_job_text nhưng trả generator sự kiện; None nếu không có job này."""
+    run = _load_for_update(run_id)
+    if not run or run.get("status") not in ("done", "running"):
+        return None
+    jobs = (run.get("result") or run.get("partial") or {}).get("jobs") or []
+    if not 0 <= idx < len(jobs) or not jobs[idx].get("hr_facts"):
+        return None
+    return _stream_cached(run, jobs[idx], jobs[idx]["hr_facts"], "llm_explain", "explain")
+
+
+def career_stream(run_id: str):
+    run = _load_for_update(run_id)
+    if not run or run.get("status") != "done":
+        return None
+    career = (run.get("result") or {}).get("career") or {}
+    if not career.get("facts"):
+        return None
+    return _stream_cached(run, career, career["facts"], "llm_advice", "career")
+
+
 def career_text(run_id: str) -> Optional[Dict[str, Any]]:
     from agent.hr_reasoning import generate
 
