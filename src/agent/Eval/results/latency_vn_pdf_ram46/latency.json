@@ -1,0 +1,148 @@
+{
+  "llm": [
+    "cv2job-core"
+  ],
+  "n_warm": 10,
+  "total": {
+    "n": 10,
+    "p50": 7.11,
+    "p95": 10.56,
+    "mean": 7.68,
+    "max": 11.93
+  },
+  "total_by_input": {
+    "pdf": {
+      "n": 10,
+      "p50": 7.11,
+      "p95": 10.56,
+      "mean": 7.68,
+      "max": 11.93
+    },
+    "images": {
+      "n": 0
+    }
+  },
+  "steps": {
+    "parse_cv": {
+      "n": 10,
+      "p50": 2.17,
+      "p95": 2.41,
+      "mean": 2.18,
+      "max": 2.44
+    },
+    "review_profile": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    },
+    "record_feedback": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    },
+    "retrieve_jobs": {
+      "n": 10,
+      "p50": 4.47,
+      "p95": 7.68,
+      "mean": 4.98,
+      "max": 9.02
+    },
+    "rank_jobs": {
+      "n": 10,
+      "p50": 0.17,
+      "p95": 0.25,
+      "mean": 0.19,
+      "max": 0.27
+    },
+    "explain_jobs": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    },
+    "verify_explanations": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.01,
+      "mean": 0.0,
+      "max": 0.01
+    },
+    "career_advice": {
+      "n": 10,
+      "p50": 0.28,
+      "p95": 0.41,
+      "mean": 0.29,
+      "max": 0.46
+    },
+    "log_to_db": {
+      "n": 10,
+      "p50": 0.04,
+      "p95": 0.08,
+      "mean": 0.04,
+      "max": 0.1
+    },
+    "adjust_retrieval": {
+      "n": 2,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    }
+  },
+  "on_demand": {
+    "explain_job1": {
+      "n": 10,
+      "p50": 2.67,
+      "p95": 2.92,
+      "mean": 2.61,
+      "max": 2.97
+    },
+    "career_advice_llm": {
+      "n": 10,
+      "p50": 2.54,
+      "p95": 3.29,
+      "mean": 2.71,
+      "max": 3.34
+    }
+  },
+  "cold_start_total": 55.2,
+  "resources": {
+    "rss_peak_mb": {
+      "n": 10,
+      "p50": 81.5,
+      "p95": 144.1,
+      "mean": 101.4,
+      "max": 145
+    },
+    "ram_avail_min_mb": {
+      "n": 10,
+      "p50": 774.5,
+      "p95": 823.65,
+      "mean": 771.9,
+      "max": 834
+    },
+    "gpu_mem_peak_mb": {
+      "n": 10,
+      "p50": 2397.0,
+      "p95": 2397.0,
+      "mean": 2397,
+      "max": 2397
+    },
+    "gpu_util_mean": {
+      "n": 10,
+      "p50": 20.35,
+      "p95": 25.66,
+      "mean": 20.26,
+      "max": 26.2
+    }
+  },
+  "decisions": {
+    "drop_ungrounded": 7,
+    "retry:profile": 2
+  }
+}

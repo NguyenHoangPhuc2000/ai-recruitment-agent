@@ -1,0 +1,45 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "cd src; $env:PORT='8000'; python main.py"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "web-8001",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "cd src; $env:PORT='8001'; python main.py"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "web-8010",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "cd src; $env:PORT='8010'; python main.py"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "web-base",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "cd src; $env:PORT='8000'; $env:CV2JOB_LLM='qwen2.5:3b'; $env:CV2JOB_HR_LLM=''; python main.py"
+      ],
+      "port": 8000
+    }
+  ]
+}

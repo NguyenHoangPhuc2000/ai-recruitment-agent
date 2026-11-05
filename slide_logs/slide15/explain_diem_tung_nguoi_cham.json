@@ -1,0 +1,50 @@
+{
+ "human_rating/ratings_khanh.csv": {
+  "n_explain": 100,
+  "dung": 1.46,
+  "huu_ich": 1.47,
+  "bia_rate": 0.2
+ },
+ "human_rating/ratings_llm_claude-opus-5.5.csv": {
+  "n_explain": 100,
+  "dung": 1.19,
+  "huu_ich": 1.09,
+  "bia_rate": 0.25
+ },
+ "human_rating/ratings_llm_gemini-4.csv": {
+  "n_explain": 100,
+  "dung": 1.18,
+  "huu_ich": 1.46,
+  "bia_rate": 0.3
+ },
+ "human_rating_v2/ratings_llm_claude-opus-5.5.csv": {
+  "n_explain": 100,
+  "dung": 1.42,
+  "huu_ich": 1.21,
+  "bia_rate": 0.22
+ },
+ "human_rating_v2/ratings_llm_gemini-4.csv": {
+  "n_explain": 100,
+  "dung": 1.8,
+  "huu_ich": 2.11,
+  "bia_rate": 0.15
+ },
+ "human_rating_v3/ratings_khanh.csv": {
+  "n_explain": 100,
+  "dung": 1.81,
+  "huu_ich": 2.0,
+  "bia_rate": 0.46
+ },
+ "human_rating_v3/ratings_llm_claude-opus-5.5.csv": {
+  "n_explain": 100,
+  "dung": 1.48,
+  "huu_ich": 1.22,
+  "bia_rate": 0.14
+ },
+ "human_rating_v3/ratings_llm_gemini-4.csv": {
+  "n_explain": 100,
+  "dung": 1.95,
+  "huu_ich": 2.21,
+  "bia_rate": 0.04
+ }
+}

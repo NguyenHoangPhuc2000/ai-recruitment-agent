@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "AI Recruitment Agent pipeline (CV → Job)",
+    "locale": "en",
+    "output": ".archify/dataflow-pipeline-en-20261031-143018/pipeline-en.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/NguyenHoangPhuc2000/ai-recruitment-agent.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "8114c6f665dc80221e156b66a0c454b42f183e63"
+    }
+  },
+  "stages": [
+    {
+      "label": "Input"
+    },
+    {
+      "label": "Intake & CV parsing"
+    },
+    {
+      "label": "Search"
+    },
+    {
+      "label": "Ranking & explanation"
+    },
+    {
+      "label": "Output"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "job-sources",
+      "type": "external",
+      "label": "Job portals",
+      "sublabel": "ITviec, VietnamWorks",
+      "stage": 0,
+      "row": 0,
+      "sources": [
+        {
+          "path": "src/crawler/run.py",
+          "line": 240,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "cv-upload",
+      "type": "frontend",
+      "label": "Web: CV upload",
+      "sublabel": "POST /api/runs",
+      "stage": 0,
+      "row": 4,
+      "sources": [
+        {
+          "path": "src/main.py",
+          "line": 87,
+          "end_line": 116
+        },
+        {
+          "path": "src/web/runs.py",
+          "line": 142,
+          "end_line": 171
+        }
+      ]
+    },
+    {
+      "id": "crawler",
+      "type": "backend",
+      "label": "Crawler + ingest",
+      "sublabel": "drop reposts, embed",
+      "tag": "ingestion :8002",
+      "stage": 1,
+      "row": 0,
+      "sources": [
+        {
+          "path": "src/crawler/run.py",
+          "line": 97,
+          "end_line": 162
+        },
+        {
+          "path": "src/ingestion_service.py",
+          "line": 57,
+          "end_line": 64
+        }
+      ]
+    },
+    {
+      "id": "parse-cv",
+      "type": "security",
+      "label": "parse_cv",
+      "sublabel": "cv_guard, OCR, LLM",
+      "tag": "re-parse ≤1 time",
+      "stage": 1,
+      "row": 4,
+      "sources": [
+        {
+          "path": "src/agent/job_nodes.py",
+          "line": 52,
+          "end_line": 70
+        },
+        {
+          "path": "src/parsers/cv_parser.py",
+          "line": 86,
+          "end_line": 95
+        },
+        {
+          "path": "src/agent/controller.py",
+          "line": 48,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "type": "frontend",
+      "label": "review_profile",
+      "sublabel": "user edits profile",
+      "tag": "interrupt",
+      "stage": 1,
+      "row": 3,
+      "sources": [
+        {
+          "path": "src/agent/controller.py",
+          "line": 91,
+          "end_line": 132
+        },
+        {
+          "path": "src/web/runs.py",
+          "line": 158,
+          "end_line": 164
+        }
+      ]
+    },
+    {
+      "id": "qdrant",
+      "type": "database",
+      "label": "Qdrant: jobs",
+      "sublabel": "bge-m3 dense + sparse",
+      "tag": "retrieval :8001",
+      "stage": 2,
+      "row": 1,
+      "sources": [
+        {
+          "path": "src/embeddings/qdrant_jobs.py",
+          "line": 415,
+          "end_line": 453
+        },
+        {
+          "path": "src/retrieval_service.py",
+          "line": 82,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "retrieve",
+      "type": "backend",
+      "label": "retrieve_jobs",
+      "sublabel": "fetch 20, dedupe to 10",
+      "tag": "ok / weak / empty / error",
+      "stage": 2,
+      "row": 3,
+      "sources": [
+        {
+          "path": "src/agent/job_nodes.py",
+          "line": 102,
+          "end_line": 166
+        }
+      ]
+    },
+    {
+      "id": "adjust",
+      "type": "backend",
+      "label": "adjust_retrieval",
+      "sublabel": "switch to profile query",
+      "stage": 2,
+      "row": 4,
+      "sources": [
+        {
+          "path": "src/agent/controller.py",
+          "line": 138,
+          "end_line": 177
+        }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "pgvector, job_postings",
+      "tag": "agent_runs, cv_feedback",
+      "stage": 3,
+      "row": 0,
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 118,
+          "end_line": 135
+        },
+        {
+          "path": "src/agent/nodes.py",
+          "line": 224,
+          "end_line": 258
+        },
+        {
+          "path": "src/agent/feedback.py",
+          "line": 64,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "security",
+      "label": "verify_explanations",
+      "sublabel": "drop items not in the JD",
+      "stage": 3,
+      "row": 1,
+      "sources": [
+        {
+          "path": "src/agent/controller.py",
+          "line": 183,
+          "end_line": 229
+        }
+      ]
+    },
+    {
+      "id": "explain",
+      "type": "backend",
+      "label": "explain_jobs",
+      "sublabel": "reasons from evidence",
+      "stage": 3,
+      "row": 2,
+      "sources": [
+        {
+          "path": "src/agent/job_nodes.py",
+          "line": 325,
+          "end_line": 355
+        }
+      ]
+    },
+    {
+      "id": "rank",
+      "type": "backend",
+      "label": "rank_jobs",
+      "sublabel": "1·hybrid + 2·skills",
+      "tag": "top-k",
+      "stage": 3,
+      "row": 3,
+      "sources": [
+        {
+          "path": "src/agent/job_nodes.py",
+          "line": 210,
+          "end_line": 264
+        },
+        {
+          "path": "src/agent/rerank.py",
+          "line": 25,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "Ollama: core LLM",
+      "sublabel": "cv2job-core",
+      "stage": 3,
+      "row": 4,
+      "sources": [
+        {
+          "path": "docker-compose.yml",
+          "line": 207,
+          "end_line": 231
+        },
+        {
+          "path": "src/agent/explain.py",
+          "line": 277,
+          "end_line": 277
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "type": "backend",
+      "label": "log_to_db",
+      "sublabel": "on DB error: write JSONL",
+      "stage": 4,
+      "row": 0,
+      "sources": [
+        {
+          "path": "src/agent/nodes.py",
+          "line": 245,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "career",
+      "type": "backend",
+      "label": "career_advice",
+      "sublabel": "skills to learn, next level",
+      "stage": 4,
+      "row": 1,
+      "sources": [
+        {
+          "path": "src/agent/job_nodes.py",
+          "line": 361,
+          "end_line": 396
+        }
+      ]
+    },
+    {
+      "id": "web-result",
+      "type": "frontend",
+      "label": "Web: results",
+      "sublabel": "GET /api/runs/{id}",
+      "stage": 4,
+      "row": 2,
+      "sources": [
+        {
+          "path": "src/main.py",
+          "line": 149,
+          "end_line": 155
+        },
+        {
+          "path": "src/web/runs.py",
+          "line": 82,
+          "end_line": 96
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "f-crawl",
+      "from": "job-sources",
+      "to": "crawler",
+      "label": "postings",
+      "variant": "dashed"
+    },
+    {
+      "id": "f-pg-write",
+      "from": "crawler",
+      "to": "postgres",
+      "label": "job + embedding",
+      "variant": "dashed"
+    },
+    {
+      "id": "f-qdrant-write",
+      "from": "crawler",
+      "to": "qdrant",
+      "label": "sync_jobs",
+      "variant": "dashed"
+    },
+    {
+      "id": "f-upload",
+      "from": "cv-upload",
+      "to": "parse-cv",
+      "label": "PDF, DOCX, image",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-parse-llm",
+      "from": "parse-cv",
+      "to": "llm",
+      "label": "extract profile",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "via": [
+        [
+          400,
+          613
+        ],
+        [
+          400,
+          668
+        ],
+        [
+          745,
+          668
+        ]
+      ],
+      "labelAt": [
+        570,
+        662
+      ]
+    },
+    {
+      "id": "f-profile",
+      "from": "parse-cv",
+      "to": "review",
+      "label": "JSON profile",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-confirmed",
+      "from": "review",
+      "to": "retrieve",
+      "label": "confirmed profile",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-hits",
+      "from": "qdrant",
+      "to": "retrieve",
+      "label": "hybrid jobs",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-fallback",
+      "from": "postgres",
+      "to": "retrieve",
+      "label": "pgvector fallback"
+    },
+    {
+      "id": "f-weak",
+      "from": "retrieve",
+      "to": "adjust",
+      "label": "weak match, DB error",
+      "labelDx": 72,
+      "labelDy": 25
+    },
+    {
+      "id": "f-retry",
+      "from": "adjust",
+      "to": "retrieve",
+      "label": "retry ≤2 times",
+      "labelDx": -50
+    },
+    {
+      "id": "f-pool",
+      "from": "retrieve",
+      "to": "rank",
+      "label": "10 jobs",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-rank-llm",
+      "from": "rank",
+      "to": "llm",
+      "label": "extract job skills"
+    },
+    {
+      "id": "f-topk",
+      "from": "rank",
+      "to": "explain",
+      "label": "top-k + skills",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-explained",
+      "from": "explain",
+      "to": "verify",
+      "label": "met, missing",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-verified",
+      "from": "verify",
+      "to": "career",
+      "label": "verified report",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f-to-log",
+      "from": "career",
+      "to": "log",
+      "label": "run record"
+    },
+    {
+      "id": "f-runs",
+      "from": "log",
+      "to": "postgres",
+      "label": "agent_runs"
+    },
+    {
+      "id": "f-result",
+      "from": "career",
+      "to": "web-result",
+      "label": "jobs + career path",
+      "variant": "emphasis"
+    }
+  ]
+}

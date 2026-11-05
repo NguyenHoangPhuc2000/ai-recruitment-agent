@@ -1,0 +1,160 @@
+{
+ "db": {
+  "sources": [
+   {
+    "source": "vietnamworks",
+    "lang": "en",
+    "n": 1303
+   },
+   {
+    "source": "itviec",
+    "lang": "vi",
+    "n": 218
+   },
+   {
+    "source": "linkedin",
+    "lang": "en",
+    "n": 64743
+   },
+   {
+    "source": "vietnamworks",
+    "lang": "vi",
+    "n": 2342
+   },
+   {
+    "source": "itviec",
+    "lang": "en",
+    "n": 446
+   }
+  ],
+  "dup": 29718,
+  "size": "3343 MB",
+  "missing": {
+   "title": 0.0,
+   "company": 0.0,
+   "description": 0.0,
+   "location": 0.9377,
+   "salary": 0.9376,
+   "experience": 0.0004,
+   "date_posted": 0.9376,
+   "job_skills": 0.9407,
+   "embedding": 0.0
+  }
+ },
+ "labels": {
+  "1": 386,
+  "0": 304,
+  "2": 338
+ },
+ "n_labels_before": 935,
+ "pos_per_cv": {
+  "24710433": 53,
+  "23527321": 35,
+  "27850777": 36,
+  "22615491": 33,
+  "16877897": 29,
+  "29211919": 49,
+  "13343786": 37,
+  "12674307": 19,
+  "33344933": 36,
+  "18268860": 27,
+  "21853199": 41,
+  "22622351": 39,
+  "18997135": 22,
+  "20176584": 33,
+  "36102323": 28,
+  "56025640": 42,
+  "21334981": 39,
+  "45077654": 42,
+  "19364677": 40,
+  "96761538": 44
+ },
+ "cat_resume": {
+  "INFORMATION-TECHNOLOGY": 120,
+  "BUSINESS-DEVELOPMENT": 120,
+  "ADVOCATE": 118,
+  "CHEF": 118,
+  "ENGINEERING": 118,
+  "ACCOUNTANT": 118,
+  "FINANCE": 118,
+  "FITNESS": 117,
+  "AVIATION": 117,
+  "SALES": 116,
+  "BANKING": 115,
+  "HEALTHCARE": 115,
+  "CONSULTANT": 115,
+  "CONSTRUCTION": 112,
+  "PUBLIC-RELATIONS": 111,
+  "HR": 110,
+  "DESIGNER": 107,
+  "ARTS": 103,
+  "TEACHER": 102,
+  "APPAREL": 97,
+  "DIGITAL-MEDIA": 96,
+  "AGRICULTURE": 63,
+  "AUTOMOBILE": 36,
+  "BPO": 22
+ },
+ "cat_sft": {
+  "BUSINESS-DEVELOPMENT": 99,
+  "HEALTHCARE": 98,
+  "FINANCE": 98,
+  "INFORMATION-TECHNOLOGY": 97,
+  "ADVOCATE": 97,
+  "CHEF": 96,
+  "FITNESS": 96,
+  "AVIATION": 95,
+  "BANKING": 95,
+  "ENGINEERING": 94,
+  "CONSULTANT": 94,
+  "SALES": 92,
+  "ACCOUNTANT": 91,
+  "PUBLIC-RELATIONS": 90,
+  "DESIGNER": 88,
+  "HR": 86,
+  "TEACHER": 84,
+  "CONSTRUCTION": 83,
+  "ARTS": 83,
+  "DIGITAL-MEDIA": 79,
+  "APPAREL": 75,
+  "AGRICULTURE": 42,
+  "AUTOMOBILE": 30,
+  "BPO": 18
+ },
+ "cat_eval": {
+  "ACCOUNTANT": 1,
+  "ADVOCATE": 1,
+  "AGRICULTURE": 1,
+  "APPAREL": 1,
+  "ARTS": 1,
+  "AVIATION": 1,
+  "BANKING": 1,
+  "BPO": 1,
+  "BUSINESS-DEVELOPMENT": 1,
+  "CHEF": 1,
+  "CONSTRUCTION": 1,
+  "CONSULTANT": 1,
+  "DESIGNER": 1,
+  "DIGITAL-MEDIA": 1,
+  "FINANCE": 1,
+  "FITNESS": 1,
+  "HR": 1,
+  "INFORMATION-TECHNOLOGY": 1,
+  "PUBLIC-RELATIONS": 1,
+  "SALES": 1
+ },
+ "judged": {
+  "B1 BM25": {
+   "trước": 0.15,
+   "sau": 1.0
+  },
+  "B2 bge-m3": {
+   "trước": 0.95,
+   "sau": 1.0
+  },
+  "V1 hybrid": {
+   "trước": 0.95,
+   "sau": 1.0
+  }
+ }
+}

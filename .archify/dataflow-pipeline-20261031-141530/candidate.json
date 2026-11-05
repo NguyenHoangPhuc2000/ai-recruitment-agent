@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Pipeline dự án AI Recruitment Agent (CV → Job)",
+    "locale": "vi",
+    "output": ".archify/dataflow-pipeline-20261031-141530/pipeline.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/NguyenHoangPhuc2000/ai-recruitment-agent.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "8114c6f665dc80221e156b66a0c454b42f183e63"
+    }
+  },
+  "stages": [
+    { "label": "Đầu vào" },
+    { "label": "Thu nhận & đọc CV" },
+    { "label": "Tìm kiếm" },
+    { "label": "Xếp hạng & giải thích" },
+    { "label": "Kết quả" }
+  ],
+  "nodes": [
+    { "id": "job-sources", "type": "external", "label": "Trang tuyển dụng", "sublabel": "ITviec, VietnamWorks", "stage": 0, "row": 0,
+      "sources": [{ "path": "src/crawler/run.py", "line": 240, "end_line": 258 }] },
+    { "id": "cv-upload", "type": "frontend", "label": "Web: tải CV", "sublabel": "POST /api/runs", "stage": 0, "row": 4,
+      "sources": [{ "path": "src/main.py", "line": 87, "end_line": 116 }, { "path": "src/web/runs.py", "line": 142, "end_line": 171 }] },
+    { "id": "crawler", "type": "backend", "label": "Crawler + ingest", "sublabel": "bỏ tin đăng lại, nhúng", "tag": "ingestion :8002", "stage": 1, "row": 0,
+      "sources": [{ "path": "src/crawler/run.py", "line": 97, "end_line": 162 }, { "path": "src/ingestion_service.py", "line": 57, "end_line": 64 }] },
+    { "id": "parse-cv", "type": "security", "label": "parse_cv", "sublabel": "cv_guard, OCR, LLM", "tag": "đọc lại ≤1 lần", "stage": 1, "row": 4,
+      "sources": [{ "path": "src/agent/job_nodes.py", "line": 52, "end_line": 70 }, { "path": "src/parsers/cv_parser.py", "line": 86, "end_line": 95 }, { "path": "src/agent/controller.py", "line": 48, "end_line": 82 }] },
+    { "id": "review", "type": "frontend", "label": "review_profile", "sublabel": "người dùng sửa hồ sơ", "tag": "interrupt", "stage": 1, "row": 3,
+      "sources": [{ "path": "src/agent/controller.py", "line": 91, "end_line": 132 }, { "path": "src/web/runs.py", "line": 158, "end_line": 164 }] },
+    { "id": "qdrant", "type": "database", "label": "Qdrant: jobs", "sublabel": "bge-m3 dense + sparse", "tag": "retrieval :8001", "stage": 2, "row": 1,
+      "sources": [{ "path": "src/embeddings/qdrant_jobs.py", "line": 415, "end_line": 453 }, { "path": "src/retrieval_service.py", "line": 82, "end_line": 88 }] },
+    { "id": "retrieve", "type": "backend", "label": "retrieve_jobs", "sublabel": "lấy 20, gộp trùng còn 10", "tag": "ok / weak / empty / error", "stage": 2, "row": 3,
+      "sources": [{ "path": "src/agent/job_nodes.py", "line": 102, "end_line": 166 }] },
+    { "id": "adjust", "type": "backend", "label": "adjust_retrieval", "sublabel": "đổi sang truy vấn hồ sơ", "stage": 2, "row": 4,
+      "sources": [{ "path": "src/agent/controller.py", "line": 138, "end_line": 177 }] },
+    { "id": "postgres", "type": "database", "label": "PostgreSQL", "sublabel": "pgvector, job_postings", "tag": "agent_runs, cv_feedback", "stage": 3, "row": 0,
+      "sources": [{ "path": "docker-compose.yml", "line": 118, "end_line": 135 }, { "path": "src/agent/nodes.py", "line": 224, "end_line": 258 }, { "path": "src/agent/feedback.py", "line": 64, "end_line": 90 }] },
+    { "id": "verify", "type": "security", "label": "verify_explanations", "sublabel": "bỏ mục thiếu căn cứ JD", "stage": 3, "row": 1,
+      "sources": [{ "path": "src/agent/controller.py", "line": 183, "end_line": 229 }] },
+    { "id": "explain", "type": "backend", "label": "explain_jobs", "sublabel": "lý do từ bằng chứng", "stage": 3, "row": 2,
+      "sources": [{ "path": "src/agent/job_nodes.py", "line": 325, "end_line": 355 }] },
+    { "id": "rank", "type": "backend", "label": "rank_jobs", "sublabel": "1·hybrid + 2·kỹ năng", "tag": "top-k", "stage": 3, "row": 3,
+      "sources": [{ "path": "src/agent/job_nodes.py", "line": 210, "end_line": 264 }, { "path": "src/agent/rerank.py", "line": 25, "end_line": 56 }] },
+    { "id": "llm", "type": "cloud", "label": "Ollama: LLM lõi", "sublabel": "cv2job-core", "stage": 3, "row": 4,
+      "sources": [{ "path": "docker-compose.yml", "line": 207, "end_line": 231 }, { "path": "src/agent/explain.py", "line": 277, "end_line": 277 }] },
+    { "id": "log", "type": "backend", "label": "log_to_db", "sublabel": "lỗi DB: ghi jsonl", "stage": 4, "row": 0,
+      "sources": [{ "path": "src/agent/nodes.py", "line": 245, "end_line": 258 }] },
+    { "id": "career", "type": "backend", "label": "career_advice", "sublabel": "kỹ năng nên học, cấp tiếp", "stage": 4, "row": 1,
+      "sources": [{ "path": "src/agent/job_nodes.py", "line": 361, "end_line": 396 }] },
+    { "id": "web-result", "type": "frontend", "label": "Web: kết quả", "sublabel": "GET /api/runs/{id}", "stage": 4, "row": 2,
+      "sources": [{ "path": "src/main.py", "line": 149, "end_line": 155 }, { "path": "src/web/runs.py", "line": 82, "end_line": 96 }] }
+  ],
+  "flows": [
+    { "id": "f-crawl", "from": "job-sources", "to": "crawler", "label": "tin tuyển dụng", "variant": "dashed" },
+    { "id": "f-pg-write", "from": "crawler", "to": "postgres", "label": "job + embedding", "variant": "dashed" },
+    { "id": "f-qdrant-write", "from": "crawler", "to": "qdrant", "label": "sync_jobs", "variant": "dashed" },
+    { "id": "f-upload", "from": "cv-upload", "to": "parse-cv", "label": "PDF, DOCX, ảnh", "variant": "emphasis" },
+    { "id": "f-parse-llm", "from": "parse-cv", "to": "llm", "label": "trích hồ sơ", "fromSide": "right", "toSide": "bottom", "via": [[400, 613], [400, 668], [745, 668]], "labelAt": [570, 662] },
+    { "id": "f-profile", "from": "parse-cv", "to": "review", "label": "hồ sơ JSON", "variant": "emphasis" },
+    { "id": "f-confirmed", "from": "review", "to": "retrieve", "label": "hồ sơ xác nhận", "variant": "emphasis" },
+    { "id": "f-hits", "from": "qdrant", "to": "retrieve", "label": "job hybrid", "variant": "emphasis" },
+    { "id": "f-fallback", "from": "postgres", "to": "retrieve", "label": "dự phòng pgvector" },
+    { "id": "f-weak", "from": "retrieve", "to": "adjust", "label": "khớp kém, lỗi DB", "labelDx": 72, "labelDy": 25 },
+    { "id": "f-retry", "from": "adjust", "to": "retrieve", "label": "thử lại ≤2 lần", "labelDx": -50 },
+    { "id": "f-pool", "from": "retrieve", "to": "rank", "label": "10 job", "variant": "emphasis" },
+    { "id": "f-rank-llm", "from": "rank", "to": "llm", "label": "trích kỹ năng job" },
+    { "id": "f-topk", "from": "rank", "to": "explain", "label": "top-k + kỹ năng", "variant": "emphasis" },
+    { "id": "f-explained", "from": "explain", "to": "verify", "label": "khớp, còn thiếu", "variant": "emphasis" },
+    { "id": "f-verified", "from": "verify", "to": "career", "label": "báo cáo đã kiểm", "variant": "emphasis" },
+    { "id": "f-to-log", "from": "career", "to": "log", "label": "bản ghi lượt chạy" },
+    { "id": "f-runs", "from": "log", "to": "postgres", "label": "agent_runs" },
+    { "id": "f-result", "from": "career", "to": "web-result", "label": "job + lộ trình", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Nhánh điều kiện không vẽ thành node",
+      "items": [
+        "reparse_cv: khi LLM lỗi hoặc thiếu cả chức danh lẫn kỹ năng, đọc lại 1 lần; PDF ít chữ thì ép OCR.",
+        "WEAK_SIM = 0,60: cosine top-1 thấp hơn thì đổi sang truy vấn hồ sơ một lần.",
+        "accept_result: hết cách thì đi tiếp với kết quả đang có; 0 job thì bỏ qua rank_jobs, vào thẳng explain_jobs.",
+        "review_profile chỉ dừng khi human_review = True; xử lý theo lô, CLI và eval chạy thẳng."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Chạy trước để giảm thời gian chờ",
+      "items": [
+        "Trong lúc người dùng đọc hồ sơ, web/runs.py chạy nền prefetch: tìm job và trích kỹ năng cho pool.",
+        "Kỹ năng job được cache theo job_id; ingest cũng trích sẵn, nên lượt gặp job đó không phải gọi LLM lại.",
+        "Thiếu kỹ năng là do code so khớp, LLM chỉ trích yêu cầu của job."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Phần ngoài luồng chính",
+      "items": [
+        "JD → CV (phụ): parse_jd → retrieve_candidates → check_cv_integrity → rank_candidates → generate_explanation → log_to_db.",
+        "Vòng phản hồi: record_feedback ghi cv_feedback; finetune/export_feedback_sft.py chỉ xuất lượt có đồng ý để huấn luyện.",
+        "Redis cache kết quả tìm kiếm (TTL mặc định 600 s); tắt thì chạy không cache.",
+        "Prometheus + Grafana thu GET /metrics của app (profile monitoring)."
+      ]
+    }
+  ]
+}

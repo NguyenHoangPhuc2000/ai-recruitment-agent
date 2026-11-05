@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "fc7bb9e3-971a-4bb2-9cc8-e8586855fcdc",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-en-20261031-143018\\candidate.json",
+  "output": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-en-20261031-143018\\pipeline-en.html",
+  "specification": {
+    "sha256": "9b77e5435fed6f820a06ffb0ca2e21c2c30902ce798a5c217e8d95b2fb855e92",
+    "bytes": 10490
+  },
+  "artifact": {
+    "sha256": "9a669c996813377d4b24cca990c3812bfdb904d9ca8cb76df546541bd8a8939e",
+    "bytes": 860570
+  }
+}

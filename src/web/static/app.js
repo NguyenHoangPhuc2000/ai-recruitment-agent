@@ -322,11 +322,18 @@ function renderReview(run) {
   renderSkillChips();
   checkSkills();
   loadRelated();
-  $("r-submit").disabled = false;
+  // CV high/critical: dừng ở đây, chỉ chạy tiếp khi người dùng tick xác nhận đã đọc cảnh báo
+  const risky = p.integrity.level === "high" || p.integrity.level === "critical";
+  $("r-guard").hidden = !risky;
+  $("r-guard-ack").checked = false;
+  $("r-guard-text").textContent = `CV bị đánh giá ${p.integrity.level}: ${(p.integrity.findings || []).join(", ") || "có dấu hiệu chèn lệnh / chữ ẩn"}. Tôi đã xem và đồng ý chạy tiếp.`;
+  $("r-submit").disabled = risky;
   $("r-submit").textContent = "Tìm việc với hồ sơ này";
   $("review-error").hidden = true;
   $("r-title").focus();
 }
+
+$("r-guard-ack").addEventListener("change", (e) => { $("r-submit").disabled = !e.target.checked; });
 
 $("review").addEventListener("submit", async (e) => {
   e.preventDefault();

@@ -1,0 +1,1 @@
+{"nodes": [{"id": "k8s_qdrant_statefulset", "label": "StatefulSet qdrant", "file_type": "code", "source_file": "k8s/qdrant.yaml", "source_location": "L9", "source_url": null, "captured_at": null, "author": null, "contributor": null}], "edges": [], "hyperedges": []}

@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "dataflow",
+  "quality": "showcase",
+  "startedAt": "2026-10-31T07:22:59.600Z",
+  "specification": {
+    "path": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\candidate.json",
+    "sha256": "d16803a9edfe42d2b96085a2e17efd8cd82171901dbcc7b4fa76adc61be464f7",
+    "bytes": 9077
+  },
+  "artifact": {
+    "path": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\pipeline.html",
+    "sha256": "b8a08d35a6c1048189da880ccd8de8bdda55470c72131c484bd0ca7db92fe5bf",
+    "bytes": 863571
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\jadel\\.claude\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "dataflow",
+        "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\candidate.json",
+        "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\pipeline.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "ffe308d8-3a7e-46ee-826e-b4b8d7325c9b",
+        "stage": "render",
+        "type": "dataflow",
+        "input": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\candidate.json",
+        "output": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\pipeline.html",
+        "error": "Data-flow layout validation failed:\n- [composition/proper-crossing] showcase dataflow flows[4] id \"f-parse-llm\" \"parse-cv\" -> \"llm\" crosses flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" at [400, 613] (segments 1 and 0) — if the authored via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or channelX/channelY so the flows use separate stage corridors.\n- [composition/label-route-clearance] showcase dataflow label \"thử lại ≤3 lần\" on flows[10] id \"f-retry\" \"adjust\" -> \"retrieve\" label \"thử lại ≤3 lần\" is 0.7px from flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" label \"hồ sơ xác nhận\" segment 1 [430, 613] -> [430, 499] (label rect [431, 563, 81, 16]; minimum 4px) — if the authored labelDx/via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+        "diagnostics": [
+          {
+            "code": "i18n/locale-fallback",
+            "severity": "warning",
+            "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+            "subject": {
+              "diagramType": "dataflow",
+              "path": "/meta/locale"
+            },
+            "evidence": {
+              "locale": "vi",
+              "bundledLocales": [
+                "en",
+                "zh-CN",
+                "zh-TW",
+                "es",
+                "ko",
+                "ar"
+              ]
+            },
+            "supportedFixes": [
+              "Supply meta.translations for this locale.",
+              "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar."
+            ]
+          },
+          {
+            "code": "composition/proper-crossing",
+            "severity": "error",
+            "message": "[composition/proper-crossing] showcase dataflow flows[4] id \"f-parse-llm\" \"parse-cv\" -> \"llm\" crosses flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" at [400, 613] (segments 1 and 0) — if the authored via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or channelX/channelY so the flows use separate stage corridors.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 4,
+              "id": "f-parse-llm",
+              "from": "parse-cv",
+              "to": "llm"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 6,
+                "id": "f-confirmed",
+                "from": "review",
+                "to": "retrieve"
+              },
+              "point": [
+                400,
+                613
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 0
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or channelX/channelY so the flows use separate stage corridors"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase dataflow label \"thử lại ≤3 lần\" on flows[10] id \"f-retry\" \"adjust\" -> \"retrieve\" label \"thử lại ≤3 lần\" is 0.7px from flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" label \"hồ sơ xác nhận\" segment 1 [430, 613] -> [430, 499] (label rect [431, 563, 81, 16]; minimum 4px) — if the authored labelDx/via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+            "subject": {
+              "diagramType": "dataflow",
+              "collection": "flows",
+              "index": 10,
+              "id": "f-retry",
+              "from": "adjust",
+              "to": "retrieve"
+            },
+            "evidence": {
+              "label": "thử lại ≤3 lần",
+              "otherRelationship": {
+                "diagramType": "dataflow",
+                "collection": "flows",
+                "index": 6,
+                "id": "f-confirmed",
+                "from": "review",
+                "to": "retrieve"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0.7,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "f-retry",
+                  "from": "adjust",
+                  "to": "retrieve",
+                  "label": "thử lại ≤3 lần",
+                  "labelDx": -50
+                },
+                "relationIndex": 10,
+                "label": "thử lại ≤3 lần",
+                "x": 430.7,
+                "y": 563,
+                "width": 80.6,
+                "height": 16,
+                "lx": 471,
+                "ly": 574
+              },
+              "from": [
+                430,
+                613
+              ],
+              "to": [
+                430,
+                499
+              ]
+            },
+            "supportedFixes": [
+              "if the authored labelDx/via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+            ]
+          }
+        ],
+        "provenance": "failed",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "dataflow",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar."
+      ]
+    },
+    {
+      "code": "composition/proper-crossing",
+      "severity": "error",
+      "message": "[composition/proper-crossing] showcase dataflow flows[4] id \"f-parse-llm\" \"parse-cv\" -> \"llm\" crosses flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" at [400, 613] (segments 1 and 0) — if the authored via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or channelX/channelY so the flows use separate stage corridors.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 4,
+        "id": "f-parse-llm",
+        "from": "parse-cv",
+        "to": "llm"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 6,
+          "id": "f-confirmed",
+          "from": "review",
+          "to": "retrieve"
+        },
+        "point": [
+          400,
+          613
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 0
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or channelX/channelY so the flows use separate stage corridors"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase dataflow label \"thử lại ≤3 lần\" on flows[10] id \"f-retry\" \"adjust\" -> \"retrieve\" label \"thử lại ≤3 lần\" is 0.7px from flows[6] id \"f-confirmed\" \"review\" -> \"retrieve\" label \"hồ sơ xác nhận\" segment 1 [430, 613] -> [430, 499] (label rect [431, 563, 81, 16]; minimum 4px) — if the authored labelDx/via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY.",
+      "subject": {
+        "diagramType": "dataflow",
+        "collection": "flows",
+        "index": 10,
+        "id": "f-retry",
+        "from": "adjust",
+        "to": "retrieve"
+      },
+      "evidence": {
+        "label": "thử lại ≤3 lần",
+        "otherRelationship": {
+          "diagramType": "dataflow",
+          "collection": "flows",
+          "index": 6,
+          "id": "f-confirmed",
+          "from": "review",
+          "to": "retrieve"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0.7,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "f-retry",
+            "from": "adjust",
+            "to": "retrieve",
+            "label": "thử lại ≤3 lần",
+            "labelDx": -50
+          },
+          "relationIndex": 10,
+          "label": "thử lại ≤3 lần",
+          "x": 430.7,
+          "y": 563,
+          "width": 80.6,
+          "height": 16,
+          "lx": 471,
+          "ly": 574
+        },
+        "from": [
+          430,
+          613
+        ],
+        "to": [
+          430,
+          499
+        ]
+      },
+      "supportedFixes": [
+        "if the authored labelDx/via/fromSide/toSide/labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other flow route/via/channelX/channelY"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\review-3\\pipeline.finalize.json",
+    "summaryReceipt": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.archify\\dataflow-pipeline-20261031-141530\\review-3\\pipeline.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-10-31T07:23:01.645Z",
+  "durationMs": 2044,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-10-31T07:16:11.427Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

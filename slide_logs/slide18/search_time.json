@@ -1,0 +1,282 @@
+{
+ "measured_at": "2026-10-26 09:52",
+ "k": 20,
+ "summary": {
+  "pgvector": {
+   "n": 20,
+   "p50": 13.04,
+   "p95": 15.56,
+   "mean": 12.41
+  },
+  "qdrant": {
+   "n": 20,
+   "p50": 10.2,
+   "p95": 11.6,
+   "mean": 9.63
+  }
+ },
+ "sizes": {
+  "llm_models": [
+   {
+    "name": "cv2job-core:latest",
+    "bytes": 1929903378,
+    "gb": 1.93,
+    "quant": "Q4_K_M"
+   }
+  ],
+  "qdrant_points": 69054,
+  "qdrant_quantization": {
+   "scalar": {
+    "type": "int8",
+    "quantile": 0.99,
+    "always_ram": true
+   }
+  },
+  "qdrant_container_mem": "147.9MiB / 3.536GiB",
+  "qdrant_jobs_dir_on_disk": "944M\t/qdrant/storage/collections/jobs",
+  "bge_m3_weights": "2271064456 /root/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/9a0624b896d81da7492a910ffa53731274b6cf3d/model.safetensors",
+  "retrieval_device": "cpu"
+ },
+ "runs": [
+  {
+   "cv_id": "21853199",
+   "system": "pgvector",
+   "seconds": 9.939,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "21853199",
+   "system": "qdrant",
+   "seconds": 9.397,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "18997135",
+   "system": "qdrant",
+   "seconds": 11.191,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "18997135",
+   "system": "pgvector",
+   "seconds": 8.496,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "36102323",
+   "system": "pgvector",
+   "seconds": 11.607,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "36102323",
+   "system": "qdrant",
+   "seconds": 6.529,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "56025640",
+   "system": "qdrant",
+   "seconds": 6.901,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "56025640",
+   "system": "pgvector",
+   "seconds": 11.579,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "33344933",
+   "system": "pgvector",
+   "seconds": 9.028,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "33344933",
+   "system": "qdrant",
+   "seconds": 9.329,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "18268860",
+   "system": "qdrant",
+   "seconds": 7.974,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "18268860",
+   "system": "pgvector",
+   "seconds": 9.179,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "22615491",
+   "system": "pgvector",
+   "seconds": 12.796,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "22615491",
+   "system": "qdrant",
+   "seconds": 7.727,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "45077654",
+   "system": "qdrant",
+   "seconds": 7.379,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "45077654",
+   "system": "pgvector",
+   "seconds": 9.159,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "27850777",
+   "system": "pgvector",
+   "seconds": 9.942,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "27850777",
+   "system": "qdrant",
+   "seconds": 8.532,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "21334981",
+   "system": "qdrant",
+   "seconds": 10.588,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "21334981",
+   "system": "pgvector",
+   "seconds": 13.241,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "19364677",
+   "system": "pgvector",
+   "seconds": 14.21,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "19364677",
+   "system": "qdrant",
+   "seconds": 11.563,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "20176584",
+   "system": "qdrant",
+   "seconds": 10.322,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "20176584",
+   "system": "pgvector",
+   "seconds": 13.519,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "12674307",
+   "system": "pgvector",
+   "seconds": 13.245,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "12674307",
+   "system": "qdrant",
+   "seconds": 10.276,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "13343786",
+   "system": "qdrant",
+   "seconds": 11.005,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "13343786",
+   "system": "pgvector",
+   "seconds": 13.59,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "22622351",
+   "system": "pgvector",
+   "seconds": 13.523,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "22622351",
+   "system": "qdrant",
+   "seconds": 10.479,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "96761538",
+   "system": "qdrant",
+   "seconds": 10.324,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "96761538",
+   "system": "pgvector",
+   "seconds": 15.444,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "16877897",
+   "system": "pgvector",
+   "seconds": 17.534,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "16877897",
+   "system": "qdrant",
+   "seconds": 12.357,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "23527321",
+   "system": "qdrant",
+   "seconds": 10.098,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "23527321",
+   "system": "pgvector",
+   "seconds": 12.832,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "24710433",
+   "system": "pgvector",
+   "seconds": 13.805,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "24710433",
+   "system": "qdrant",
+   "seconds": 10.408,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "29211919",
+   "system": "qdrant",
+   "seconds": 10.131,
+   "n_jobs": 20
+  },
+  {
+   "cv_id": "29211919",
+   "system": "pgvector",
+   "seconds": 15.453,
+   "n_jobs": 20
+  }
+ ]
+}
