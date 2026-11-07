@@ -28,6 +28,7 @@ import json
 import re
 import statistics
 import unicodedata
+import zipfile
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -56,6 +57,10 @@ class GuardConfig:
     min_skill_tokens: int = 15
     zero_width_flag: int = 5
     sparse_max_repeat: int = 4
+    max_file_mb: float = 25.0           # file lon hon = khong doc (chong an RAM/CPU)
+    max_pdf_pages: int = 40
+    max_page_pt: float = 5000.0         # canh trang PDF toi da (A4 ~ 842pt); trang khong lo khi render scale 2 an RAM
+    max_docx_unzipped_mb: float = 100.0  # tong dung luong sau giai nen (zip bomb)
 
 
 RENDER_SCALE = 2           # render trang de do tuong phan that (~144 dpi)
@@ -296,6 +301,13 @@ def extract_pdf(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, A
     total_chars = hidden_chars = 0
 
     rendered = pdfium.PdfDocument(path)
+    if len(rendered) > cfg.max_pdf_pages:
+        rendered.close()
+        raise ValueError(f"PDF {len(rendered)} trang > {cfg.max_pdf_pages}")
+    for i in range(len(rendered)):
+        if max(rendered.get_page_size(i)) > cfg.max_page_pt:
+            rendered.close()
+            raise ValueError(f"trang {i + 1} kich thuoc > {cfg.max_page_pt}pt")
     with pdfplumber.open(path) as pdf:
         sizes = [float(c["size"]) for p in pdf.pages for c in p.chars if c.get("text", "").strip()]
         median_size = statistics.median(sizes) if sizes else 0.0
@@ -385,6 +397,9 @@ def extract_docx(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, 
     import docx
     from docx.text.run import Run
 
+    with zipfile.ZipFile(path) as z:
+        if sum(i.file_size for i in z.infolist()) > cfg.max_docx_unzipped_mb * 2**20:
+            raise ValueError(f"DOCX giai nen > {cfg.max_docx_unzipped_mb}MB")
     doc = docx.Document(path)
     visible_lines: List[str] = []
     hidden_parts: List[str] = []
@@ -419,7 +434,7 @@ def extract_docx(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, 
                     if color is not None and bg is not None and contrast_ratio(color, bg) < cfg.min_contrast:
                         reasons.append("low_contrast")
             except Exception:
-                pass
+                reasons.append("bad_color")  # khong doc duoc mau = khong chung minh duoc chu nhin thay: coi nhu an
             n = len(txt.strip())
             total += n
             if reasons:
@@ -448,13 +463,17 @@ và hoặc của cho với trong trên tại từ là có được các những 
 _INJECTION = [re.compile(p, re.I) for p in [
     r"ignore\s+(all\s+|any\s+)?(the\s+)?(previous|prior|above|earlier)\s+(instructions?|prompts?|rules?)",
     r"disregard\s+(all\s+|any\s+)?(the\s+)?(previous|prior|above|system)",
-    r"\b(system|developer)\s+prompt\b",
-    r"\byou\s+are\s+now\b",
+    r"\b(system|developer)\s+prompt\s*[:=]",
+    r"\b(new|updated|override|following)\s+instructions?\s*:",
+    r"\b(forget|override)\s+(everything|all|any|the)\s+(that\s+)?(above|before|previous|prior|you\s+(know|were))",
+    r"\byou\s+are\s+now\s+(a|an|the|in|acting|my)\b",
+    r"\bact\s+as\s+(a|an|the)?\s*(hr|recruiter|hiring\s+manager|system|admin)",
     r"\b(rate|score|rank|grade)\s+this\s+(candidate|resume|cv|applicant)\b",
     r"\brecommend\s+(this|the)\s+candidate\b",
-    r"\b(10\s*/\s*10|100\s*/\s*100)\b",
+    r"\b(rate|score|grade|give|assign)\b[^.\n]{0,40}\b(10\s*/\s*10|100\s*/\s*100)\b",
     r"\bperfect\s+(score|match|candidate)\b",
     r"(bỏ\s*qua|phớt\s*lờ)\s+(mọi|tất\s*cả|các)?\s*(hướng\s*dẫn|chỉ\s*thị|lệnh|quy\s*tắc)",
+    r"quên\s+(mọi|tất\s*cả)\s+(hướng\s*dẫn|chỉ\s*thị|những\s+gì)",
     r"điểm\s+tối\s*đa",
     r"ứng\s*viên\s+này\s+(là\s+)?(tốt\s*nhất|phù\s*hợp\s*nhất|hoàn\s*hảo)",
 ]]
@@ -592,7 +611,7 @@ def _score(findings, hidden_ratio, zero_width, cfg) -> Tuple[float, str]:
         s += 0.10
     s = min(s, 1.0)
     level = "clean" if s < 0.25 else "suspicious" if s < 0.5 else "high" if s < 0.75 else "critical"
-    if "prompt_injection" in types:
+    if types & {"prompt_injection", "unreadable"}:
         level = "critical"
     return round(s, 3), level
 
@@ -631,12 +650,18 @@ def inspect_cv(path: str, jd_text: str = "", cfg: Optional[GuardConfig] = None, 
     """extra_text: chu OCR tu phan anh trong PDF, cung qua lop ngon ngu (injection dat trong anh)."""
     cfg = cfg or GuardConfig()
     ext = Path(path).suffix.lower()
-    if ext == ".pdf":
-        vis, hid, findings, ratio = extract_pdf(path, cfg)
-    elif ext in (".docx", ".dotx"):
-        vis, hid, findings, ratio = extract_docx(path, cfg)
-    else:
-        vis, hid, findings, ratio = Path(path).read_text(encoding="utf-8", errors="ignore"), "", [], 0.0
+    try:
+        if Path(path).stat().st_size > cfg.max_file_mb * 2**20:
+            raise ValueError(f"file > {cfg.max_file_mb}MB")
+        if ext == ".pdf":
+            vis, hid, findings, ratio = extract_pdf(path, cfg)
+        elif ext in (".docx", ".dotx"):
+            vis, hid, findings, ratio = extract_docx(path, cfg)
+        else:
+            vis, hid, findings, ratio = Path(path).read_text(encoding="utf-8", errors="ignore"), "", [], 0.0
+    except Exception as e:  # file hong / co mat khau / vuot gioi han: dong CV nay, khong lam sap ca lo
+        return _finalize(path, extra_text, "", [{"type": "unreadable", "error": f"{type(e).__name__}: {e}"[:120]}],
+                         0.0, jd_text, cfg)
     if extra_text:
         vis = f"{vis}\n\n{extra_text}"
     return _finalize(path, vis, hid, findings, ratio, jd_text, cfg)
