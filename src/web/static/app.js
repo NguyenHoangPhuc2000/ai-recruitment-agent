@@ -472,7 +472,7 @@ function renderResult(run, partial = false) {
 
   renderCareer(r);
   startChat(run.id);
-  renderDecisions(r);
+  renderDecisions(r, run.filters);
   if (r.career && r.career.facts) loadLLM(`/api/runs/${run.id}/career-advice`, $("career-llm"), "Đang viết lời tư vấn…");
 
   const tok = r.token_usage || {};
@@ -590,11 +590,12 @@ async function askChat(q) {
   bot.classList.remove("wait");
   if (res && res.text) {
     text.textContent = res.text;
-    const llm = res.source === "llm";
-    if (llm) chatHist.push({ role: "user", text: q }, { role: "assistant", text: res.text });
+    const llm = res.source === "llm", facts = res.source === "facts";
+    if (llm || facts) chatHist.push({ role: "user", text: q }, { role: "assistant", text: res.text });
     const m = document.createElement("p");
     m.className = "turn-meta";
     m.textContent = llm ? `Mô hình ngôn ngữ viết từ dữ kiện của lượt này (${res.seconds} giây).`
+                        : facts ? "Lấy thẳng từ thứ hạng và dữ kiện của lượt này, không qua mô hình ngôn ngữ."
                         : "Câu mẫu: mô hình chưa trả lời được câu này từ dữ kiện.";
     bot.append(m);
     $("chat-status").textContent = res.text;  // đọc một lần khi xong, không đọc từng chữ lúc đang viết
@@ -613,15 +614,23 @@ $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); askChat($
 const ACTION_VN = { reparse: "Đọc lại CV", reparse_ocr: "Đọc lại CV bằng OCR", reparse_failed: "Đọc lại CV thất bại",
   "retry:cv_text": "Tìm lại", "retry:profile": "Tìm lại bằng hồ sơ", accept_result: "Dùng kết quả hiện có",
   re_extract: "Trích lại yêu cầu job", drop_ungrounded: "Bỏ mục không có căn cứ" };
-function renderDecisions(r) {
+function renderDecisions(r, filters) {
   const ds = r.decisions || [];
-  $("agent-notes").hidden = !ds.length;
-  if (!ds.length) return;
   const weak = ds.find((d) => d.action === "accept_result");
-  $("agent-warn").hidden = !weak;
+  // Việc đứng đầu chỉ đáp ứng < 35% yêu cầu khi đang giới hạn một thị trường: thường là ngành ít tin ở thị trường đó
+  // (vd. điều dưỡng trong tin ITviec / VietnamWorks). Đo 2026-11-07: CV hợp thị trường đứng đầu >= 0,5.
+  const top = (r.jobs || [])[0], met = top ? (top.matched_skills || []).length : 0;
+  const tot = top ? met + (top.missing_skills || []).length : 0;
+  const narrow = ["vn", "intl"].includes((filters || {}).market);
+  const scope = !weak && narrow && tot > 0 && met / tot < 0.35;
+  $("agent-notes").hidden = !ds.length && !scope;
+  $("agent-warn").hidden = !weak && !scope;
   $("agent-warn").textContent = weak
     ? "Hồ sơ có ít thông tin nên các việc dưới đây chỉ khớp ở mức thấp. Hãy bổ sung chức danh và kỹ năng rồi tìm lại để có kết quả tốt hơn."
+    : scope ? "Việc đứng đầu mới đáp ứng ít yêu cầu. Phạm vi việc đang giới hạn ở một thị trường nên ngành của bạn có thể ít tin: thử chọn phạm vi \"Tất cả\" rồi tìm lại."
     : "";
+  $("agent-sum").parentElement.hidden = !ds.length;
+  if (!ds.length) return;
   $("agent-sum").textContent = `Tự điều chỉnh ${ds.length} lần trong lượt này`;
   $("agent-list").replaceChildren(...ds.map((d) => Object.assign(document.createElement("li"),
     { textContent: `${ACTION_VN[d.action] || d.action}: ${d.reason}` })));

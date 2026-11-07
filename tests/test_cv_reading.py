@@ -231,3 +231,12 @@ def test_garbled_text_layer_falls_back_to_ocr(tmp_path, monkeypatch):
                                        ("Kỹ sư phần mềm • Python, SQL (2019–2023)", False), ("", False)])
 def test_garbled_detector(text, bad):
     assert cv_parser._garbled(text) is bad
+
+
+def test_zero_width_only_counts_inside_words():
+    from security.cv_guard import normalize_text
+
+    zw = chr(0x200B)
+    assert normalize_text(f"Company Name ／{zw} City , State")[1] == 0          # rác xuất PDF cạnh dấu cách
+    cleaned, n = normalize_text(f"Py{zw}th{zw}{zw}on and SQL")
+    assert cleaned == "Python and SQL" and n == 3                                 # lách lọc từ khoá: vẫn đếm

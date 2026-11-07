@@ -12,6 +12,7 @@ lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt nà
 from __future__ import annotations
 
 import os
+import re
 import time
 from typing import Any, Dict, Iterator, List
 
@@ -26,10 +27,27 @@ _TIMEOUT = 180
 NO_ANSWER = "Dữ kiện của lượt này chưa có thông tin đó. Bạn thử hỏi về hồ sơ đọc được, các việc hợp nhất hoặc cờ kiểm tra CV."
 
 
-def usable(text: str) -> bool:
-    """Loại câu quá ngắn hoặc chỉ nhắc lại lời cảnh báo 'dữ liệu không tin cậy' của prompt."""
+def usable(text: str, n_jobs: int = None) -> bool:
+    """Loại câu quá ngắn, câu chỉ nhắc lại cảnh báo 'dữ liệu không tin cậy' của prompt, và câu nhắc 'Việc N' không tồn tại."""
     t = (text or "").strip()
-    return len(t) >= 15 and "tin cay" not in t.lower().replace("ậ", "a") and "tin cậy" not in t.lower()
+    if len(t) < 15 or "tin cậy" in t.lower() or "tin cay" in t.lower():
+        return False
+    return n_jobs is None or all(1 <= int(n) <= n_jobs for n in re.findall(r"[Vv]iệc\s*(\d+)", t))
+
+
+_BEST = re.compile(r"(?:hợp|tốt|top)\s+nhất|đứng đầu|\bbest\b", re.I)
+
+
+def direct_best(result: Dict[str, Any], question: str):
+    """Câu hỏi 'việc nào hợp nhất': thứ hạng là kết quả của hệ thống, nên trả thẳng từ dữ kiện (việc 1), không để
+    model 3B chọn lại (lần đo thật 2026-11-07: model chọn 'Việc 3')."""
+    jobs = result.get("jobs") or []
+    if not jobs or not _BEST.search(question):
+        return None
+    j = jobs[0]
+    met, miss = j.get("matched_skills") or [], j.get("missing_skills") or []
+    return (f"Việc hợp nhất là {j.get('name')} - {j.get('company') or 'công ty chưa rõ'}: CV đáp ứng {len(met)}/{len(met) + len(miss)} "
+            f"yêu cầu kỹ năng. Đã có: {_skills(met, 8)}. Còn thiếu: {_skills(miss, 8)}.")
 
 
 def _skills(xs, n: int = 10) -> str:
@@ -71,6 +89,9 @@ def answer_stream(result: Dict[str, Any], question: str, history: List[Dict[str,
     """{"text": phần đã viết (cộng dồn)} rồi {"final": {"text", "source", "seconds"}}; LLM lỗi -> final có note."""
     from llm_client import generate_stream
 
+    if (direct := direct_best(result, question)):
+        yield {"final": {"text": direct, "source": "facts", "note": "", "seconds": 0.0}}
+        return
     payload = {"model": CHAT_MODEL, "prompt": build_prompt(result, question, history),
                "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 320}}
     if CHAT_MODEL.startswith("qwen3"):
@@ -85,7 +106,7 @@ def answer_stream(result: Dict[str, Any], question: str, history: List[Dict[str,
                          "seconds": round(time.perf_counter() - t0, 1)}}
         return
     text, sec = text.strip(), round(time.perf_counter() - t0, 1)
-    if not usable(text):  # 3B hay lặp lại cảnh báo bảo mật thay vì trả lời câu ngoài dữ kiện
+    if not usable(text, len(result.get("jobs") or [])):  # 3B hay lặp lại cảnh báo bảo mật thay vì trả lời câu ngoài dữ kiện
         yield {"final": {"text": NO_ANSWER, "source": "template", "note": "câu trả lời của mô hình không dùng được", "seconds": sec}}
         return
     yield {"final": {"text": text, "source": "llm", "note": "", "seconds": sec}}

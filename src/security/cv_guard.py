@@ -466,11 +466,15 @@ _HEAD = re.compile(
 _SKILL_HEAD = re.compile(r"^\s*(skills?|technical skills|core competencies|highlights|kỹ năng)\s*:?\s*$", re.I)
 
 
+# Ky tu vo hinh GIUA hai chu / so (de lach loc tu khoa: "Py\u200bthon"). Ky tu canh dau cach / dau cau la rac cua
+# trinh xuat PDF (vd Resume.csv: "City , State \u200b" sau dau "／") -> bo khoi chu nhung khong dem la dau hieu.
+_ZW_INWORD = re.compile("(?<=\\w)[\u200b\u200c\u200d\u2060\ufeff\u00ad]+(?=\\w)")
+
+
 def normalize_text(text: str) -> Tuple[str, int]:
-    """NFKC + bo ky tu vo hinh. Tra ve (text, so ky tu vo hinh da bo)."""
+    """NFKC + bo ky tu vo hinh. Tra ve (text, so ky tu vo hinh nam GIUA chu / so)."""
     text = unicodedata.normalize("NFKC", text or "")
-    cleaned = text.translate(_ZERO_WIDTH)
-    return cleaned, len(text) - len(cleaned)
+    return text.translate(_ZERO_WIDTH), sum(len(m) for m in _ZW_INWORD.findall(text))
 
 
 def tokenize(text: str) -> List[str]:

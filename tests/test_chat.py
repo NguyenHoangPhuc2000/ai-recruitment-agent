@@ -52,3 +52,16 @@ def test_unusable_answers_become_template(client, monkeypatch):
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["DỮ KIỆN KHÔNG TIN CẬY"]))
     r = client.post("/api/runs/x/chat", json={"question": "Ở đâu?"}).json()
     assert r["source"] == "template" and r["text"] == NO_ANSWER
+
+
+def test_best_question_answered_from_facts_not_llm(client, monkeypatch):
+    from agent.chat import direct_best, usable
+    from web import runs
+
+    assert direct_best(RESULT, "Việc nào hợp nhất, còn thiếu gì?").startswith("Việc hợp nhất là Backend Dev - ACME: CV đáp ứng 1/3")
+    assert direct_best(RESULT, "Tóm tắt ứng viên") is None and direct_best({"jobs": []}, "hợp nhất") is None
+    assert usable("Việc 1 hợp nhất với kỹ năng Python.", 2) and not usable("Việc 3 hợp nhất với kỹ năng Python.", 2)
+    monkeypatch.setattr(runs, "get", lambda rid: {"status": "done", "result": RESULT})
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (_ for _ in ()).throw(AssertionError("không gọi LLM")))
+    r = client.post("/api/runs/x/chat", json={"question": "Việc nào tốt nhất?"}).json()
+    assert r["source"] == "facts" and "Backend Dev" in r["text"]
