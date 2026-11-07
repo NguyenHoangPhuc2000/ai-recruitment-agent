@@ -12,7 +12,7 @@ Quy tắc (mỗi finding: {"type": "inconsistency", "rule", "severity", "detail"
                        so với tổng khoảng thời gian làm việc đã gộp                          medium
   skill_years_exceeds  "8 years Python" nhưng tổng sự nghiệp (cộng thời gian) ngắn hơn >= 2 năm medium
 
-Không kết luận gian lận, chỉ gắn cờ để người duyệt xem. Shortcut: chỉ bắt định dạng ngày của experience.py,
+Chữ OCR: xem tham số `ocr` của check_consistency. Không kết luận gian lận, chỉ gắn cờ để người duyệt xem. Shortcut: chỉ bắt định dạng ngày của experience.py,
 không đọc CV mô tả mốc thời gian bằng chữ ("three years ago").
 """
 
@@ -49,7 +49,9 @@ def _ranges(text: str, as_of: date):
 
 
 def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
-                      as_of: Optional[date] = None) -> List[Dict[str, Any]]:
+                      as_of: Optional[date] = None, ocr: bool = False) -> List[Dict[str, Any]]:
+    """ocr=True (chữ đọc bằng OCR, hay sai chữ số): bỏ các luật cộng nhiều mốc (overlap, years_mismatch,
+    skill_years_exceeds) vì một chữ số sai đã đủ gây cờ nhầm; future_date / reversed_range giữ lại nhưng hạ mức low."""
     text, fields = text or "", fields or {}
     as_of = as_of or date.today()
     now = as_of.year * 12 + as_of.month - 1
@@ -62,6 +64,9 @@ def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
             found.append(_flag("reversed_range", "medium", f"'{snip}' kết thúc trước khi bắt đầu"))
         else:
             valid.append((s, min(e, now + 1), snip))
+
+    if ocr:
+        return [{**f, "severity": "low", "detail": f["detail"] + " (chữ đọc bằng OCR, có thể sai)"} for f in found]
 
     valid.sort()
     for i, (s1, e1, a) in enumerate(valid):

@@ -72,7 +72,7 @@ def parse_cv_node(state: AgentState) -> Dict:
     from parsers.cv_schema import validate_cv_fields
 
     res["fields"], cv_issues = validate_cv_fields(res["fields"])
-    inconsistent = check_consistency(res["text"], res["fields"])
+    inconsistent = check_consistency(res["text"], res["fields"], ocr=res["source"] == "ocr")
     integ["findings"] = (integ.get("findings") or []) + inconsistent  # chỉ gắn cờ, không đổi level / điểm
     integ["cv_issues"] = cv_issues
     return {"parsed_cv": res["fields"], "cv_clean_text": res["text"], "cv_integrity": {"input_cv": integ},

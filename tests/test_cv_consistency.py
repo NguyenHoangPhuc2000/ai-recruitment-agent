@@ -61,3 +61,12 @@ def test_schema_bad_email_and_years_dropped():
 def test_schema_missing_fields():
     _, issues = validate_cv_fields({})
     assert issues == ["missing_name", "missing_title", "missing_skills"]
+
+
+def test_ocr_text_skips_summing_rules_and_downgrades_others():
+    both = ("10 years of experience\n\nExperience\n  A  01/2015 - 12/2019\n  B  06/2016 - 12/2018\n"
+            "  C  03/2028 - Present")
+    plain = {f["rule"] for f in check_consistency(both, {}, AS_OF)}
+    ocr = check_consistency(both, {}, AS_OF, ocr=True)
+    assert {"overlap", "years_mismatch", "future_date"} <= plain
+    assert [f["rule"] for f in ocr] == ["future_date"] and ocr[0]["severity"] == "low" and "OCR" in ocr[0]["detail"]

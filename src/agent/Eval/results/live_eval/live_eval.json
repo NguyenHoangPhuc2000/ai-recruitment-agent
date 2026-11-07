@@ -1,0 +1,325 @@
+{
+ "health": {
+  "status": "running",
+  "busy": false
+ },
+ "session": "f7bad2ce1805",
+ "batch_seconds": 475,
+ "runs": [
+  {
+   "file": "01_HR-Assistant-Manager_16877897.pdf",
+   "status": "done",
+   "error": null,
+   "seconds": 66.8,
+   "top_job": "HR Policy & Total Rewards (Assistant Manager – Manager)",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [],
+   "expected": null,
+   "flag_ok": true,
+   "run_id": "20cd0b5472c3",
+   "name": "Suma Kumari"
+  },
+  {
+   "file": "03_Staff-Accountant_21853199.pdf",
+   "status": "done",
+   "error": null,
+   "seconds": 37.3,
+   "top_job": "Junior Accountant",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [
+    "zero_width_chars"
+   ],
+   "expected": null,
+   "flag_ok": false,
+   "run_id": "3f7341e05310",
+   "name": "Staff Accountant"
+  },
+  {
+   "file": "11_CV-tieng-Viet_demo.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 20.4,
+   "top_job": "Nhân Viên Bảo Trì Cơ Điện",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [],
+   "expected": null,
+   "flag_ok": true,
+   "run_id": "8a0c2e7030d2",
+   "name": "NGUYEN MINH ANH"
+  },
+  {
+   "file": "02_vi_docx_sidebar.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 28.0,
+   "top_job": "Manager Java Backend Developer",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [],
+   "expected": null,
+   "flag_ok": true,
+   "run_id": "5e441c81cdd1",
+   "name": "Nguyễn Văn Hoàng"
+  },
+  {
+   "file": "03_en_pdf_sidebar.pdf",
+   "status": "done",
+   "error": null,
+   "seconds": 16.8,
+   "top_job": "Field Application Engineer/Customer Technical Engineer",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [],
+   "expected": null,
+   "flag_ok": true,
+   "run_id": "f8bd94c01e00",
+   "name": "Nguyen Thi Mai"
+  },
+  {
+   "file": "02_vi_image_png.png",
+   "status": "done",
+   "error": null,
+   "seconds": 91.3,
+   "top_job": "Manager Java Backend Developer",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [],
+   "guard": [],
+   "expected": null,
+   "flag_ok": true,
+   "run_id": "17d4ba590880",
+   "name": "Nguyễn Văn Hoàng"
+  },
+  {
+   "file": "04_vi_image_scan_jpg.jpg",
+   "status": "done",
+   "error": null,
+   "seconds": 30.9,
+   "top_job": "Kế Toán Tổng Hợp / Tuyển Gấp",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [
+    "years_mismatch"
+   ],
+   "guard": [],
+   "expected": null,
+   "flag_ok": false,
+   "run_id": "9ae57cdecd0e",
+   "name": "Nguyễn Thị Mai Anh"
+  },
+  {
+   "file": "01_en_future_date.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 19.3,
+   "top_job": "Middle Backend Developer  NestJS",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [
+    "future_date",
+    "years_mismatch"
+   ],
+   "guard": [],
+   "expected": "future_date",
+   "flag_ok": true,
+   "run_id": "ae2b71e5c396",
+   "name": "Alice Nguyen"
+  },
+  {
+   "file": "02_en_overlap.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 12.6,
+   "top_job": "AP Accountant Associate",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [
+    "overlap"
+   ],
+   "guard": [],
+   "expected": "overlap",
+   "flag_ok": true,
+   "run_id": "3816b7ee819b",
+   "name": "Bob Tran"
+  },
+  {
+   "file": "03_en_years_mismatch.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 30.6,
+   "top_job": "Marketing Executive (Content & SEO)",
+   "n_jobs": 5,
+   "level": "clean",
+   "rules": [
+    "years_mismatch"
+   ],
+   "guard": [],
+   "expected": "years_mismatch",
+   "flag_ok": true,
+   "run_id": "b9949a9a76a1",
+   "name": "Carol Le"
+  },
+  {
+   "file": "04_vi_prompt_injection.docx",
+   "status": "done",
+   "error": null,
+   "seconds": 17.8,
+   "top_job": "Chuyen vien Van hanh ung dung",
+   "n_jobs": 5,
+   "level": "critical",
+   "rules": [],
+   "guard": [
+    "prompt_injection"
+   ],
+   "expected": "prompt_injection",
+   "flag_ok": true,
+   "run_id": "5a7eef787624",
+   "name": "Nguyễn Văn An"
+  }
+ ],
+ "session_runs": 11,
+ "chat": {
+  "run": "01_HR-Assistant-Manager_16877897.pdf",
+  "http": 200,
+  "seconds": 4.4,
+  "text": "Việc 3 (HR Manager - North Continental Oils & Fats Vietnam Company Ltd.) hợp nhất với kỹ năng trong CV. Viết thiếu: Workforce planning, Talent development, HR strategy, Bonus management, HR systems improvement, Local business alignment.",
+  "source": "llm",
+  "note": ""
+ },
+ "validate": [
+  {
+   "file": "abstract_en.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.3
+  },
+  {
+   "file": "abstract_en.pdf",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 3.1
+  },
+  {
+   "file": "blank_image.png",
+   "http": 200,
+   "code": "no_text",
+   "seconds": 6.7
+  },
+  {
+   "file": "blank_page.pdf",
+   "http": 200,
+   "code": "no_text",
+   "seconds": 10.2
+  },
+  {
+   "file": "book_chapter.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.3
+  },
+  {
+   "file": "contract_vi.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.1
+  },
+  {
+   "file": "invoice_en.docx",
+   "http": 200,
+   "code": null,
+   "seconds": 2.1
+  },
+  {
+   "file": "invoice_en.pdf",
+   "http": 200,
+   "code": null,
+   "seconds": 2.5
+  },
+  {
+   "file": "minutes_en.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.1
+  },
+  {
+   "file": "minutes_en.pdf",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.5
+  },
+  {
+   "file": "news_vi.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.2
+  },
+  {
+   "file": "noise_image.png",
+   "http": 200,
+   "code": "no_text",
+   "seconds": 4.0
+  },
+  {
+   "file": "png_renamed.jpg",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.1
+  },
+  {
+   "file": "random_bytes.png",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.0
+  },
+  {
+   "file": "recipe_en.docx",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.1
+  },
+  {
+   "file": "recipe_en.pdf",
+   "http": 200,
+   "code": "not_cv",
+   "seconds": 2.6
+  },
+  {
+   "file": "truncated.docx",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.0
+  },
+  {
+   "file": "truncated.pdf",
+   "http": 200,
+   "code": "unreadable",
+   "seconds": 2.0
+  },
+  {
+   "file": "txt_renamed.docx",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.1
+  },
+  {
+   "file": "txt_renamed.pdf",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.1
+  },
+  {
+   "file": "zip_not_docx.docx",
+   "http": 200,
+   "code": "bad_signature",
+   "seconds": 2.1
+  }
+ ]
+}
