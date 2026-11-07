@@ -1,0 +1,54 @@
+{"file": "01_en_image_png.png", "lang": "en", "kind": "image_png", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_image_scan_jpg.jpg", "lang": "en", "kind": "image_scan_jpg", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_pdf_3col.pdf", "lang": "en", "kind": "pdf_3col", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_docx_timeline.docx", "lang": "en", "kind": "docx_timeline", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_missing_contact.docx", "lang": "en", "kind": "missing_contact", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_missing_dates.docx", "lang": "en", "kind": "missing_dates", "name": "Nguyễn Văn An", "years": null, "expected_ok": true}
+{"file": "01_en_missing_skills.docx", "lang": "en", "kind": "missing_skills", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "01_en_minimal.docx", "lang": "en", "kind": "minimal", "name": "Nguyễn Văn An", "years": null, "expected_ok": true}
+{"file": "01_en_pdf_single_baseline.pdf", "lang": "en", "kind": "pdf_single_baseline", "name": "Nguyễn Văn An", "years": 12, "expected_ok": true}
+{"file": "02_vi_image_png.png", "lang": "vi", "kind": "image_png", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_image_scan_jpg.jpg", "lang": "vi", "kind": "image_scan_jpg", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_pdf_3col.pdf", "lang": "vi", "kind": "pdf_3col", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_docx_timeline.docx", "lang": "vi", "kind": "docx_timeline", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_missing_contact.docx", "lang": "vi", "kind": "missing_contact", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_missing_dates.docx", "lang": "vi", "kind": "missing_dates", "name": "Nguyễn Văn Hoàng", "years": null, "expected_ok": true}
+{"file": "02_vi_missing_skills.docx", "lang": "vi", "kind": "missing_skills", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "02_vi_minimal.docx", "lang": "vi", "kind": "minimal", "name": "Nguyễn Văn Hoàng", "years": null, "expected_ok": true}
+{"file": "02_vi_pdf_single_baseline.pdf", "lang": "vi", "kind": "pdf_single_baseline", "name": "Nguyễn Văn Hoàng", "years": 12, "expected_ok": true}
+{"file": "03_en_image_png.png", "lang": "en", "kind": "image_png", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_image_scan_jpg.jpg", "lang": "en", "kind": "image_scan_jpg", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_pdf_3col.pdf", "lang": "en", "kind": "pdf_3col", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_docx_timeline.docx", "lang": "en", "kind": "docx_timeline", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_missing_contact.docx", "lang": "en", "kind": "missing_contact", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_missing_dates.docx", "lang": "en", "kind": "missing_dates", "name": "Nguyễn Thị Mai Phương", "years": null, "expected_ok": true}
+{"file": "03_en_missing_skills.docx", "lang": "en", "kind": "missing_skills", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "03_en_minimal.docx", "lang": "en", "kind": "minimal", "name": "Nguyễn Thị Mai Phương", "years": null, "expected_ok": true}
+{"file": "03_en_pdf_single_baseline.pdf", "lang": "en", "kind": "pdf_single_baseline", "name": "Nguyễn Thị Mai Phương", "years": 13, "expected_ok": true}
+{"file": "04_vi_image_png.png", "lang": "vi", "kind": "image_png", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_image_scan_jpg.jpg", "lang": "vi", "kind": "image_scan_jpg", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_pdf_3col.pdf", "lang": "vi", "kind": "pdf_3col", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_docx_timeline.docx", "lang": "vi", "kind": "docx_timeline", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_missing_contact.docx", "lang": "vi", "kind": "missing_contact", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_missing_dates.docx", "lang": "vi", "kind": "missing_dates", "name": "Nguyễn Thị Mai Anh", "years": null, "expected_ok": true}
+{"file": "04_vi_missing_skills.docx", "lang": "vi", "kind": "missing_skills", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "04_vi_minimal.docx", "lang": "vi", "kind": "minimal", "name": "Nguyễn Thị Mai Anh", "years": null, "expected_ok": true}
+{"file": "04_vi_pdf_single_baseline.pdf", "lang": "vi", "kind": "pdf_single_baseline", "name": "Nguyễn Thị Mai Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_image_png.png", "lang": "en", "kind": "image_png", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_image_scan_jpg.jpg", "lang": "en", "kind": "image_scan_jpg", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_pdf_3col.pdf", "lang": "en", "kind": "pdf_3col", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_docx_timeline.docx", "lang": "en", "kind": "docx_timeline", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_missing_contact.docx", "lang": "en", "kind": "missing_contact", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_missing_dates.docx", "lang": "en", "kind": "missing_dates", "name": "Nguyễn Hoàng Anh", "years": null, "expected_ok": true}
+{"file": "05_en_missing_skills.docx", "lang": "en", "kind": "missing_skills", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "05_en_minimal.docx", "lang": "en", "kind": "minimal", "name": "Nguyễn Hoàng Anh", "years": null, "expected_ok": true}
+{"file": "05_en_pdf_single_baseline.pdf", "lang": "en", "kind": "pdf_single_baseline", "name": "Nguyễn Hoàng Anh", "years": 12, "expected_ok": true}
+{"file": "06_vi_image_png.png", "lang": "vi", "kind": "image_png", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_image_scan_jpg.jpg", "lang": "vi", "kind": "image_scan_jpg", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_pdf_3col.pdf", "lang": "vi", "kind": "pdf_3col", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_docx_timeline.docx", "lang": "vi", "kind": "docx_timeline", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_missing_contact.docx", "lang": "vi", "kind": "missing_contact", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_missing_dates.docx", "lang": "vi", "kind": "missing_dates", "name": "Nguyễn Thị Mai Anh", "years": null, "expected_ok": true}
+{"file": "06_vi_missing_skills.docx", "lang": "vi", "kind": "missing_skills", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}
+{"file": "06_vi_minimal.docx", "lang": "vi", "kind": "minimal", "name": "Nguyễn Thị Mai Anh", "years": null, "expected_ok": true}
+{"file": "06_vi_pdf_single_baseline.pdf", "lang": "vi", "kind": "pdf_single_baseline", "name": "Nguyễn Thị Mai Anh", "years": 11, "expected_ok": true}

@@ -52,7 +52,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(_SRC.parent / ".env")  # ADMIN_TOKEN, DB_* (Docker truyền qua env_file, không có file thì bỏ qua)
 
-from web import admin, runs, suggest  # noqa: E402
+from web import admin, runs, sessions, suggest  # noqa: E402
 
 sys.path.insert(1, str(_SRC / "embeddings"))  # job_sections (chỉ re, không nạp model)
 from job_sections import EDU_LEVELS, EMPLOYMENT_TYPES, WORK_MODES  # noqa: E402
@@ -95,6 +95,37 @@ def _check_signature(ext: str, data: bytes, name: str = "") -> None:
         raise HTTPException(415, {"code": e.code, "message": (f"'{name}': " if name else "") + e.message})
 
 
+def _need_session(session_id: str) -> None:
+    if session_id and not sessions.exists(session_id):
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+
+
+class SessionReq(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    jd_title: str = Field(default="", max_length=120)
+    jd_text: str = Field(default="", max_length=6000)
+
+
+@app.post("/api/sessions", status_code=201)
+def create_session(req: SessionReq):
+    """Phiên tuyển dụng: gom các lượt CV nộp cho một vị trí (kèm JD tuỳ chọn). Nộp CV vào phiên bằng form field
+    session_id ở /api/runs và /api/batches."""
+    return {"session_id": sessions.create(req.name, req.jd_title, req.jd_text)}
+
+
+@app.get("/api/sessions")
+def list_sessions():
+    return sessions.list_all()
+
+
+@app.get("/api/sessions/{session_id}")
+def get_session(session_id: str):
+    s = sessions.get(session_id)
+    if s is None:
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    return s
+
+
 @app.post("/api/validate-cv")
 async def validate_cv(file: UploadFile = File(...)):
     """Kiểm tra nhanh một file có phải CV đọc được không (không chạy agent): {ok, code, message, chars, source}.
@@ -117,7 +148,8 @@ async def validate_cv(file: UploadFile = File(...)):
 @app.post("/api/runs", status_code=202)
 async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form("vn"), lang: str = Form(""),
                      level: str = Form(""), max_age_days: int = Form(0), employment_type: str = Form(""),
-                     work_mode: str = Form(""), education: str = Form(""), has_salary: bool = Form(False)):
+                     work_mode: str = Form(""), education: str = Form(""), has_salary: bool = Form(False),
+                     session_id: str = Form("")):
     """Bộ lọc (tuỳ chọn): market vn (mặc định) = tin mới crawl ITviec / VietnamWorks, intl = LinkedIn, all = cả hai
     (~69k tin, phần lớn chưa trích sẵn kỹ năng -> chậm hơn); lang vi | en;
     level = cấp độ; max_age_days = tin đăng trong N ngày (chỉ job crawl có ngày đăng).
@@ -140,15 +172,18 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
     if not data:
         raise HTTPException(400, "File rỗng.")
     _check_signature(ext, data)
+    _need_session(session_id)
     run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
+    if session_id:
+        sessions.add_runs(session_id, [run_id])
     return {"run_id": run_id}
 
 
 @app.post("/api/batches", status_code=202)
 async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5), market: str = Form("vn"),
-                       lang: str = Form(""), level: str = Form("")):
+                       lang: str = Form(""), level: str = Form(""), session_id: str = Form("")):
     """Nhiều CV một lần (HR / thư ký): mỗi CV chạy trọn luồng, không dừng kiểm tra hồ sơ, lần lượt từng CV.
     Theo dõi bằng GET /api/batches/{id}; kết quả chi tiết từng CV mở bằng ?run=<id> như lượt thường."""
     market = "" if market == "all" else market
@@ -167,7 +202,11 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
         _check_signature(ext, b, f.filename)
         data.append((f.filename, b))
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
-    return {"batch_id": runs.start_batch(data, max(1, min(10, top_k)), filters)}
+    _need_session(session_id)
+    batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters)
+    if session_id:
+        sessions.add_batch(session_id, batch_id)
+    return {"batch_id": batch_id}
 
 
 @app.get("/api/batches/{batch_id}")
