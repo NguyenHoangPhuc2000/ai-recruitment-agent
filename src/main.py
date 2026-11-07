@@ -229,6 +229,34 @@ def run_career_advice_stream(run_id: str):
     return _sse(events)
 
 
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    text: str = Field(max_length=2000)
+
+
+class ChatReq(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    history: List[ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+@app.post("/api/runs/{run_id}/chat/stream")
+def run_chat_stream(run_id: str, req: ChatReq):
+    """HR hỏi về kết quả của một lượt đã xong (CV, việc hợp nhất, cờ bất thường). SSE: {"text"} cộng dồn, rồi {"final"}."""
+    events = runs.chat_stream(run_id, req.question.strip(), [t.model_dump() for t in req.history])
+    if events is None:
+        raise HTTPException(404, "Chỉ hỏi được khi lượt chạy đã xong.")
+    return _sse(events)
+
+
+@app.post("/api/runs/{run_id}/chat")
+def run_chat(run_id: str, req: ChatReq):
+    """Như /chat/stream nhưng trả một lần: {"text", "source", "note", "seconds"}."""
+    events = runs.chat_stream(run_id, req.question.strip(), [t.model_dump() for t in req.history])
+    if events is None:
+        raise HTTPException(404, "Chỉ hỏi được khi lượt chạy đã xong.")
+    return [ev["final"] for ev in events if "final" in ev][-1]
+
+
 class ProfileEdits(BaseModel):
     """Hồ sơ người dùng đã kiểm tra; trường bỏ trống (không gửi) = giữ bản máy đọc."""
     title: Optional[str] = None

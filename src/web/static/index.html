@@ -211,6 +211,19 @@
           </div>
         </section>
 
+        <section id="chat" class="chat" hidden aria-labelledby="chat-title">
+          <h2 id="chat-title">Hỏi về kết quả</h2>
+          <p class="career-lede">Trả lời từ dữ kiện của lượt này: hồ sơ đọc được, danh sách việc và cờ kiểm tra CV. Với quyết định thật, hãy đối chiếu lại bảng phía trên.</p>
+          <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
+          <ol class="chat-log" id="chat-log"></ol>
+          <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
+          <form class="chat-form" id="chat-form" autocomplete="off">
+            <label class="visually-hidden" for="chat-q">Câu hỏi về kết quả</label>
+            <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: việc nào hợp nhất?">
+            <button type="submit" class="primary" id="chat-send">Hỏi</button>
+          </form>
+        </section>
+
         <p id="run-meta" class="run-meta" hidden></p>
       </section>
     </main>
@@ -241,6 +254,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba14"></script>
+  <script src="/static/app.js?v=hocba16"></script>
 </body>
 </html>

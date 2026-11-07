@@ -479,3 +479,18 @@ def career_text(run_id: str) -> Optional[Dict[str, Any]]:
             career["llm_advice"] = generate("career", career["facts"], _extra_vocab(run["result"]))
             _save(run)
     return career["llm_advice"]
+
+
+def chat_stream(run_id: str, question: str, history: list):
+    """Sự kiện {"text"} / {"final"} trả lời câu hỏi của HR về lượt đã xong; None nếu lượt chưa xong / không có."""
+    from agent.chat import answer_stream
+
+    run = get(run_id)
+    if not run or run.get("status") != "done" or not run.get("result"):
+        return None
+
+    def events():
+        with _gen_lock:  # 1 lời gọi LLM mỗi lúc (GPU 4 GB)
+            yield from answer_stream(run["result"], question, history)
+
+    return events()

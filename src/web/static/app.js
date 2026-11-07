@@ -69,6 +69,7 @@ function follow(runId) {
   $("empty").hidden = true;
   $("jobs").hidden = true;
   $("career").hidden = true;
+  resetChat();
   $("agent-notes").hidden = true;
   $("review").hidden = true;
   $("cv").hidden = true;
@@ -470,6 +471,7 @@ function renderResult(run, partial = false) {
   if (partial) return;  // tư vấn nghề + thời gian xử lý hiện khi lượt xong
 
   renderCareer(r);
+  startChat(run.id);
   renderDecisions(r);
   if (r.career && r.career.facts) loadLLM(`/api/runs/${run.id}/career-advice`, $("career-llm"), "Đang viết lời tư vấn…");
 
@@ -506,8 +508,8 @@ function fitStrip(met, missing) {
 // Giải thích / tư vấn do LLM lõi viết THEO YÊU CẦU từ dữ kiện đã kiểm (agent/hr_reasoning.py); sai -> câu mẫu.
 const llmCache = new Map();
 // Đọc SSE từ `${url}/stream`: sự kiện {text} hiện chữ dần, {final} là kết quả đã qua kiểm (có thể khác chữ đã hiện)
-async function streamLLM(url, onText) {
-  const r = await fetch(`${url}/stream`, { method: "POST" });
+async function streamLLM(url, onText, body) {
+  const r = await fetch(`${url}/stream`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method: "POST" });
   if (!r.ok) return null;
   const reader = r.body.getReader(), dec = new TextDecoder();
   let buf = "", final = null;
@@ -540,6 +542,72 @@ async function loadLLM(url, box, waitText) {
     ? `Mô hình ngôn ngữ viết từ các dữ kiện ở trên (${res.seconds} giây).`
     : "Câu mẫu dựng từ dữ kiện, chưa qua mô hình ngôn ngữ.";
 }
+
+// Hỏi về kết quả (agent/chat.py): trả lời từ dữ kiện của lượt, SSE cộng dồn chữ; lịch sử gửi kèm (server cắt còn 6 tin)
+const CHAT_IDEAS = ["Tóm tắt ứng viên này", "Việc nào hợp nhất, còn thiếu gì?", "CV có điểm gì bất thường không?", "Nên hỏi gì khi phỏng vấn?"];
+let chatRun = null, chatHist = [], chatBusy = false;
+
+function resetChat() {
+  chatRun = null; chatHist = []; chatBusy = false;
+  $("chat").hidden = true;
+  $("chat-log").replaceChildren();
+  $("chat-status").textContent = "";
+}
+
+function startChat(runId) {
+  if (chatRun === runId) return;  // renderResult chạy lại khi poll: giữ hội thoại đang có
+  resetChat();
+  chatRun = runId;
+  $("chat-suggest").replaceChildren(...CHAT_IDEAS.map((q) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = q; b.addEventListener("click", () => askChat(q));
+    li.append(b); return li;
+  }));
+  $("chat").hidden = false;
+}
+
+function turn(cls, who, text) {
+  const li = document.createElement("li");
+  li.className = `turn ${cls}`;
+  const w = document.createElement("span"), t = document.createElement("p");
+  w.className = "turn-who"; w.textContent = who; t.className = "turn-text"; t.textContent = text;
+  li.append(w, t);
+  $("chat-log").append(li);
+  return li;
+}
+
+async function askChat(q) {
+  q = q.trim();
+  if (!q || chatBusy || !chatRun) return;
+  chatBusy = true; $("chat-send").disabled = true; $("chat-q").value = "";
+  turn("user", "Bạn", q);
+  const bot = turn("bot wait", "Trợ lý", "Đang đọc dữ kiện…"), text = bot.querySelector(".turn-text");
+  let res = null;
+  try {
+    res = await streamLLM(`/api/runs/${chatRun}/chat`, (t) => { bot.classList.remove("wait"); text.textContent = t; },
+                          { question: q, history: chatHist });
+  } catch (e) { res = null; }
+  bot.classList.remove("wait");
+  if (res && res.text) {
+    text.textContent = res.text;
+    const llm = res.source === "llm";
+    if (llm) chatHist.push({ role: "user", text: q }, { role: "assistant", text: res.text });
+    const m = document.createElement("p");
+    m.className = "turn-meta";
+    m.textContent = llm ? `Mô hình ngôn ngữ viết từ dữ kiện của lượt này (${res.seconds} giây).`
+                        : "Câu mẫu: mô hình chưa trả lời được câu này từ dữ kiện.";
+    bot.append(m);
+    $("chat-status").textContent = res.text;  // đọc một lần khi xong, không đọc từng chữ lúc đang viết
+  } else {
+    bot.classList.add("err");
+    text.textContent = "Chưa trả lời được lúc này (mô hình ngôn ngữ chưa phản hồi). Câu hỏi đã được giữ lại, bấm Hỏi để thử lại.";
+    $("chat-q").value = q;
+  }
+  bot.scrollIntoView({ block: "nearest" });
+  chatBusy = false; $("chat-send").disabled = false; $("chat-q").focus();
+}
+
+$("chat-form").addEventListener("submit", (e) => { e.preventDefault(); askChat($("chat-q").value); });
 
 // Quyết định của agent (agent/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích
 const ACTION_VN = { reparse: "Đọc lại CV", reparse_ocr: "Đọc lại CV bằng OCR", reparse_failed: "Đọc lại CV thất bại",
@@ -639,7 +707,7 @@ async function submitBatch() {
 const STATUS_VN = { queued: "Đang chờ", running: "Đang chạy", done: "Xong", error: "Lỗi" };
 function followBatch(batchId) {
   clearInterval(pollTimer);
-  for (const id of ["empty", "waiting", "jobs", "career", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
+  for (const id of ["empty", "waiting", "jobs", "career", "chat", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
   $("results-title").textContent = "Kết quả theo lô";
   $("batch").hidden = false;
   const poll = async () => {
