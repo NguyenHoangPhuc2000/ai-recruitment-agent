@@ -273,13 +273,19 @@ def extract_fields(text: str) -> Dict[str, Any]:
     return res
 
 
-def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False, force_ocr: bool = False) -> Dict[str, Any]:
+def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False, force_ocr: bool = False,
+             validate: bool = False) -> Dict[str, Any]:
+    """validate=True (file người dùng nộp): text rỗng / không giống CV -> raise CVRejected TRƯỚC khi gọi LLM."""
     """Entry point cho Agent. is_text=True: đầu vào đã là text CV (vd Resume.csv). force_ocr: xem get_cv_text."""
     if is_text:
         got = {"text": str(path_or_text), "source": "text",
                "integrity": inspect_text(str(path_or_text), jd_text).to_dict()}
     else:
         got = get_cv_text(path_or_text, jd_text, force_ocr=force_ocr)
+    if validate:
+        from parsers.cv_validate import check_text
+
+        check_text(got["text"])
     ext = extract_fields(got["text"])
     return {**got, **ext}
 

@@ -52,15 +52,20 @@ def _add_tokens(total: Dict[str, int] | None, *parts: Dict[str, int] | None) -> 
 def parse_cv_node(state: AgentState) -> Dict:
     print("[CV->Job 1] Parsing CV...")
     from parsers.cv_parser import parse_cv
+    from parsers.cv_validate import CVRejected
 
     try:
         if state.get("cv_file"):
-            res = parse_cv(state["cv_file"])
+            res = parse_cv(state["cv_file"], validate=True)
         elif state.get("cv_raw_text"):
             res = parse_cv(state["cv_raw_text"], is_text=True)
         else:
             return {"parsed_cv": {}, "execution_logs": _log(state, "Không có cv_file / cv_raw_text")}
+    except CVRejected:
+        raise  # file nộp nhầm / trống: dừng lượt chạy, web hiện thông báo theo mã lỗi
     except Exception as e:
+        if state.get("cv_file"):
+            raise CVRejected("unreadable") from e
         return {"parsed_cv": {}, "execution_logs": _log(state, f"cv_parser lỗi: {type(e).__name__}: {e}")}
     integ = res["integrity"]
     from parsers.cv_consistency import check_consistency

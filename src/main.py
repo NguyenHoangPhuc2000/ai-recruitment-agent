@@ -36,6 +36,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from typing import List, Optional
 
 # Console Windows mặc định cp1252 -> print tiếng Việt trong các node làm hỏng cả lượt chạy
@@ -85,6 +86,34 @@ def health():
     return {"status": "running", "busy": runs.busy()}
 
 
+def _check_signature(ext: str, data: bytes, name: str = "") -> None:
+    from parsers.cv_validate import CVRejected, check_signature
+
+    try:
+        check_signature(ext, data)
+    except CVRejected as e:
+        raise HTTPException(415, {"code": e.code, "message": (f"'{name}': " if name else "") + e.message})
+
+
+@app.post("/api/validate-cv")
+async def validate_cv(file: UploadFile = File(...)):
+    """Kiểm tra nhanh một file có phải CV đọc được không (không chạy agent): {ok, code, message, chars, source}.
+    code: bad_signature | unreadable | no_text | not_cv. Đọc cả OCR nên ảnh / PDF scan có thể mất vài giây."""
+    import tempfile
+    from parsers.cv_validate import check_cv_file
+
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED:
+        raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG hoặc JPG (file đang là '{ext or 'không rõ'}').")
+    data = await file.read()
+    if not data or len(data) > MAX_BYTES:
+        raise HTTPException(413 if data else 400, "File rỗng hoặc lớn hơn 10 MB.")
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / f"cv{ext}"
+        path.write_bytes(data)
+        return await run_in_threadpool(check_cv_file, path)
+
+
 @app.post("/api/runs", status_code=202)
 async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market: str = Form("vn"), lang: str = Form(""),
                      level: str = Form(""), max_age_days: int = Form(0), employment_type: str = Form(""),
@@ -110,6 +139,7 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
         raise HTTPException(413, "CV lớn hơn 10 MB. Hãy xuất lại PDF nhẹ hơn hoặc chụp ảnh trang đầu.")
     if not data:
         raise HTTPException(400, "File rỗng.")
+    _check_signature(ext, data)
     run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
@@ -134,6 +164,7 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
         b = await f.read()
         if not b or len(b) > MAX_BYTES:
             raise HTTPException(413, f"'{f.filename}': file rỗng hoặc lớn hơn 10 MB.")
+        _check_signature(ext, b, f.filename)
         data.append((f.filename, b))
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
     return {"batch_id": runs.start_batch(data, max(1, min(10, top_k)), filters)}

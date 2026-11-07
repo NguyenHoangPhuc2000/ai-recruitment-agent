@@ -1,0 +1,21 @@
+{"file": "txt_renamed.pdf", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "txt_renamed.docx", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "zip_not_docx.docx", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "truncated.docx", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "truncated.pdf", "expected": ["no_text", "unreadable"], "got": "unreadable"}
+{"file": "png_renamed.jpg", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "random_bytes.png", "expected": ["bad_signature"], "got": "bad_signature"}
+{"file": "blank_page.pdf", "expected": ["no_text"], "got": "no_text"}
+{"file": "blank_image.png", "expected": ["no_text"], "got": "no_text"}
+{"file": "noise_image.png", "expected": ["no_text"], "got": "no_text"}
+{"file": "book_chapter.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "invoice_en.docx", "expected": ["not_cv"], "got": null}
+{"file": "invoice_en.pdf", "expected": ["not_cv"], "got": null}
+{"file": "news_vi.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "recipe_en.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "recipe_en.pdf", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "contract_vi.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "minutes_en.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "minutes_en.pdf", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "abstract_en.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "abstract_en.pdf", "expected": ["not_cv"], "got": "not_cv"}

@@ -111,6 +111,8 @@ def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
 
 def _fail(run: Dict[str, Any], e: Exception) -> None:
     run["status"], run["error"] = "error", f"{type(e).__name__}: {e}"
+    if hasattr(e, "code"):  # CVRejected: mã lỗi + thông báo tiếng Việt cho HR
+        run["error"], run["error_code"] = e.message, e.code
     for s in run["steps"]:
         if s["status"] in ("running", "waiting"):
             s["status"] = "error"

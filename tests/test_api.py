@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 PDF = ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")
+PNG = bytes([0x89, 0x50, 0x4E, 0x47]) + b"fake"
 
 
 def wait_status(client, run_id, want, timeout=5.0):
@@ -96,6 +97,21 @@ def test_upload_rejects_bad_file(client, monkeypatch, name, data, code):
     assert client.post("/api/runs", files={"file": (name, data)}).status_code == code
 
 
+def test_upload_rejects_fake_extension(client, monkeypatch):
+    from web import runs
+
+    monkeypatch.setattr(runs, "start", lambda *a, **k: pytest.fail("không được chạy agent"))
+    for name, data in [("cv.pdf", b"not a pdf at all"), ("cv.docx", b"PK-not-a-zip"), ("cv.png", b"GIF89a")]:
+        r = client.post("/api/runs", files={"file": (name, data)})
+        assert r.status_code == 415 and r.json()["detail"]["code"] == "bad_signature", name
+
+
+def test_validate_cv_endpoint(client):
+    r = client.post("/api/validate-cv", files={"file": ("cv.docx", b"PK-not-a-zip")})
+    assert r.status_code == 200 and r.json()["ok"] is False and r.json()["code"] == "bad_signature"
+    assert client.post("/api/validate-cv", files={"file": ("cv.txt", b"x")}).status_code == 415
+
+
 @pytest.mark.parametrize("form", [{"market": "us"}, {"lang": "fr"}, {"level": "Boss"}, {"max_age_days": "400"},
                                   {"max_age_days": "-1"}, {"employment_type": "gig"}, {"work_mode": "moon"},
                                   {"education": "doctor"}])
@@ -108,7 +124,7 @@ def test_upload_passes_clamped_top_k_and_filters(client, monkeypatch):
 
     seen = {}
     monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters: seen.update(fn=fn, top_k=top_k, f=filters) or "abc123")
-    r = client.post("/api/runs", files={"file": ("My CV.PNG", b"img", "image/png")},
+    r = client.post("/api/runs", files={"file": ("My CV.PNG", PNG, "image/png")},
                     data={"top_k": "99", "market": "vn", "lang": "", "max_age_days": "30"})
     assert r.status_code == 202 and r.json() == {"run_id": "abc123"}
     assert seen == {"fn": "My CV.PNG", "top_k": 10, "f": {"market": "vn", "max_age_days": 30}}
@@ -193,7 +209,7 @@ def test_batch(client, fake_agent):
 
     assert client.post("/api/batches", files=[("files", ("a.txt", b"x", "text/plain"))]).status_code == 415
     assert client.post("/api/batches", files=[("files", PDF)] * (runs.MAX_BATCH + 1)).status_code == 422
-    r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", b"img", "image/png"))])
+    r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", PNG, "image/png"))])
     assert r.status_code == 202
     bid = r.json()["batch_id"]
     t = time.time()
