@@ -1,0 +1,136 @@
+{
+ "jd": {
+  "counts": {
+   "n": 200,
+   "mean": 10.84,
+   "median": 11.0,
+   "min": 4,
+   "max": 12
+  },
+  "mix_pct": {
+   "education": 2.2,
+   "certification": 1.2,
+   "soft_skill": 13.0,
+   "tool_tech": 10.3,
+   "domain_skill": 73.3
+  },
+  "top": [
+   [
+    "customer service",
+    35
+   ],
+   [
+    "team collaboration",
+    24
+   ],
+   [
+    "bachelor degree",
+    17
+   ],
+   [
+    "microsoft excel",
+    17
+   ],
+   [
+    "team leadership",
+    17
+   ],
+   [
+    "financial reporting",
+    16
+   ],
+   [
+    "regulatory compliance",
+    15
+   ],
+   [
+    "problem solving",
+    14
+   ],
+   [
+    "attention to detail",
+    13
+   ],
+   [
+    "financial analysis",
+    12
+   ]
+  ]
+ },
+ "cv": {
+  "counts": {
+   "n": 24,
+   "mean": 14.96,
+   "median": 10.5,
+   "min": 0,
+   "max": 56
+  },
+  "mix_pct": {
+   "education": 0.0,
+   "certification": 4.2,
+   "soft_skill": 9.5,
+   "tool_tech": 10.3,
+   "domain_skill": 76.0
+  },
+  "top": [
+   [
+    "sales",
+    4
+   ],
+   [
+    "excel",
+    4
+   ],
+   [
+    "microsoft office",
+    4
+   ],
+   [
+    "time management",
+    4
+   ],
+   [
+    "accounting",
+    3
+   ],
+   [
+    "powerpoint",
+    3
+   ],
+   [
+    "haccp certified",
+    3
+   ],
+   [
+    "lean manufacturing certified",
+    3
+   ],
+   [
+    "six sigma certified champion",
+    3
+   ],
+   [
+    "project management",
+    3
+   ]
+  ]
+ },
+ "coverage": {
+  "0": {
+   "n": 12,
+   "strict_mean": 0.07,
+   "relaxed_mean": 0.465
+  },
+  "1": {
+   "n": 41,
+   "strict_mean": 0.106,
+   "relaxed_mean": 0.532
+  },
+  "2": {
+   "n": 45,
+   "strict_mean": 0.16,
+   "relaxed_mean": 0.627
+  }
+ },
+ "pairs": 98
+}
