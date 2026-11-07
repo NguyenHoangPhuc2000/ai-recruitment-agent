@@ -1,0 +1,20 @@
+NGUYỄN VĂN A
+Hà Nội | 0912345678 | nguyenvana@email.com
+
+Summary
+Data Analyst với hơn 4 năm kinh nghiệm trong việc phân tích dữ liệu, xây dựng dashboard trực quan hóa và ứng dụng thống kê để tối ưu hóa quyết định kinh doanh. Thành thạo SQL, Tableau và các phương pháp thống kê nâng cao, có khả năng biến dữ liệu phức tạp thành thông tin chi tiết có giá trị hành động.
+
+Experience
+Data Analyst, Công ty Cổ phần Dữ liệu Công nghệ Số   01/2023 - Present
+- Xây dựng và duy trì các hệ thống báo cáo, dashboard tự động trên Tableau phục vụ ban lãnh đạo, giúp tiết kiệm 20 giờ làm việc thủ công mỗi tuần.
+- Viết các câu lệnh SQL phức tạp để trích xuất, làm sạch và phân tích hàng triệu bản ghi dữ liệu người dùng từ cơ sở dữ liệu quan hệ.
+
+Senior Data Analyst, Công ty TNHH Giải pháp Thương mại Điện tử Toàn Cầu   06/2021 - 09/2023
+- Áp dụng các mô hình thống kê để phân tích hành vi mua sắm của khách hàng, đóng góp trực tiếp vào việc tăng 15% tỷ lệ giữ chân khách hàng.
+- Phối hợp với các phòng ban kinh doanh để xác định các chỉ số đo lường hiệu quả cốt lõi (KPIs) và theo dõi sát sao thông qua các báo cáo trực quan.
+
+Education
+Cử nhân Toán Tin, Trường Đại học Khoa học Tự nhiên - ĐHQGHN   09/2016 - 06/2020
+
+Skills
+SQL, Tableau, Statistics, Python, Data Visualization, A/B Testing, Data Cleaning

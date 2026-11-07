@@ -1,0 +1,22 @@
+John Doe
+Backend Developer | Ho Chi Minh City, Vietnam | john.doe@email.com | +84 900 000 000
+
+Summary
+Result-driven Backend Developer with over 5 years of experience designing and implementing scalable backend systems, robust APIs, and database architectures using Python and SQL. Passionate about containerization, cloud deployment, and optimizing application performance.
+
+Experience
+Senior Backend Developer, Tech Solutions Co.   01/2023 - Present
+- Architected and maintained core microservices using Python and FastAPI, handling over 2 million daily active users with 99.9% uptime.
+- Containerized legacy and new applications using Docker, streamlining CI/CD pipelines and reducing deployment time by 40%.
+
+Backend Software Engineer, DataFlow Systems   06/2021 - 08/2023
+- Developed complex SQL queries and optimized PostgreSQL database performance, reducing query latency by 35% for high-volume reporting modules.
+- Collaborated with frontend teams to design RESTful APIs and integrated third-party payment gateways securely.
+
+Education
+Bachelor of Science in Computer Science, Ho Chi Minh City University of Technology   09/2016 - 06/2020
+
+Skills
+- Languages & Frameworks: Python, Django, FastAPI, Flask
+- Databases & Tools: SQL, PostgreSQL, MySQL, Docker, Git, Redis
+- Methodologies: RESTful APIs, Microservices, CI/CD, Agile/Scrum

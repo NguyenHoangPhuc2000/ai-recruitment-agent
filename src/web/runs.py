@@ -90,7 +90,9 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
     return {"cv": {k: cv.get(k) for k in ("name", "title", "years_experience", "education", "skills")},
             "cv_meta": state.get("cv_meta") or {},
             "integrity": {"level": integ.get("level"), "risk_score": integ.get("risk_score"),
-                          "findings": [f.get("type") for f in integ.get("findings") or []]},
+                          "findings": [f.get("type") for f in integ.get("findings") or []],
+                          "inconsistencies": [f for f in integ.get("findings") or [] if f.get("type") == "inconsistency"],
+                          "cv_issues": integ.get("cv_issues") or []},
             "jobs": jobs, "career": state.get("career_advice") or {}, "decisions": state.get("agent_decisions") or [],
             "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 

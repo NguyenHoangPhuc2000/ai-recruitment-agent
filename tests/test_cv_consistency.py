@@ -1,0 +1,63 @@
+from datetime import date
+
+from parsers.cv_consistency import check_consistency
+from parsers.cv_schema import validate_cv_fields
+
+AS_OF = date(2026, 11, 1)
+
+
+def rules(text, skills=()):
+    return {f["rule"] for f in check_consistency(text, {"skills": list(skills)}, AS_OF)}
+
+
+def test_clean_cv_has_no_findings():
+    text = "Experience\n  Dev, A Corp   01/2018 - 12/2020\n  Senior Dev, B Corp   01/2021 - Present\n3 years of experience"
+    assert rules(text) == set()
+
+
+def test_back_to_back_years_not_overlap():
+    assert rules("Experience\n  A  2015 - 2018\n  B  2018 - 2020") == set()
+
+
+def test_future_date():
+    assert "future_date" in rules("Experience\n  Dev  03/2028 - Present")
+
+
+def test_reversed_range():
+    assert "reversed_range" in rules("Experience\n  Dev  06/2020 - 01/2019")
+
+
+def test_overlap_over_12_months():
+    assert "overlap" in rules("Experience\n  A  01/2015 - 12/2019\n  B  06/2016 - 12/2018")
+
+
+def test_education_ranges_ignored():
+    assert rules("Education\n  BSc  2012 - 2016\n\nExperience\n  Dev  2014 - 2016") == set()
+
+
+def test_years_mismatch():
+    text = "10 years of experience\n\nExperience\n  Dev  01/2023 - 12/2024"
+    assert "years_mismatch" in rules(text)
+
+
+def test_skill_years_exceeds_career():
+    text = "8 years Python\n\nExperience\n  Dev  01/2023 - Present"
+    assert "skill_years_exceeds" in rules(text, ["Python"])
+
+
+def test_skill_years_vietnamese_phrase():
+    text = "Với 9 năm kinh nghiệm về SQL\n\nExperience\n  Dev  01/2024 - Present"
+    assert "skill_years_exceeds" in rules(text, ["SQL"])
+
+
+def test_schema_bad_email_and_years_dropped():
+    out, issues = validate_cv_fields({"name": "A", "title": "Dev", "email": "nope", "years_experience": 99,
+                                      "skills": "Python, python, SQL", "extra": 1})
+    assert out["email"] == "" and out["years_experience"] is None
+    assert out["skills"] == ["Python", "SQL"] and out["extra"] == 1
+    assert issues == ["invalid_email", "invalid_years_experience"]
+
+
+def test_schema_missing_fields():
+    _, issues = validate_cv_fields({})
+    assert issues == ["missing_name", "missing_title", "missing_skills"]

@@ -1,0 +1,20 @@
+Nguyễn Văn A
+Hà Nội | 0912345678 | nguyenvana@email.com
+
+Summary
+Tôi là một Data Analyst có 9 years of SQL với nền tảng vững chắc trong phân tích dữ liệu và thống kê.
+
+Experience
+Senior Data Analyst, Công ty Cổ phần Công nghệ ABC   01/2024 - Present
+- Xây dựng và tối ưu hóa các câu lệnh SQL phức tạp để trích xuất và xử lý dữ liệu lớn phục vụ kinh doanh.
+- Thiết kế các dashboard trực quan trên Tableau giúp ban lãnh đạo theo dõi sát sao các chỉ số KPI.
+
+Junior Data Analyst, Công ty TNHH Giải pháp Dữ liệu XYZ   06/2023 - 12/2023
+- Ứng dụng các phương pháp Statistics để phân tích hành vi người dùng và dự báo xu hướng thị trường.
+- Hỗ trợ các phòng ban khác trong việc làm sạch dữ liệu và tạo báo cáo hàng tuần.
+
+Education
+Cử nhân Khoa học Máy tính, Đại học Bách Khoa Hà Nội   09/2019 - 06/2023
+
+Skills
+SQL, Tableau, Statistics, Python, Excel, Data Modeling

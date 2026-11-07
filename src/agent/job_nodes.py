@@ -63,6 +63,13 @@ def parse_cv_node(state: AgentState) -> Dict:
     except Exception as e:
         return {"parsed_cv": {}, "execution_logs": _log(state, f"cv_parser lỗi: {type(e).__name__}: {e}")}
     integ = res["integrity"]
+    from parsers.cv_consistency import check_consistency
+    from parsers.cv_schema import validate_cv_fields
+
+    res["fields"], cv_issues = validate_cv_fields(res["fields"])
+    inconsistent = check_consistency(res["text"], res["fields"])
+    integ["findings"] = (integ.get("findings") or []) + inconsistent  # chỉ gắn cờ, không đổi level / điểm
+    integ["cv_issues"] = cv_issues
     return {"parsed_cv": res["fields"], "cv_clean_text": res["text"], "cv_integrity": {"input_cv": integ},
             "token_usage": _add_tokens(state.get("token_usage"), res.get("tokens")),
             "cv_meta": {"source": res["source"], "method": res["method"], "years_source": res.get("years_source")},
