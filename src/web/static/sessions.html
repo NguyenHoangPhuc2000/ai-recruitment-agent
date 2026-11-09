@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phiên tuyển dụng</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba25">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba26">
 </head>
 <body class="candidate">
   <div class="shell">
@@ -58,6 +58,19 @@
 
           <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
           <div id="rows" class="jobs"></div>
+
+          <section id="chat" class="chat" hidden aria-labelledby="chat-title">
+            <h2 id="chat-title">Hỏi về phiên này</h2>
+            <p class="career-lede">Trả lời từ dữ kiện của các CV đã xong trong phiên: hồ sơ đọc được, kỹ năng JD đã có hoặc chưa thấy, điểm cần xem lại. Với quyết định thật, hãy đối chiếu lại bảng phía trên.</p>
+            <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
+            <ol class="chat-log" id="chat-log"></ol>
+            <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
+            <form class="chat-form" id="chat-form" autocomplete="off">
+              <label class="visually-hidden" for="chat-q">Câu hỏi về phiên</label>
+              <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: CV nào hợp JD nhất?">
+              <button type="submit" class="primary" id="chat-send">Hỏi</button>
+            </form>
+          </section>
         </div>
       </section>
     </main>

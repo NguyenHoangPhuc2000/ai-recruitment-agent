@@ -313,6 +313,30 @@ def run_chat(run_id: str, req: ChatReq):
     return [ev["final"] for ev in events if "final" in ev][-1]
 
 
+def _session_chat(session_id: str, req: "ChatReq"):
+    if not sessions.exists(session_id):
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    try:
+        events = sessions.chat_stream(session_id, req.question.strip(), [t.model_dump() for t in req.history])
+    except ValueError as e:  # JD không trích được kỹ năng
+        raise HTTPException(400, str(e))
+    if events is None:
+        raise HTTPException(409, "Phiên chưa có CV nào chạy xong để hỏi.")
+    return events
+
+
+@app.post("/api/sessions/{session_id}/chat/stream")
+def session_chat_stream(session_id: str, req: ChatReq):
+    """HR hỏi về cả phiên (CV nào hợp JD nhất, ai chưa thấy kỹ năng nào, so sánh CV). SSE: {"text"} cộng dồn, rồi {"final"}."""
+    return _sse(_session_chat(session_id, req))
+
+
+@app.post("/api/sessions/{session_id}/chat")
+def session_chat(session_id: str, req: ChatReq):
+    """Như /chat/stream nhưng trả một lần: {"text", "source", "note", "seconds"}."""
+    return [ev["final"] for ev in _session_chat(session_id, req) if "final" in ev][-1]
+
+
 class ProfileEdits(BaseModel):
     """Hồ sơ người dùng đã kiểm tra; trường bỏ trống (không gửi) = giữ bản máy đọc."""
     title: Optional[str] = None

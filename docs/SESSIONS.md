@@ -10,6 +10,7 @@ HR tạo phiên           POST /api/sessions {name, jd_title?, jd_text?}  -> {se
 HR nộp CV vào phiên    POST /api/runs      (form: file, ..., session_id)  -> {run_id}      mỗi CV là một lượt
                        POST /api/batches   (form: files[], ..., session_id) -> {batch_id}  mỗi CV của lô là một lượt
 HR xếp hạng CV theo JD GET  /api/sessions/{id}/ranking   CV đã xong, điểm = tỉ lệ kỹ năng JD thấy trong CV; 400 nếu phiên không có JD
+Hỏi về cả phiên        POST /api/sessions/{id}/chat[/stream]  {question, history}  dữ kiện = các CV đã xong (xếp theo JD nếu có JD); 409 nếu chưa CV nào xong
 Giao diện              GET  /sessions   (tạo phiên, nộp lô CV, xem danh sách, xếp hạng)
 HR xem lại             GET  /api/sessions            danh sách phiên (mới nhất trước, có n_runs)
                        GET  /api/sessions/{id}       JD + từng lượt: tên file, trạng thái, tên và chức danh đọc được,

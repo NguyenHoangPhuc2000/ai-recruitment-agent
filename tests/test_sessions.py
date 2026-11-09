@@ -76,3 +76,63 @@ def test_ranking(client, fake_agent, monkeypatch):
 def test_sessions_page(client):
     r = client.get("/sessions")
     assert r.status_code == 200 and "sessions.js" in r.text and client.get("/static/sessions.js").status_code == 200
+
+
+# --------------------------------------------------------------------------
+# Chat cấp phiên
+# --------------------------------------------------------------------------
+ROWS = [
+    {"id": "a", "filename": "a.pdf", "cv": {"name": "An", "title": "Kế toán", "years_experience": 4}, "matched": ["Excel", "GAAP"],
+     "not_seen": ["SAP"], "flags": [{"rule": "overlap", "severity": "low", "detail": "A chồng B 14 tháng"}]},
+    {"id": "b", "filename": "b.pdf", "cv": {"name": "Bình"}, "matched": ["Excel"], "not_seen": ["GAAP", "SAP"], "flags": []},
+]
+
+
+def test_session_chat_answers(client, monkeypatch):
+    from agent.chat import NO_ANSWER_SESSION
+    from web import sessions
+
+    sid = make(client, jd_text="Cần Excel, GAAP, SAP")
+    monkeypatch.setattr(sessions, "rank", lambda s: {"jd": {"skills": ["Excel", "GAAP", "SAP"]}, "ranking": ROWS})
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (_ for _ in ()).throw(AssertionError("không gọi LLM")))
+    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "CV nào hợp nhất?"}).json()  # thứ hạng trả thẳng từ dữ kiện
+    assert r["source"] == "facts" and "An" in r["text"] and "2/3" in r["text"]
+
+    prompts = []
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 2 thiếu GAAP và SAP."]))[1])
+    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Ai thiếu GAAP?"}).json()
+    assert r["source"] == "llm" and "<cv_data>" in prompts[0] and "overlap (low): A chồng B 14 tháng" in prompts[0]
+    assert "CV 2 (b.pdf): Bình" in prompts[0] and "Dữ kiện của phiên này" in prompts[0]
+
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["CV 7 thiếu rất nhiều kỹ năng."]))  # CV không tồn tại
+    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Ai thiếu?"}).json()
+    assert r["source"] == "template" and r["text"] == NO_ANSWER_SESSION
+
+
+def test_session_chat_errors(client, monkeypatch):
+    from web import sessions
+
+    assert client.post("/api/sessions/nope/chat", json={"question": "x"}).status_code == 404
+    sid = make(client, jd_text="Cần Excel")
+    monkeypatch.setattr(sessions, "rank", lambda s: {"jd": {"skills": ["Excel"]}, "ranking": []})
+    assert client.post(f"/api/sessions/{sid}/chat", json={"question": "x"}).status_code == 409  # chưa CV nào xong
+
+    def boom(s):
+        raise ValueError("Không trích được kỹ năng nào từ JD")
+    monkeypatch.setattr(sessions, "rank", boom)
+    assert client.post(f"/api/sessions/{sid}/chat", json={"question": "x"}).status_code == 400
+    assert client.post(f"/api/sessions/{sid}/chat", json={"question": ""}).status_code == 422
+
+
+def test_session_chat_without_jd_lists_cvs(client, monkeypatch):
+    from web import runs, sessions
+
+    sid = make(client)
+    sessions.add_runs(sid, ["r1"])
+    res = {"cv": {"name": "An", "title": "Dev", "years_experience": 3, "skills": ["Python"]},
+           "integrity": {"inconsistencies": [{"rule": "years_mismatch", "severity": "medium", "detail": "khai 9 năm"}]}}
+    monkeypatch.setattr(runs, "get", lambda rid: {"id": rid, "filename": "r1.pdf", "status": "done", "result": res})
+    prompts = []
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 1 là An, có kỹ năng Python."]))[1])
+    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Tóm tắt các CV"}).json()
+    assert r["source"] == "llm" and "không có JD" in prompts[0] and "years_mismatch (medium): khai 9 năm" in prompts[0]

@@ -79,6 +79,7 @@ async function open(id) {
   $("detail").hidden = false;
   $("results-title").textContent = s.name + (s.jd_title ? ` — ${s.jd_title}` : "");
   $("rank").hidden = !s.jd_text;
+  chatSync(id, !!s.jd_text, done);
   if (ranked && done !== rankedDone) {  // xếp hạng tốn thời gian (so nghĩa bằng bge-m3): chỉ tính lại khi có CV mới xong
     try {
       const r = await api(`/api/sessions/${id}/ranking`);
@@ -147,6 +148,78 @@ $("rank").addEventListener("click", () => {
   $("msg").textContent = ranked ? "Đang xếp hạng…" : "";
   open(cur).catch(fail);
 });
+
+// ---------- Hỏi về phiên (chat cấp phiên; cùng kiểu với ô chat của trang chính) ----------
+let chatSid = null, chatHist = [], chatBusy = false;
+const IDEAS_JD = ["CV nào hợp JD nhất?", "Ai chưa thấy kỹ năng nào của JD?", "So sánh hai CV đầu bảng", "CV nào có điểm cần xem lại?"];
+const IDEAS_PLAIN = ["Tóm tắt các CV trong phiên", "CV nào có điểm cần xem lại?"];
+
+function chatSync(id, hasJd, done) {
+  $("chat").hidden = !done;  // cần ít nhất một CV đã xong
+  if (chatSid === id) return;  // render lại khi poll: giữ hội thoại đang có
+  chatSid = id; chatHist = []; chatBusy = false;
+  $("chat-log").replaceChildren();
+  $("chat-suggest").replaceChildren(...(hasJd ? IDEAS_JD : IDEAS_PLAIN).map((q) => {
+    const li = el("li"), b = el("button", "", q);
+    b.type = "button"; b.addEventListener("click", () => askChat(q));
+    li.append(b); return li;
+  }));
+}
+
+function turn(cls, who, text) {
+  const li = el("li", `turn ${cls}`);
+  li.append(el("span", "turn-who", who), el("p", "turn-text", text));
+  $("chat-log").append(li);
+  return li;
+}
+
+async function streamChat(url, body, onText) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `Lỗi ${r.status}`);
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", final = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return final;
+    buf += dec.decode(value, { stream: true });
+    const parts = buf.split("\n\n");
+    buf = parts.pop();
+    for (const p of parts) {
+      const ev = JSON.parse(p.replace(/^data: /, ""));
+      if (ev.final) final = ev.final; else onText(ev.text);
+    }
+  }
+}
+
+async function askChat(q) {
+  q = q.trim();
+  if (!q || chatBusy || !chatSid) return;
+  chatBusy = true; $("chat-send").disabled = true; $("chat-q").value = "";
+  turn("user", "Bạn", q);
+  const bot = turn("bot wait", "Trợ lý", "Đang đọc dữ kiện…"), text = bot.querySelector(".turn-text");
+  let res = null, err = "";
+  try {
+    res = await streamChat(`/api/sessions/${chatSid}/chat/stream`, { question: q, history: chatHist }, (t) => { bot.classList.remove("wait"); text.textContent = t; });
+  } catch (e) { err = e.message; }
+  bot.classList.remove("wait");
+  if (res && res.text) {
+    text.textContent = res.text;
+    const llm = res.source === "llm", facts = res.source === "facts";
+    if (llm || facts) chatHist.push({ role: "user", text: q }, { role: "assistant", text: res.text });
+    bot.append(el("p", "turn-meta", llm ? `Mô hình ngôn ngữ viết từ dữ kiện của phiên này (${res.seconds} giây).`
+      : facts ? "Lấy thẳng từ thứ hạng và dữ kiện của phiên này, không qua mô hình ngôn ngữ."
+      : "Câu mẫu: mô hình chưa trả lời được câu này từ dữ kiện."));
+    $("chat-status").textContent = res.text;
+  } else {
+    bot.classList.add("err");
+    text.textContent = err || "Chưa trả lời được lúc này (mô hình ngôn ngữ chưa phản hồi). Câu hỏi đã được giữ lại, bấm Hỏi để thử lại.";
+    $("chat-q").value = q;
+  }
+  bot.scrollIntoView({ block: "nearest" });
+  chatBusy = false; $("chat-send").disabled = false; $("chat-q").focus();
+}
+
+$("chat-form").addEventListener("submit", (e) => { e.preventDefault(); askChat($("chat-q").value); });
 
 const route = () => { const id = location.hash.slice(1); if (id) open(id).catch(fail); };
 window.addEventListener("hashchange", route);

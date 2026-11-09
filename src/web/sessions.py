@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 from web import runs
 
 _lock = threading.Lock()
+_rank_cache: Dict[str, Any] = {}  # sid -> (các lượt đã xong, kết quả rank())
 
 
 def _path(sid: str):
@@ -74,7 +75,8 @@ def get(sid: str) -> Optional[Dict[str, Any]]:
         rows.append({"id": rid, "filename": run.get("filename"), "status": run["status"], "error": run.get("error"),
                      "batch": run.get("batch"), "created_at": run.get("created_at"), "cv": res.get("cv") or {},
                      "top_job": (jobs[0].get("name") if jobs else None),
-                     "integrity_level": (res.get("integrity") or {}).get("level")})
+                     "integrity_level": (res.get("integrity") or {}).get("level"),
+                     "inconsistencies": (res.get("integrity") or {}).get("inconsistencies") or []})
     return {**s, "runs": rows}
 
 
@@ -104,14 +106,42 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         with _lock:
             _path(sid).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     skills, matcher, rows = s["jd"]["skills"], SkillMatcher(), []
-    for r in get(sid)["runs"]:
-        if r["status"] != "done":
-            continue
+    done = [r for r in get(sid)["runs"] if r["status"] == "done"]
+    key = tuple(r["id"] for r in done)
+    if _rank_cache.get(sid, (None, None))[0] == key:  # so nghĩa bằng bge-m3 tốn thời gian: không tính lại khi chưa có CV mới xong
+        return _rank_cache[sid][1]
+    for r in done:
         ph = cv_phrases(r["cv"])
         m = matcher.match(skills, ph, "\n".join(ph))
         n = len(skills)
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
                      "score": len(m["matched"]) / n if n else None, "matched": [x[0] for x in m["matched"]],
-                     "not_seen": m["missing"]})
+                     "not_seen": m["missing"], "flags": r["inconsistencies"]})
     rows.sort(key=lambda x: -(x["score"] or 0))
-    return {"jd": s["jd"], "ranking": rows}
+    out = {"jd": s["jd"], "ranking": rows}
+    _rank_cache[sid] = (key, out)
+    return out
+
+
+def chat_stream(sid: str, question: str, history: list):
+    """Sự kiện {"text"} / {"final"} trả lời HR về cả phiên (CV xếp theo JD, hoặc danh sách CV nếu phiên không có JD).
+    None nếu không có phiên hoặc chưa CV nào xong; ValueError nếu JD không trích được kỹ năng (từ rank)."""
+    from agent.chat import answer_session_stream
+
+    s = _load(sid)
+    if s is None:
+        return None
+    if s["jd_text"]:
+        r = rank(sid)
+        jd, rows = r["jd"]["skills"], r["ranking"]
+    else:
+        jd = []
+        rows = [{**x, "matched": [], "not_seen": [], "flags": x["inconsistencies"]} for x in get(sid)["runs"] if x["status"] == "done"]
+    if not rows:
+        return None
+
+    def events():
+        with runs._gen_lock:  # 1 lời gọi LLM mỗi lúc (GPU 4 GB), chung với chat từng lượt
+            yield from answer_session_stream(jd, rows, question, history)
+
+    return events()
