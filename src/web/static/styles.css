@@ -554,3 +554,23 @@ body.admin :focus-visible { outline-offset: 3px; }
   .bar-col { display: none; }
   .task { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ---------- Trang phiên tuyển dụng (/sessions) ---------- */
+.field textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--ink-2); border-radius: var(--r); background: var(--surface); resize: vertical; }
+.field textarea:focus-visible { border-color: var(--pen); outline-offset: 1px; }
+.sess-list { display: grid; gap: 2px; }
+.sess-list li { display: grid; padding: 10px 12px; background: var(--surface); }
+.sess-list a { font-weight: 600; color: var(--ink); text-decoration: none; }
+.sess-list a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }  /* xanh chỉ dành cho dữ liệu đọc từ CV */
+.sess-list span { color: var(--ink-2); font-size: var(--step--1); }
+.empty-note { max-width: 62ch; font-size: var(--step-1); line-height: 1.35; }
+.sess-msg { margin: 14px 0 0; color: var(--ink-2); font-size: var(--step--1); }
+.sess-actions { display: flex; gap: 8px; margin: 14px 0; }
+#upload { max-width: 460px; margin-bottom: 8px; }
+.plain .jobs-head, .plain .job { grid-template-columns: 48px minmax(0, 1fr) 132px; }
+.plain .jobs-head span:nth-child(n+3):nth-child(-n+4) { display: none; }
+@media (max-width: 960px) { .sess-actions { flex-wrap: wrap; } }
+#new { margin-top: 12px; }
+a.toggle { color: var(--ink); text-decoration: none; }  /* nút dạng liên kết: xanh chỉ dành cho dữ liệu đọc từ CV */
+a.toggle:hover { color: var(--surface); }
+.jobs-head:has(+ #rows:empty) { display: none; }

@@ -94,13 +94,13 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         return None
     if not s["jd_text"]:
         raise ValueError("Phiên này chưa có JD để xếp hạng.")
-    from agent.explain import SkillMatcher, cv_phrases, normalize_skills
+    from agent.explain import SkillMatcher, cv_phrases, extract_job_skills, filter_requirements, normalize_skills
 
-    if "jd" not in s:  # parse_jd gọi LLM: chỉ làm một lần cho mỗi phiên
-        from parsers.jd_parser import parse_jd
-
-        jd = parse_jd(s["jd_text"])
-        s["jd"] = {"skills": normalize_skills(jd["required_skills"]), "min_experience": jd["min_experience"]}
+    if not (s.get("jd") or {}).get("skills"):  # gọi LLM: chỉ làm một lần cho mỗi phiên (cùng bộ trích kỹ năng với tin tuyển dụng của agent)
+        skills = filter_requirements(normalize_skills(extract_job_skills({"title": s["jd_title"], "description": s["jd_text"]})[0]))
+        if not skills:
+            raise ValueError("Không trích được kỹ năng nào từ JD (LLM lỗi hoặc JD quá ngắn); thử lại sau.")
+        s["jd"] = {"skills": skills}
         with _lock:
             _path(sid).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     skills, matcher, rows = s["jd"]["skills"], SkillMatcher(), []

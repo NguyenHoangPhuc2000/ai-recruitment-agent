@@ -5,33 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phiên tuyển dụng</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba15">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba24">
 </head>
-<body class="admin">
-  <header class="masthead admin-head">
-    <p class="crumb"><a href="/">← Trang ứng viên</a></p>
-    <h1>Phiên tuyển dụng</h1>
-  </header>
-  <main class="admin-main">
-    <form id="new">
-      <label class="field"><span>Tên vị trí</span><input name="name" maxlength="80" required></label>
-      <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
-      <label class="field"><span>Nội dung JD (tuỳ chọn, dùng để xếp hạng CV)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
-      <button class="primary" type="submit">Tạo phiên</button>
-    </form>
-    <p class="form-error" id="err" role="alert" hidden></p>
-    <ul id="list"></ul>
-    <section id="detail" hidden>
-      <h2 id="d-name"></h2>
-      <form id="upload">
-        <input name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" multiple required>
-        <button class="primary" type="submit">Nộp CV vào phiên</button>
-      </form>
-      <button id="rank" type="button">Xếp hạng theo JD</button>
-      <p id="msg" role="status"></p>
-      <table id="rows"></table>
-    </section>
-  </main>
+<body class="candidate">
+  <div class="shell">
+    <aside class="rail" aria-label="Phiên tuyển dụng">
+      <h1 class="brand">Phiên tuyển dụng</h1>
+      <p class="field-hint"><a href="/">← Trang ứng viên</a></p>
+
+      <ul id="list" class="sess-list" aria-label="Các phiên"></ul>
+
+      <details id="new-wrap" class="more-filters">
+        <summary>Tạo phiên mới</summary>
+        <form id="new" class="drop" novalidate>
+          <label class="field"><span>Vị trí đang tuyển</span><input name="name" maxlength="80" required></label>
+          <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
+          <label class="field"><span>Nội dung JD (tuỳ chọn)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
+          <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo kỹ năng JD yêu cầu.</p>
+          <button type="submit" class="primary">Tạo phiên</button>
+        </form>
+      </details>
+      <p class="form-error" id="err" role="alert" hidden></p>
+
+    </aside>
+
+    <main class="work">
+      <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title">Chọn hoặc tạo một phiên</h2>
+        <p class="form-error" id="werr" role="alert" hidden></p>
+        <p id="empty" class="empty-note">Phiên gom các CV nộp cho một vị trí, để xem lại theo từng đợt.</p>
+
+        <div id="detail" hidden>
+          <details id="up-wrap" class="more-filters">
+            <summary>Nộp CV vào phiên</summary>
+            <form id="upload" class="drop">
+              <input id="files" name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden" multiple required>
+              <label for="files" class="drop-target">
+                <span class="drop-main" id="files-label">Chọn CV để nộp vào phiên</span>
+                <span class="drop-sub">PDF, DOCX hoặc ảnh, tối đa 30 CV một lần.</span>
+              </label>
+              <button type="submit" class="primary" id="send" hidden>Nộp các CV đã chọn</button>
+            </form>
+
+          </details>
+
+          <p id="msg" class="sess-msg" role="status"></p>
+          <p id="jd" class="sess-msg" hidden></p>
+          <div class="sess-actions">
+            <button id="rank" type="button" class="toggle">Xếp hạng theo JD</button>
+            <button id="refresh" type="button" class="toggle">Làm mới</button>
+          </div>
+
+          <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <div id="rows" class="jobs"></div>
+        </div>
+      </section>
+    </main>
+  </div>
   <script src="/static/sessions.js"></script>
 </body>
 </html>

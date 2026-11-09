@@ -24,5 +24,5 @@ Xem một CV             GET  /api/runs/{run_id}  (có trường "session"); h�
 ## Chưa có
 
 - Xếp hạng chỉ so kỹ năng + chức danh + học vấn đã parse của CV (không giữ toàn văn CV); số năm kinh nghiệm chỉ hiển thị.
-- Không có xếp hạng JD → CV bằng embedding / rerank như luồng CV → job; JD parse bằng LLM nên chạy 1 lần rồi lưu vào phiên.
+- Không có xếp hạng JD → CV bằng embedding / rerank như luồng CV → job; JD trích kỹ năng bằng LLM (extract_job_skills) nên chạy 1 lần rồi lưu vào phiên.
 - Chưa sửa / xoá phiên, chưa chuyển lượt giữa các phiên; trang /sessions chưa tự làm mới khi CV chạy xong.

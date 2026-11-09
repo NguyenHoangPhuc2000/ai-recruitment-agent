@@ -48,7 +48,6 @@ def test_runs_and_batches_join_session(client, fake_agent):
 
 def test_ranking(client, fake_agent, monkeypatch):
     from agent import explain
-    from parsers import jd_parser
 
     class M:  # khớp theo nguyên văn, không cần bge-m3
         def match(self, skills, phrases, text):
@@ -56,10 +55,14 @@ def test_ranking(client, fake_agent, monkeypatch):
             return {"matched": [(s, "x") for s in ok], "missing": [s for s in skills if s not in ok], "text_only": []}
 
     monkeypatch.setattr(explain, "SkillMatcher", M)
-    monkeypatch.setattr(jd_parser, "parse_jd", lambda t: {"required_skills": ["Excel", "Kế toán"], "min_experience": 2, "education": ""})
+    skills = [["Excel", "Kế toán"]]
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (skills[0], {}, 0.0))
     assert client.get("/api/sessions/nope/ranking").status_code == 404
     assert client.get(f"/api/sessions/{make(client)}/ranking").status_code == 400  # không có JD
     sid = make(client, jd_text="Cần Excel, Kế toán")
+    skills[0] = []  # LLM lỗi: báo lỗi và không lưu cache rỗng
+    assert client.get(f"/api/sessions/{sid}/ranking").status_code == 400
+    skills[0] = ["Excel", "Kế toán"]
     assert client.get(f"/api/sessions/{sid}/ranking").json()["ranking"] == []
     bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
     t = time.time()
