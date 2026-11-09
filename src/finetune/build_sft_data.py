@@ -74,7 +74,10 @@ def ocr_noise(text: str, rng: random.Random, p: float = 0.02) -> str:
     return "".join(out)
 
 
-def build_cv_parse(n: int, seed: int, noise_ratio: float) -> List[Dict]:
+def build_cv_parse(n: int, seed: int, noise_ratio: float, val_ratio: float = 0.1,
+                   test_n: int = 60, test_seed: int = 42) -> Dict[str, List[Dict]]:
+    """Trả {"train": [...], "val": [...]}. Bỏ các dòng Resume.csv mà bộ eval (synth_cvs: sample(test_n, seed))
+    đã dùng; tách train/val theo dòng nguồn TRƯỚC, chỉ chèn nhiễu OCR vào train (val sạch như eval thật)."""
     from faker import Faker
 
     from parsers.cv_ocr.synth_cvs import RESUME_CSV, make_record
@@ -84,7 +87,20 @@ def build_cv_parse(n: int, seed: int, noise_ratio: float) -> List[Dict]:
     rng, fake = random.Random(seed), Faker("en_US")
     Faker.seed(seed)
     df = pd.read_csv(RESUME_CSV).dropna(subset=["Resume_str", "Category"])
-    rows = df.sample(n, replace=n > len(df), random_state=seed).reset_index(drop=True)
+    df = df.drop(index=df.sample(test_n, random_state=test_seed).index)
+    df = df.sample(frac=1, random_state=seed).reset_index(drop=True)
+    n_val = max(1, int(len(df) * val_ratio))
+    sources = {"val": df.iloc[:n_val], "train": df.iloc[n_val:]}
+    sizes = {"val": max(1, int(n * val_ratio)), "train": n - max(1, int(n * val_ratio))}
+    out = {}
+    for split, src in sources.items():
+        out[split] = _cv_parse_rows(src.sample(sizes[split], replace=sizes[split] > len(src), random_state=seed)
+                                    .reset_index(drop=True), rng, fake, noise_ratio if split == "train" else 0.0,
+                                    make_record, _PROMPT, UNTRUSTED_NOTICE, wrap_untrusted)
+    return out
+
+
+def _cv_parse_rows(rows, rng, fake, noise_ratio, make_record, _PROMPT, UNTRUSTED_NOTICE, wrap_untrusted) -> List[Dict]:
     data = []
     for i, row in rows.iterrows():
         rec = make_record(i, row, rng, fake)
@@ -154,8 +170,14 @@ def main():
     ap.add_argument("--val-ratio", type=float, default=0.1)
     ap.add_argument("--seed", type=int, default=7)  # khác seed 42 của bộ eval 60 CV ảnh
     a = ap.parse_args()
-    data = build_cv_parse(a.n, a.seed, a.noise_ratio) if a.task == "cv_parse" else build_job_skills(Path(a.jobs), a.teacher)
-    write_split(data, a.task, a.val_ratio, a.seed)
+    if a.task == "cv_parse":
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        for name, part in build_cv_parse(a.n, a.seed, a.noise_ratio, a.val_ratio).items():
+            path = OUT_DIR / f"cv_parse_{name}.jsonl"
+            path.write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in part), encoding="utf-8")
+            print(f"Đã ghi {len(part)} mẫu -> {path}")
+    else:
+        write_split(build_job_skills(Path(a.jobs), a.teacher), a.task, a.val_ratio, a.seed)
 
 
 if __name__ == "__main__":
