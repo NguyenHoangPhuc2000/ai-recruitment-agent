@@ -70,3 +70,20 @@ def test_ocr_text_skips_summing_rules_and_downgrades_others():
     ocr = check_consistency(both, {}, AS_OF, ocr=True)
     assert {"overlap", "years_mismatch", "future_date"} <= plain
     assert [f["rule"] for f in ocr] == ["future_date"] and ocr[0]["severity"] == "low" and "OCR" in ocr[0]["detail"]
+
+
+def test_same_range_written_twice_is_not_overlap():  # tóm tắt + mục kinh nghiệm cùng ghi một khoảng
+    assert "overlap" not in rules("Summary  05/2000 - 11/2008\nExperience\n  Dev  05/2000 - 11/2008")
+
+
+def test_career_span_containing_jobs_is_not_overlap():
+    text = "Summary  1995 - Present\nExperience\n  A  01/2002 - 07/2012\n  B  09/2012 - 09/2014"
+    assert "overlap" not in rules(text)
+
+
+def test_real_overlap_between_two_jobs_still_flagged():
+    assert "overlap" in rules("Experience\n  A  01/2018 - 12/2020\n  B  03/2019 - 06/2021")
+
+
+def test_far_future_number_is_not_a_date():  # '2319-1902' (số điện thoại / mã) không phải khoảng làm việc
+    assert rules("Contact 555-2319-1902\nExperience\n  Dev  2319 - 1902") == set()

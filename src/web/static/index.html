@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Việc làm hợp với CV của bạn</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba24">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba25">
 </head>
 <body class="candidate">
   <a class="skip" href="#results">Bỏ qua tới kết quả</a>
@@ -115,6 +115,7 @@
         <form id="review" class="review" hidden novalidate aria-labelledby="results-title">
           <p class="review-lede">Chữ xanh là phần máy đọc được, nhất là ảnh chụp có thể sai. Sửa chỗ chưa đúng, thêm kỹ năng còn thiếu.</p>
           <p class="review-src" id="review-src"></p>
+          <ul class="flags" id="r-flags" aria-label="Điểm cần xem lại trong CV" hidden></ul>
 
           <div class="review-grid">
             <div class="review-col">
@@ -173,6 +174,7 @@
             <div><dt>Cách đọc CV</dt><dd id="cv-source"></dd></div>
             <div><dt>Kiểm tra CV</dt><dd id="cv-guard"></dd></div>
           </dl>
+          <ul class="flags" id="cv-flags" aria-label="Điểm cần xem lại trong CV" hidden></ul>
           <h3 class="sub">Kỹ năng</h3>
           <ul class="tags" id="cv-skills"></ul>
           <p class="edited-note" id="cv-edited" hidden></p>
@@ -263,6 +265,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba24"></script>
+  <script src="/static/app.js?v=hocba25"></script>
 </body>
 </html>

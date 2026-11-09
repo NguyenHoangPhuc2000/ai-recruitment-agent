@@ -40,7 +40,8 @@ def _ranges(text: str, as_of: date):
         if next((n for p, n in reversed(heads) if p < m.start()), None) in _EDU_HEADINGS:
             continue
         s, e = _to_months(m.group(1), as_of), _to_months(m.group(2), as_of)
-        if s is None or e is None or s < 1950 * 12:
+        # năm quá xa ('2319-1902' là số điện thoại / mã, Resume.csv id 19717385) không phải ngày làm việc
+        if s is None or e is None or s < 1950 * 12 or s > (as_of.year + 10) * 12 or e > (as_of.year + 10) * 12:
             continue
         if re.fullmatch(r"\d{4}", m.group(2).strip()):
             e += 11
@@ -69,8 +70,12 @@ def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
         return [{**f, "severity": "low", "detail": f["detail"] + " (chữ đọc bằng OCR, có thể sai)"} for f in found]
 
     valid.sort()
-    for i, (s1, e1, a) in enumerate(valid):
-        for s2, e2, b in valid[i + 1:]:
+    # Cùng một khoảng ghi hai lần (tóm tắt + mục kinh nghiệm) chỉ tính một; khoảng bao trọn >= 2 khoảng khác ("1995-Present"
+    # tóm tắt cả sự nghiệp) không phải một công việc. Resume.csv 300 CV: 103 bị gắn cờ overlap, phần lớn vì hai dạng này.
+    jobs = list({(s, e): (s, e, a) for s, e, a in valid}.values())
+    jobs = [j for j in jobs if sum(o[0] >= j[0] and o[1] <= j[1] and o[:2] != j[:2] for o in jobs) < 2]
+    for i, (s1, e1, a) in enumerate(jobs):
+        for s2, e2, b in jobs[i + 1:]:
             if s2 >= e1:
                 break
             if min(e1, e2) - s2 > OVERLAP_MONTHS:

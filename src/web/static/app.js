@@ -304,6 +304,32 @@ async function loadRelated() {
   } catch { box.hidden = true; }
 }
 
+// Mâu thuẫn trong CV (parsers/cv_consistency.py): chỉ gắn cờ để người duyệt xem, không kết luận gian lận
+const RULE_VN = {
+  future_date: "Ngày làm việc ở tương lai",
+  reversed_range: "Ngày kết thúc trước ngày bắt đầu",
+  overlap: "Hai công việc chồng thời gian",
+  years_mismatch: "Số năm khai khác tổng thời gian làm việc",
+  skill_years_exceeds: "Số năm dùng kỹ năng dài hơn cả sự nghiệp",
+};
+const SEV_VN = { high: "nên xem trước", medium: "nên xem", low: "tham khảo" };
+function renderFlags(ul, list) {
+  ul.hidden = !list.length;
+  ul.replaceChildren(...list.map((f) => {
+    const li = document.createElement("li");
+    const b = document.createElement("strong");
+    b.textContent = `${RULE_VN[f.rule] || f.rule} (${SEV_VN[f.severity] || f.severity})`;
+    li.append(b, ` ${f.detail}`);
+    return li;
+  }));
+  if (list.length) {
+    const note = document.createElement("li");
+    note.className = "flags-note";
+    note.textContent = "Máy chỉ đánh dấu chỗ cần xem lại, không kết luận CV sai hay gian lận. Có thể là việc làm song song hoặc CV ghi tóm tắt.";
+    ul.append(note);
+  }
+}
+
 function renderReview(run) {
   if (reviewRun === run.id) return;
   reviewRun = run.id;
@@ -316,6 +342,7 @@ function renderReview(run) {
   $("cv").hidden = true;
   $("review-src").textContent = `Cách đọc: ${CV_SOURCE[p.cv_meta.source] || "không rõ"}${cv.name ? `, CV của ${cv.name}` : ""}.`
     + (p.integrity.level && p.integrity.level !== "clean" ? " CV có dấu hiệu bất thường, kết quả cần người duyệt." : "");
+  renderFlags($("r-flags"), p.integrity.inconsistencies || []);
   $("r-title").value = cv.title || "";
   $("r-years").value = cv.years_experience ?? "";
   $("r-years-src").textContent = cv.years_experience != null ? `Máy tính ${YEARS_SOURCE[p.cv_meta.years_source] || "ước lượng"}.` : "Máy chưa xác định được, hãy điền.";
@@ -403,10 +430,11 @@ function renderResult(run, partial = false) {
       : "Chưa xác định được";
     $("cv-edu").textContent = r.cv.education || "Chưa thấy trong CV";
     $("cv-source").textContent = CV_SOURCE[r.cv_meta.source] || r.cv_meta.source || "";
+    renderFlags($("cv-flags"), r.integrity.inconsistencies || []);
     const lvl = r.integrity.level;
     $("cv-guard").textContent = !lvl || lvl === "clean"
       ? "Không thấy chữ ẩn hay câu lệnh chèn vào CV"
-      : `Có dấu hiệu bất thường (${(r.integrity.findings || []).join(", ")}). Kết quả cần người duyệt.`;
+      : `Có dấu hiệu bất thường (${r.integrity.findings.filter((f) => f !== "inconsistency").join(", ")}). Kết quả cần người duyệt.`;
     $("cv-skills").replaceChildren(...(r.cv.skills || []).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
     const changed = run.review?.changed || [];
     $("cv-edited").hidden = !run.review;
