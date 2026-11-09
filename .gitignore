@@ -78,3 +78,6 @@ bundle*.7z
 bundle*.zip
 wheels*.7z
 wheels*.zip
+
+# graphify chạy bên vault (CVmatching), không lưu trong repo
+graphify-out/
