@@ -44,3 +44,32 @@ def test_runs_and_batches_join_session(client, fake_agent):
     assert client.get(f"/api/runs/{rid}").json()["session"] == sid
     other = make(client, "Khác")
     assert client.get(f"/api/sessions/{other}").json()["runs"] == []  # phiên khác không lẫn lượt
+
+
+def test_ranking(client, fake_agent, monkeypatch):
+    from agent import explain
+    from parsers import jd_parser
+
+    class M:  # khớp theo nguyên văn, không cần bge-m3
+        def match(self, skills, phrases, text):
+            ok = [s for s in skills if s in phrases]
+            return {"matched": [(s, "x") for s in ok], "missing": [s for s in skills if s not in ok], "text_only": []}
+
+    monkeypatch.setattr(explain, "SkillMatcher", M)
+    monkeypatch.setattr(jd_parser, "parse_jd", lambda t: {"required_skills": ["Excel", "Kế toán"], "min_experience": 2, "education": ""})
+    assert client.get("/api/sessions/nope/ranking").status_code == 404
+    assert client.get(f"/api/sessions/{make(client)}/ranking").status_code == 400  # không có JD
+    sid = make(client, jd_text="Cần Excel, Kế toán")
+    assert client.get(f"/api/sessions/{sid}/ranking").json()["ranking"] == []
+    bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
+    t = time.time()
+    while client.get(f"/api/batches/{bid}").json()["finished"] < 1 and time.time() - t < 5:
+        time.sleep(0.02)
+    r = client.get(f"/api/sessions/{sid}/ranking").json()
+    assert r["jd"]["skills"] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
+    assert r["ranking"][0]["score"] == len(r["ranking"][0]["matched"]) / 2
+
+
+def test_sessions_page(client):
+    r = client.get("/sessions")
+    assert r.status_code == 200 and "sessions.js" in r.text and client.get("/static/sessions.js").status_code == 200

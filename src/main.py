@@ -106,6 +106,11 @@ class SessionReq(BaseModel):
     jd_text: str = Field(default="", max_length=6000)
 
 
+@app.get("/sessions", include_in_schema=False)
+def sessions_page():
+    return FileResponse(STATIC / "sessions.html")
+
+
 @app.post("/api/sessions", status_code=201)
 def create_session(req: SessionReq):
     """Phiên tuyển dụng: gom các lượt CV nộp cho một vị trí (kèm JD tuỳ chọn). Nộp CV vào phiên bằng form field
@@ -124,6 +129,18 @@ def get_session(session_id: str):
     if s is None:
         raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
     return s
+
+
+@app.get("/api/sessions/{session_id}/ranking")
+def session_ranking(session_id: str):
+    """Xếp hạng CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD)."""
+    try:
+        r = sessions.rank(session_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if r is None:
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    return r
 
 
 @app.post("/api/validate-cv")

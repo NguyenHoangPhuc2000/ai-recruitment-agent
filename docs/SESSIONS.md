@@ -9,6 +9,8 @@ không lẫn CV của các vị trí khác nhau. Mã: `src/web/sessions.py`; d�
 HR tạo phiên           POST /api/sessions {name, jd_title?, jd_text?}  -> {session_id}
 HR nộp CV vào phiên    POST /api/runs      (form: file, ..., session_id)  -> {run_id}      mỗi CV là một lượt
                        POST /api/batches   (form: files[], ..., session_id) -> {batch_id}  mỗi CV của lô là một lượt
+HR xếp hạng CV theo JD GET  /api/sessions/{id}/ranking   CV đã xong, điểm = tỉ lệ kỹ năng JD thấy trong CV; 400 nếu phiên không có JD
+Giao diện              GET  /sessions   (tạo phiên, nộp lô CV, xem danh sách, xếp hạng)
 HR xem lại             GET  /api/sessions            danh sách phiên (mới nhất trước, có n_runs)
                        GET  /api/sessions/{id}       JD + từng lượt: tên file, trạng thái, tên và chức danh đọc được,
                                                      việc hợp nhất, mức kiểm tra CV, lô (nếu có)
@@ -21,5 +23,6 @@ Xem một CV             GET  /api/runs/{run_id}  (có trường "session"); h�
 
 ## Chưa có
 
-- JD chỉ lưu và hiển thị; agent chưa dùng nó để xếp hạng CV (agent chạy CV → job trong cơ sở dữ liệu, không phải JD → CV).
-- Chưa có giao diện web cho phiên, chưa sửa / xoá phiên, chưa chuyển lượt giữa các phiên.
+- Xếp hạng chỉ so kỹ năng + chức danh + học vấn đã parse của CV (không giữ toàn văn CV); số năm kinh nghiệm chỉ hiển thị.
+- Không có xếp hạng JD → CV bằng embedding / rerank như luồng CV → job; JD parse bằng LLM nên chạy 1 lần rồi lưu vào phiên.
+- Chưa sửa / xoá phiên, chưa chuyển lượt giữa các phiên; trang /sessions chưa tự làm mới khi CV chạy xong.

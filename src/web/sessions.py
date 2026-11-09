@@ -5,8 +5,9 @@ Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) go
 để HR xem lại lịch sử upload theo từng đợt thay vì một danh sách lượt rời rạc. Lưu logs/web_runs/session_<id>.json
 (cùng thư mục với lượt và lô, nên sống qua khởi động lại server).
 
-Giới hạn: JD chỉ được LƯU và hiển thị cùng phiên, chưa dùng để xếp hạng CV (agent hiện chạy CV -> job trong cơ sở dữ
-liệu, không phải JD -> CV); một lượt thuộc nhiều nhất một phiên; chưa có xoá / sửa phiên.
+rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích).
+Giới hạn: chỉ so kỹ năng + chức danh + học vấn đã parse của CV (không giữ toàn văn CV nên không có bằng chứng text_only);
+số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt thuộc nhiều nhất một phiên; chưa có xoá / sửa phiên.
 """
 
 from __future__ import annotations
@@ -84,3 +85,33 @@ def list_all() -> List[Dict[str, Any]]:
         out.append({"id": s["id"], "name": s["name"], "jd_title": s["jd_title"], "created_at": s["created_at"],
                     "n_runs": len(s["runs"])})
     return sorted(out, key=lambda s: -s["created_at"])
+
+
+def rank(sid: str) -> Optional[Dict[str, Any]]:
+    """CV đã xong của phiên xếp theo độ phủ kỹ năng của JD phiên. None nếu không có phiên; ValueError nếu phiên không có JD."""
+    s = _load(sid)
+    if s is None:
+        return None
+    if not s["jd_text"]:
+        raise ValueError("Phiên này chưa có JD để xếp hạng.")
+    from agent.explain import SkillMatcher, cv_phrases, normalize_skills
+
+    if "jd" not in s:  # parse_jd gọi LLM: chỉ làm một lần cho mỗi phiên
+        from parsers.jd_parser import parse_jd
+
+        jd = parse_jd(s["jd_text"])
+        s["jd"] = {"skills": normalize_skills(jd["required_skills"]), "min_experience": jd["min_experience"]}
+        with _lock:
+            _path(sid).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    skills, matcher, rows = s["jd"]["skills"], SkillMatcher(), []
+    for r in get(sid)["runs"]:
+        if r["status"] != "done":
+            continue
+        ph = cv_phrases(r["cv"])
+        m = matcher.match(skills, ph, "\n".join(ph))
+        n = len(skills)
+        rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
+                     "score": len(m["matched"]) / n if n else None, "matched": [x[0] for x in m["matched"]],
+                     "not_seen": m["missing"]})
+    rows.sort(key=lambda x: -(x["score"] or 0))
+    return {"jd": s["jd"], "ranking": rows}

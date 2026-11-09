@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phiên tuyển dụng</title>
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba15">
+</head>
+<body class="admin">
+  <header class="masthead admin-head">
+    <p class="crumb"><a href="/">← Trang ứng viên</a></p>
+    <h1>Phiên tuyển dụng</h1>
+  </header>
+  <main class="admin-main">
+    <form id="new">
+      <label class="field"><span>Tên vị trí</span><input name="name" maxlength="80" required></label>
+      <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
+      <label class="field"><span>Nội dung JD (tuỳ chọn, dùng để xếp hạng CV)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
+      <button class="primary" type="submit">Tạo phiên</button>
+    </form>
+    <p class="form-error" id="err" role="alert" hidden></p>
+    <ul id="list"></ul>
+    <section id="detail" hidden>
+      <h2 id="d-name"></h2>
+      <form id="upload">
+        <input name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" multiple required>
+        <button class="primary" type="submit">Nộp CV vào phiên</button>
+      </form>
+      <button id="rank" type="button">Xếp hạng theo JD</button>
+      <p id="msg" role="status"></p>
+      <table id="rows"></table>
+    </section>
+  </main>
+  <script src="/static/sessions.js"></script>
+</body>
+</html>
