@@ -488,7 +488,7 @@ def template_reason(job: Dict, cv: Dict, matched: List[str], missing: List[str])
     n = len(matched) + len(missing)
     parts = [f"Đáp ứng {len(matched)}/{n} yêu cầu của job" + (f" ({', '.join(matched)})." if matched else ".")]
     if missing:
-        parts.append(f"Còn thiếu: {', '.join(missing)}.")
+        parts.append(f"Chưa thấy trong CV: {', '.join(missing)}.")
     if job.get("experience"):
         parts.append(f"Cấp độ job: {job['experience']}; CV: {cv.get('years_experience') or '?'} năm kinh nghiệm.")
     return " ".join(parts)

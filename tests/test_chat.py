@@ -13,7 +13,7 @@ RESULT = {
 
 def test_facts_text_has_counts_and_flags():
     t = facts_text(RESULT)
-    assert "1/3 yêu cầu" in t and "Còn thiếu: Go, Kafka" in t
+    assert "1/3 yêu cầu" in t and "Chưa thấy trong CV: Go, Kafka" in t
     assert "overlap (low): A chồng B 14 tháng" in t and "missing_name" in t
 
 

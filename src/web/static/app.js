@@ -68,7 +68,9 @@ function follow(runId) {
   $("batch").hidden = true;
   $("empty").hidden = true;
   $("jobs").hidden = true;
-  $("career").hidden = true;
+  $("tabs").hidden = true;
+  setCareer("none");
+  showTab("jobs");
   resetChat();
   $("agent-notes").hidden = true;
   $("review").hidden = true;
@@ -427,7 +429,7 @@ function renderResult(run, partial = false) {
       [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok], j) => {
         const c = document.createElement("i");
         c.className = ok ? "cell met" : "cell";
-        c.title = ok ? `Có: ${s}` : `Thiếu: ${s}`;
+        c.title = ok ? `Có: ${s}` : `Chưa thấy trong CV: ${s}`;
         c.style.setProperty("--i", j);
         c.style.setProperty("--j", i);
         strip.append(c);
@@ -447,7 +449,7 @@ function renderResult(run, partial = false) {
         }
         return li;
       }));
-      node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Không thiếu yêu cầu nào"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+      node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Mọi yêu cầu đều đã thấy trong CV"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
       // Hai danh sách ở trên đã nói phần kỹ năng; dòng này chỉ thêm cấp độ và điểm xếp hạng
       const parts = [];
       if (job.experience_level) parts.push(`Tin tuyển cấp ${job.experience_level}, CV có ${r.cv.years_experience ?? "?"} năm kinh nghiệm.`);
@@ -464,6 +466,8 @@ function renderResult(run, partial = false) {
       return node;
     }));
     list.hidden = !r.jobs.length;
+    $("tabs").hidden = !r.jobs.length;
+    if (partial) setCareer("loading");  // việc đã xếp xong, tư vấn nghề còn chạy nền: đọc việc trước, tab kia báo khi xong
     list.classList.remove("reveal");
     void list.offsetWidth;
     list.classList.add("reveal");
@@ -499,7 +503,7 @@ function fitStrip(met, missing) {
   [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok]) => {
     const c = document.createElement("i");
     c.className = ok ? "cell met" : "cell";
-    c.title = ok ? `Có: ${s}` : `Thiếu: ${s}`;
+    c.title = ok ? `Có: ${s}` : `Chưa thấy trong CV: ${s}`;
     strip.append(c);
   });
   return strip;
@@ -637,11 +641,36 @@ function renderDecisions(r, filters) {
 }
 
 // Hướng phát triển (agent/career.py): kỹ năng nên học + chức danh ở cấp tiếp theo — đều chọn bằng code từ dữ kiện đã kiểm
+// Hai tab: "Việc hợp nhất" (mặc định) và "Hướng phát triển". careerState: none (chưa có / không có gợi ý) | loading | ready
+let activeTab = "jobs", careerState = "none";
+function showTab(name) {
+  activeTab = name === "career" && careerState === "none" ? "jobs" : name;
+  const career = activeTab === "career";
+  $("tab-jobs").setAttribute("aria-selected", String(!career));
+  $("tab-career").setAttribute("aria-selected", String(career));
+  $("jobs-panel").hidden = career;
+  $("career").hidden = !career;
+  syncCareerNote();
+}
+function syncCareerNote() {
+  $("tab-career-note").textContent = careerState === "loading" ? "đang chuẩn bị…"
+    : careerState === "ready" && activeTab !== "career" ? "mới" : "";
+}
+function setCareer(state) {
+  careerState = state;
+  $("tab-career").hidden = state === "none";
+  $("career-wait").hidden = state !== "loading";
+  if (state === "loading") { $("gaps-block").hidden = true; $("paths-block").hidden = true; }
+  showTab(activeTab);
+}
+$("tab-jobs").addEventListener("click", () => showTab("jobs"));
+$("tab-career").addEventListener("click", () => showTab("career"));
+
 function renderCareer(r) {
   const c = r.career || {}, gaps = c.skill_gaps || [], paths = c.paths || [];
-  $("career").hidden = !gaps.length && !paths.length;
   $("gaps-block").hidden = !gaps.length;
   $("paths-block").hidden = !paths.length;
+  setCareer(gaps.length || paths.length ? "ready" : "none");
   const k = r.jobs.length;
 
   $("gaps").replaceChildren(...gaps.map((g) => {
@@ -669,7 +698,7 @@ function renderCareer(r) {
   const years = r.cv.years_experience != null ? `${r.cv.years_experience} năm kinh nghiệm, tương ứng cấp ${c.current_level}` : `cấp ${c.current_level}`;
   $("paths-lede").textContent = c.next_level === c.current_level
     ? `CV của bạn đã ở cấp cao nhất (${years}). Đây là các vị trí cùng cấp gần với hồ sơ nhất.`
-    : `CV của bạn có ${years}. Đây là các chức danh cấp ${c.next_level} gần với hồ sơ nhất trong số tin tuyển dụng, kèm yêu cầu bạn đã có và cần bổ sung.`;
+    : `CV của bạn có ${years}. Đây là các chức danh cấp ${c.next_level} gần với hồ sơ nhất trong số tin tuyển dụng, kèm yêu cầu bạn đã có và chưa thấy trong CV.`;
   $("paths").replaceChildren(...paths.map((p) => {
     const row = document.createElement("li");
     row.className = "path";
@@ -685,7 +714,7 @@ function renderCareer(r) {
     lists.className = "path-lists";
     if (met.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Đã có:</b> " }));
     if (met.length) lists.lastChild.append(met.join(", "));
-    if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Cần bổ sung:</b> " }));
+    if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Chưa thấy trong CV:</b>" }));
     if (missing.length) lists.lastChild.append(missing.join(", "));
     row.append(title, org, fit, lists);
     return row;
@@ -716,7 +745,7 @@ async function submitBatch() {
 const STATUS_VN = { queued: "Đang chờ", running: "Đang chạy", done: "Xong", error: "Lỗi" };
 function followBatch(batchId) {
   clearInterval(pollTimer);
-  for (const id of ["empty", "waiting", "jobs", "career", "chat", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
+  for (const id of ["empty", "waiting", "jobs", "tabs", "career", "chat", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
   $("results-title").textContent = "Kết quả theo lô";
   $("batch").hidden = false;
   const poll = async () => {

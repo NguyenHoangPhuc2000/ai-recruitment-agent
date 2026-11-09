@@ -52,8 +52,19 @@ def test_hr_check_rejects_matched_skill_called_missing():
          "missing": ["Advanced Accounting", "Sharp calculation"]}
     assert check("Tuy nhiên, thiếu Bachelor degree và Sharp calculation.", f, "explain") \
         == "ghi đã đáp ứng thành còn thiếu: Bachelor degree"
-    assert check("Bạn có Bachelor degree. Còn thiếu Sharp calculation.", f, "explain") == ""
-    assert check("Bạn có Accounting nhưng còn thiếu Advanced Accounting.", f, "explain") == ""  # tên chứa kỹ năng đã có
+    assert check("Bạn có Bachelor degree. Chưa thấy Sharp calculation trong CV.", f, "explain") == ""
+    assert check("Bạn có Accounting nhưng chưa thấy Advanced Accounting.", f, "explain") == ""  # tên chứa kỹ năng đã có
+
+def test_explain_never_calls_llm(monkeypatch):
+    import agent.explain as E
+    from agent.hr_reasoning import generate, generate_stream
+
+    monkeypatch.setattr(E, "llm_json", lambda *a, **k: (_ for _ in ()).throw(AssertionError("không gọi LLM")))
+    f = {"cv_title": "A", "cv_years": 3, "cv_skills": [], "job_title": "B", "job_level": "", "matched": [["Excel", "x"]],
+         "missing": ["Go"]}
+    g = generate("explain", f, model="any")
+    assert g["source"] == "template" and "Chưa thấy trong CV: Go" in g["text"]
+    assert list(generate_stream("explain", f, model="any"))[-1]["final"]["text"] == g["text"]
 
 
 def test_hr_check_rejects_invented_years_scores_and_levels():

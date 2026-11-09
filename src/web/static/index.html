@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Việc làm hợp với CV của bạn</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba14">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba15">
 </head>
 <body class="candidate">
   <a class="skip" href="#results">Bỏ qua tới kết quả</a>
@@ -82,7 +82,7 @@
         <h2 id="results-title">So CV với từng yêu cầu của nhà tuyển dụng</h2>
 
         <div id="empty" class="empty">
-          <p>Kho có hơn 66.000 tin đã gộp trùng. Mỗi việc trả về ghi rõ CV đã có yêu cầu nào, còn thiếu yêu cầu nào.</p>
+          <p>Kho có hơn 66.000 tin đã gộp trùng. Mỗi việc trả về ghi rõ CV đã có yêu cầu nào, chưa thấy yêu cầu nào.</p>
           <figure class="legend" aria-label="Cách đọc bảng kết quả">
             <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
             <div class="job">
@@ -190,17 +190,25 @@
           <details><summary id="agent-sum"></summary><ul id="agent-list"></ul></details>
         </aside>
 
-        <!-- shortcut: tiêu đề cột ẩn theo #jobs bằng :has(), trình duyệt rất cũ sẽ luôn hiện -->
-        <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
-        <ol id="jobs" class="jobs" hidden></ol>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Kết quả" hidden>
+          <button type="button" role="tab" id="tab-jobs" aria-controls="jobs-panel" aria-selected="true">Việc hợp nhất</button>
+          <button type="button" role="tab" id="tab-career" aria-controls="career" aria-selected="false" hidden>Hướng phát triển <span class="tab-note" id="tab-career-note" aria-live="polite"></span></button>
+        </div>
+
+        <div id="jobs-panel" role="tabpanel" aria-labelledby="tab-jobs">
+          <!-- shortcut: tiêu đề cột ẩn theo #jobs bằng :has(), trình duyệt rất cũ sẽ luôn hiện -->
+          <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <ol id="jobs" class="jobs" hidden></ol>
+        </div>
 
         <section id="career" class="career" hidden aria-labelledby="career-title">
           <h2 id="career-title">Hướng phát triển</h2>
+          <p class="career-lede" id="career-wait" hidden>Đang chuẩn bị gợi ý. Bạn có thể quay lại tab "Việc hợp nhất" để đọc trong lúc chờ.</p>
           <div class="llm-advice" id="career-llm" aria-live="polite" hidden><p class="llm-text"></p><p class="llm-src"></p></div>
 
           <div id="gaps-block">
-            <h3 class="career-h">Kỹ năng nên học thêm</h3>
-            <p class="career-lede">Gom từ phần còn thiếu của các việc ở trên. Mỗi ô là một việc, ô đặc là việc đó cần kỹ năng này.</p>
+            <h3 class="career-h">Kỹ năng nên bổ sung hoặc làm rõ trong CV</h3>
+            <p class="career-lede">Gom từ phần chưa thấy trong CV của các việc ở trên. Mỗi ô là một việc, ô đặc là việc đó cần kỹ năng này.</p>
             <ol id="gaps" class="gaps"></ol>
           </div>
 
@@ -245,7 +253,7 @@
           <ul class="ev-met"></ul>
         </div>
         <div class="ev-col">
-          <h4>Còn thiếu</h4>
+          <h4>Chưa thấy trong CV</h4>
           <ul class="ev-missing"></ul>
         </div>
         <p class="reason"></p>
@@ -254,6 +262,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba17"></script>
+  <script src="/static/app.js?v=hocba18"></script>
 </body>
 </html>

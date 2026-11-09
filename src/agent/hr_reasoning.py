@@ -18,14 +18,14 @@ import json
 import re
 from typing import Dict, Iterable, List, Optional, Sequence
 
-EXPLAIN_PROMPT = """Bạn là chuyên viên tư vấn tuyển dụng. Viết 2–3 câu tiếng Việt (tối đa 70 từ) giải thích công việc dưới đây phù hợp với ứng viên ở điểm nào và còn thiếu gì. CHỈ dùng các dữ kiện cho sẵn; không thêm kỹ năng, bằng cấp, con số hay công ty nào khác. Giữ nguyên tên kỹ năng như trong dữ kiện.
+EXPLAIN_PROMPT = """Bạn là chuyên viên tư vấn tuyển dụng. Viết 2–3 câu tiếng Việt (tối đa 70 từ) giải thích công việc dưới đây phù hợp với ứng viên ở điểm nào và yêu cầu nào chưa thấy trong CV (không khẳng định ứng viên không có). CHỈ dùng các dữ kiện cho sẵn; không thêm kỹ năng, bằng cấp, con số hay công ty nào khác. Giữ nguyên tên kỹ năng như trong dữ kiện.
 
 DỮ KIỆN
 {facts}
 
 Trả về JSON: {{"summary": "..."}}"""
 
-CAREER_PROMPT = """Bạn là chuyên viên tư vấn nghề nghiệp. Viết 3–4 câu tiếng Việt (tối đa 100 từ) tư vấn ứng viên nên phát triển gì tiếp theo: kỹ năng nào nên học trước (ưu tiên kỹ năng nhiều việc cần) và có thể hướng tới vị trí nào, cần bổ sung gì cho vị trí đó. CHỈ dùng các dữ kiện cho sẵn; không thêm kỹ năng, chứng chỉ, khoá học hay vị trí nào khác. Giữ nguyên tên kỹ năng và chức danh như trong dữ kiện.
+CAREER_PROMPT = """Bạn là chuyên viên tư vấn nghề nghiệp. Viết 3–4 câu tiếng Việt (tối đa 100 từ) tư vấn ứng viên nên phát triển gì tiếp theo: kỹ năng nào chưa thấy trong CV nên bổ sung hoặc làm rõ trước (ưu tiên kỹ năng nhiều việc cần; không khẳng định ứng viên không có) và có thể hướng tới vị trí nào, cần bổ sung gì cho vị trí đó. CHỈ dùng các dữ kiện cho sẵn; không thêm kỹ năng, chứng chỉ, khoá học hay vị trí nào khác. Giữ nguyên tên kỹ năng và chức danh như trong dữ kiện.
 
 DỮ KIỆN
 {facts}
@@ -56,7 +56,7 @@ def render_explain(f: Dict) -> str:
              f"- Kỹ năng trong CV: {_lines(f['cv_skills'])}\n"
              f"- Công việc: {f['job_title']} (cấp độ: {f['job_level'] or 'không rõ'})\n"
              f"- Yêu cầu ứng viên ĐÃ ĐÁP ỨNG: {matched}\n"
-             f"- Yêu cầu CÒN THIẾU: {_lines(f['missing'])}")
+             f"- Yêu cầu CHƯA THẤY trong CV (có thể CV có nhưng viết bằng từ khác): {_lines(f['missing'])}")
     return EXPLAIN_PROMPT.format(facts=facts)
 
 
@@ -78,7 +78,7 @@ def render_career(f: Dict) -> str:
     facts = (f"- Ứng viên: {f['cv_title'] or 'không rõ chức danh'}, {f['cv_years'] if f['cv_years'] is not None else '?'} năm kinh nghiệm, "
              f"cấp hiện tại {f['current_level'] or 'không rõ'}\n"
              f"- Kỹ năng trong CV: {_lines(f['cv_skills'])}\n"
-             f"- Kỹ năng nên học thêm (từ các việc phù hợp nhất):\n{gaps}\n"
+             f"- Kỹ năng CHƯA THẤY trong CV mà nhiều việc phù hợp yêu cầu (CV có thể có nhưng viết bằng từ khác):\n{gaps}\n"
              f"- Vị trí cấp tiếp theo ({f['next_level'] or 'không rõ'}) gần hồ sơ nhất:\n{paths}")
     return CAREER_PROMPT.format(facts=facts)
 
@@ -133,9 +133,8 @@ import os  # noqa: E402
 from functools import lru_cache  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-# Model viết giải thích / tư vấn: CV2JOB_HR_LLM, không có thì LLM lõi CV2JOB_LLM (model fine-tune 4 nhiệm vụ).
-# Cả hai trống = chỉ dùng câu mẫu (an toàn khi LLM lõi là model gốc chưa fine-tune cho việc này).
-HR_MODEL = os.getenv("CV2JOB_HR_LLM", os.getenv("CV2JOB_LLM", ""))
+# Model viết tư vấn nghề: CV2JOB_HR_LLM (giải thích luôn là câu mẫu từ code). Trống = chỉ dùng câu mẫu.
+HR_MODEL = os.getenv("CV2JOB_HR_LLM", "")  # chỉ bật khi đặt rõ: model fine-tune viết "nên học / chưa có X" (khẳng định CV không có)
 MAX_WORDS = {"explain": 90, "career": 130}
 _VI = re.compile(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", re.I)
 VOCAB_FILE = Path(__file__).resolve().parent / "resources" / "hr_vocab.json"
@@ -156,7 +155,7 @@ def template_explain(f: Dict) -> str:
     parts = [f"Bạn đáp ứng {len(matched)} yêu cầu của vị trí {f['job_title']}"
              + (f", gồm {_lines(matched[:4])}." if matched else ".")]
     if f["missing"]:
-        parts.append(f"Còn thiếu {_lines(f['missing'][:4])}.")
+        parts.append(f"Chưa thấy trong CV: {_lines(f['missing'][:4])}.")
     if f.get("cv_years") is not None and f.get("job_level"):
         parts.append(f"Kinh nghiệm theo CV: {f['cv_years']} năm; cấp độ vị trí: {f['job_level']}.")
     return " ".join(parts)
@@ -166,18 +165,18 @@ def template_career(f: Dict) -> str:
     parts = []
     if f["gaps"]:
         top = f["gaps"][:2]
-        parts.append("Nên ưu tiên học " + " và ".join(f"{g['skill']} ({g['n_jobs']}/{g['of']} việc phù hợp cần)" for g in top) + ".")
+        parts.append("Nên bổ sung hoặc làm rõ trong CV " + " và ".join(f"{g['skill']} ({g['n_jobs']}/{g['of']} việc phù hợp cần)" for g in top) + ".")
     if f["paths"]:
         p = f["paths"][0]
         parts.append(f"Bước tiếp theo có thể là vị trí {p['title']}"
-                     + (f"; cần bổ sung {_lines(p['needs'][:3])}." if p["needs"] else "."))
+                     + (f"; chưa thấy trong CV: {_lines(p['needs'][:3])}." if p["needs"] else "."))
     return " ".join(parts) or "Chưa đủ dữ kiện để tư vấn hướng phát triển."
 
 
 _YEARS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*\+?\s*năm")
 _SCORE_RE = re.compile(r"(?<![\d.,])0[.,]\d{2}(?!\d)")
 _LEVELS = ("Director", "Executive", "giám đốc")  # cấp cao LLM hay tự "hướng tới"; chỉ được nêu khi là cấp trong dữ kiện
-_LACK_RE = re.compile(r"(?:thiếu|chưa có|chưa đáp ứng|cần bổ sung)([^.!?]*)", re.I)
+_LACK_RE = re.compile(r"(?:thiếu|chưa có|chưa thấy|chưa đáp ứng|cần bổ sung)([^.!?]*)", re.I)
 
 
 def matched_called_missing(text: str, f: Dict) -> List[str]:
@@ -227,6 +226,8 @@ def generate(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: Optiona
 
     model = model if model is not None else HR_MODEL
     fallback = template_explain(f) if task == "explain" else template_career(f)
+    if task == "explain":  # "có" / "chưa thấy" do code tính; gọi LLM chỉ để viết lại thì chậm và dễ khẳng định "không có"
+        return {"text": fallback, "source": "template", "note": "giải thích từ code, không gọi LLM", "seconds": 0.0}
     if not model:
         return {"text": fallback, "source": "template", "note": "chưa bật LLM viết (CV2JOB_HR_LLM)", "seconds": 0.0}
     from agent.explain import llm_json
@@ -273,6 +274,9 @@ def generate_stream(task: str, f: Dict, extra_vocab: Iterable[str] = (), model: 
 
     model = model if model is not None else HR_MODEL
     fallback = template_explain(f) if task == "explain" else template_career(f)
+    if task == "explain":
+        yield {"final": {"text": fallback, "source": "template", "note": "giải thích từ code, không gọi LLM", "seconds": 0.0}}
+        return
     if not model:
         yield {"final": {"text": fallback, "source": "template", "note": "chưa bật LLM viết (CV2JOB_HR_LLM)", "seconds": 0.0}}
         return

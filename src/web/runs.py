@@ -379,7 +379,7 @@ def warm_up() -> None:
 
 
 # --------------------------------------------------------------------------
-# Giải thích / tư vấn viết bằng LLM THEO YÊU CẦU (agent/hr_reasoning.py): không làm chậm lượt chạy agent.
+# Giải thích (câu mẫu từ code, không gọi LLM) / tư vấn viết bằng LLM THEO YÊU CẦU (agent/hr_reasoning.py): không làm chậm lượt chạy agent.
 #   - giải thích 1 job: khi người dùng mở "Xem bằng chứng"
 #   - tư vấn nghề: web gọi ngay khi danh sách việc đã hiện
 # Kết quả cache trong lượt (bộ nhớ + logs/web_runs/<id>.json).

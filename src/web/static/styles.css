@@ -391,7 +391,15 @@ summary { cursor: pointer; }
 .related-list button:hover { background: var(--ink); color: #fff; }
 
 /* ---------- Hướng phát triển ---------- */
-.career { margin-top: 48px; }
+.tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 2px solid var(--ink); }
+.tabs [role="tab"] {
+  padding: 10px 16px; border: 1px solid var(--control); border-bottom: 0; border-radius: var(--r);
+  background: var(--surface-2); color: var(--ink-2); font: 600 var(--step--1)/1.2 var(--font); cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.tab-note { margin-left: 6px; font-weight: 500; color: var(--pen); }
+.tabs [aria-selected="true"] .tab-note { color: inherit; }
+.career { margin-top: 0; }
 .career > h2 { font: 700 var(--step-2)/1.1 var(--font-head); padding-bottom: 10px; border-bottom: 2px solid var(--ink); margin-bottom: 20px; }
 .career-h { font: 600 var(--step-1)/1.2 var(--font-head); }
 #paths-block { margin-top: 40px; }
