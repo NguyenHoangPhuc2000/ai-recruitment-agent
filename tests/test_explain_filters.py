@@ -33,6 +33,17 @@ def test_text_evidence_paraphrase_degree_and_no_false_hits():
     assert text_evidence("Construction scheduling", cv) is None
 
 
+def test_text_evidence_resume_csv_ligature_and_degree_abbreviation():
+    from agent.explain import text_evidence
+
+    cv = "Core: E-health records, MS-o*ce and other o*ce tools. B.E. in Mechanical Engineering."
+    assert text_evidence("Microsoft Office", cv)  # "o*ce" = "office" (Resume.csv mất ký tự ghép ffi)
+    assert text_evidence("Microsoft Office", "Wrote *Beta notes.") is None  # "*" đầu từ không phải ligature
+    assert text_evidence("B.S", "Bachelor of Engineering in Mechanics")  # yêu cầu viết tắt, CV có Bachelor
+    assert text_evidence("B.S", "High school graduate") is None
+    assert text_evidence("BA", "Bachelor of Arts") is None  # "BA" trần không coi là bằng (business analyst)
+
+
 def test_hr_check_rejects_matched_skill_called_missing():
     from agent.hr_reasoning import check
 

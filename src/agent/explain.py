@@ -152,7 +152,9 @@ def _cv_index(cv_text: str) -> Tuple[List[str], Dict[str, List[int]], List[int]]
     """(từ, vị trí theo từ gốc, mục của từng từ). Mục = đoạn giữa 2 lần xuống dòng / >= 3 dấu cách (Resume.csv tách
     tiêu đề mục như vậy) -> bằng chứng không ghép chữ của 2 mục ("DESIGNER Summary Visual")."""
     raw, seg = [], []
-    for k, part in enumerate(re.split(r"\n|\s{3,}", cv_text or "")):
+    # Resume.csv mất ký tự ghép: "MS-o*ce" = "MS-office", "e*ciently" = "efficiently" (ffi -> "*", giữa hai chữ cái)
+    cv_text = re.sub(r"(?<=[A-Za-z])\*(?=[A-Za-z])", "ffi", cv_text or "")
+    for k, part in enumerate(re.split(r"\n|\s{3,}", cv_text)):
         for w in re.findall(r"[A-Za-z0-9+#]+", part):
             raw.append(w)
             seg.append(k)
@@ -168,6 +170,10 @@ _DEG_RANK = [("High school", r"(?i:high school|secondary school|diploma)|\bHS\b|
              ("Bachelor", r"(?i:bachelor|undergraduate)|\bB\.?\s?[AS]\.?(?!\w)|\bB\.?Sc\b|\bBBA\b|\bBDS\b|\bB\.?Eng\b|\bB\.?Tech\b"),
              ("Master", r"(?i:master)|\bM\.[AS]\.?|\bM\.?Sc\b|\bMBA\b|\bM\.?Eng\b"), ("PhD", r"(?i:ph\.?\s?d|doctor)")]
 _DEG_ANY = re.compile(r"\b(?:degree|diploma|ged|bachelor|master|associate|ph\.?d|doctorate|mba)\b", re.IGNORECASE)
+
+
+# Yêu cầu chỉ ghi viết tắt có dấu chấm ("B.S", "M.A"); không nhận "BA" trần (hay là business analyst).
+_DEG_ABBR = re.compile(r"\b[BM]\.\s?[AS]\.?(?!\w)|\bB\.?Sc\b|\bM\.?Sc\b|\bBBA\b|\bMBA\b")
 
 
 def _degree_level(s: str) -> int:
@@ -199,7 +205,7 @@ def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
     "wrote press releases") vẫn sót — cần so nghĩa với câu CV (bge-m3) nếu muốn bắt."""
     if not skill or not cv_text:
         return None
-    if _DEG_ANY.search(skill) and (need := _degree_level(skill)):
+    if (_DEG_ANY.search(skill) or _DEG_ABBR.search(skill)) and (need := _degree_level(skill)):
         have = _degree_level(cv_text)
         return f"CV có bằng {_DEG_RANK[have - 1][0]}" if have >= need else None
     if ev := _phrase_in_cv(skill, cv_text, window):
