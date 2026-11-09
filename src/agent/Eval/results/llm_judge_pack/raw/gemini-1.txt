@@ -1,0 +1,92 @@
+id,dung,ich,bia,ly_do
+P11-J1-A,2,2,0,"Báo thiếu quản lý nhà cung cấp dù CV đã có kinh nghiệm với nhà thầu"
+P11-J1-B,2,2,0,"Báo thiếu Healthcare systems và Vendor management dù CV đã làm ở Scripps Health"
+P11-J2-A,1,2,0,"Báo thiếu Punchlist, Change order, Subcontractor, Client communication dù toàn văn CV có rõ"
+P11-J2-B,1,2,0,"Báo thiếu Punchlist, Change Order, Subcontractor, Client Communication dù trong CV đã có"
+P11-J3-A,1,2,0,"Báo thiếu Team Leadership, Contract Negotiation, Quality Control dù toàn văn CV có nêu"
+P11-J3-B,1,2,0,"Báo thiếu Construction supervision, Government relations, Contractor management dù CV đã có"
+P11-J4-A,2,2,0,"Báo thiếu quan hệ khách hàng và phối hợp công trường dù CV có làm"
+P11-J4-B,3,3,0,"Chỉ ra đúng điểm mạnh chứng chỉ PMP và đúng các kỹ năng còn thiếu"
+P11-J5-A,1,2,0,"Báo thiếu Construction supervision, Real estate, Team leadership dù toàn văn CV đã có"
+P11-J5-B,1,2,0,"Báo thiếu Quality Control, Team Leadership, Government Relations, Contract Negotiation dù CV đã có"
+P11-C-A,1,1,0,"Khuyên học Contractor management và Stakeholder communication là thứ ứng viên đã có kinh nghiệm"
+P11-C-B,1,1,1,"Khuyên học Contract Negotiation, Team Leadership đã có; bịa mục tiêu vị trí Director"
+P12-J1-A,3,2,0,"Nêu kỹ năng strains không liên quan tới JD; phần thiếu liệt kê đúng"
+P12-J1-B,2,3,0,"Báo thiếu Customer complaint resolution dù CV có ghi xử lý member complaints"
+P12-J2-A,3,3,0,"Nêu đúng kỹ năng phù hợp và các yêu cầu thể chất chưa đề cập"
+P12-J2-B,2,3,0,"Nhận có High school diploma dù CV chỉ ghi đang học/đã học đại học"
+P12-J3-A,1,2,1,"Bịa ứng viên đã có kinh nghiệm làm budtender (thực tế chỉ là mục tiêu)"
+P12-J3-B,2,3,0,"Nhận có High school diploma chưa tường minh trong CV; còn lại đúng và rõ"
+P12-J4-A,3,1,0,"Nêu hàng loạt kỹ năng không liên quan JD làm lý do phù hợp"
+P12-J4-B,2,1,0,"Nêu kỹ năng không liên quan; báo thiếu Cooperative dù CV có kinh nghiệm"
+P12-J5-A,3,3,0,"Chỉ ra đúng điểm mạnh Customer Service, Sales và các kỹ năng còn thiếu"
+P12-J5-B,3,3,0,"Đánh giá chính xác điểm phù hợp và các yêu cầu còn thiếu của JD"
+P12-C-A,2,1,1,"Gợi ý tập trung rèn thể chất và bịa mục tiêu hướng tới vị trí Associate"
+P12-C-B,1,1,0,"Khuyên bổ sung Cash handling, POS, Word, Active listener là thứ CV đã có"
+P13-J1-A,2,2,0,"Báo thiếu Accounting principles dù ứng viên có 28 năm kinh nghiệm kế toán"
+P13-J1-B,3,3,0,"Khớp đúng kỹ năng kế toán trong CV và chỉ đúng các công cụ thiếu"
+P13-J2-A,2,2,0,"Báo thiếu Journal entries correction dù CV đã có kinh nghiệm xử lý journal entries"
+P13-J2-B,2,2,0,"Báo thiếu Accounting principles dù ứng viên là kế toán lâu năm; còn lại đúng"
+P13-J3-A,3,3,0,"Ngắn gọn, chỉ đúng điểm mạnh Excel, Accounting và điểm thiếu ERP, Payroll"
+P13-J3-B,3,3,0,"Đầy đủ, nêu đúng các kỹ năng phù hợp và các nghiệp vụ còn thiếu"
+P13-J4-A,2,2,0,"Báo thiếu General ledger entries dù CV có làm journal entries và balance sheet"
+P13-J4-B,3,3,0,"Nêu chính xác kỹ năng đã có (Journal entries, Reconciliation) và các yêu cầu thiếu"
+P13-J5-A,2,2,0,"Báo thiếu General Ledger reconciliations dù CV đã có kinh nghiệm reconcile balance sheet"
+P13-J5-B,2,2,0,"Báo thiếu General Ledger và Vendor payments dù CV có làm AP và reconcile"
+P13-C-A,2,2,1,"Khuyên học Accounting principles và Vendor payments đã biết; bịa mục tiêu vị trí Director"
+P13-C-B,2,2,1,"Gợi ý học kỹ năng thiếu hợp lý nhưng bịa cấp độ và vị trí Director"
+P14-J1-A,1,2,1,"Đếm sai số lượng kỹ năng và bịa ứng viên có bằng Bachelor degree"
+P14-J1-B,2,2,0,"Báo thiếu Storytelling dù toàn văn CV có viết story pitches và video scripts"
+P14-J2-A,2,2,0,"Báo thiếu Content creation và Stakeholder liaison dù toàn văn CV có kinh nghiệm"
+P14-J2-B,2,2,0,"Báo thiếu Content Creation dù CV đã viết nhiều ấn phẩm truyền thông, báo chí"
+P14-J3-A,1,2,0,"Báo thiếu Content creation và Media engagement dù CV có làm PR và viết bài"
+P14-J3-B,1,2,0,"Báo thiếu Content creation và Media engagement dù ứng viên chuyên làm quan hệ báo chí"
+P14-J4-A,2,2,0,"Báo thiếu Email newsletters dù CV có khởi xướng dự án weekly product update emails"
+P14-J4-B,1,1,1,"Bịa ứng viên có Bachelor degree, đếm sai số lượng và không nêu điểm thiếu"
+P14-J5-A,3,3,0,"Phân tích chi tiết điểm khớp và chỉ đúng các kỹ năng y tế thiếu"
+P14-J5-B,2,2,0,"Báo thiếu Design principles dù CV có Graphic design và Adobe Photoshop"
+P14-C-A,3,3,0,"Gợi ý bổ sung kỹ năng viết blog và kiến thức ngành hợp lý, sát JD"
+P14-C-B,3,3,0,"Xác định đúng các kỹ năng chung còn thiếu ở nhiều vị trí để khuyên học"
+P15-J1-A,2,1,0,"Nêu kỹ năng văn phòng không liên quan JD; báo thiếu Lesson planning dù CV có"
+P15-J1-B,2,2,0,"Nêu đúng kinh nghiệm dạy thay; báo thiếu Lesson Planning dù CV có phát triển"
+P15-J2-A,2,2,0,"Báo thiếu Lesson Plan dù CV có; điểm mạnh nêu kèm kỹ năng văn phòng"
+P15-J2-B,1,1,0,"Xem phúc lợi (Medical, Dental, Vision benefits) là kỹ năng ứng viên còn thiếu"
+P15-J3-A,3,3,0,"Đánh giá chính xác việc đáp ứng bằng cử nhân và thiếu chứng chỉ dạy toán"
+P15-J3-B,2,1,0,"Lấy kỹ năng Excel, Word, PowerPoint không có trong JD làm điểm phù hợp"
+P15-J4-A,1,1,0,"Nêu kỹ năng không liên quan; báo thiếu Parent communication và Lesson planning đã có"
+P15-J4-B,2,1,0,"Nêu kỹ năng văn phòng ít liên quan; báo thiếu Parent Communication dù CV đã có"
+P15-J5-A,2,3,0,"Nêu đúng bằng Bachelor; báo thiếu Parent communication dù CV đã có kinh nghiệm"
+P15-J5-B,2,3,0,"Đánh giá gọn, đúng bằng cấp nhưng báo thiếu Parent Communication mà CV đã có"
+P15-C-A,2,2,0,"Gợi ý lấy Teaching License rất đúng trọng tâm, nhưng khuyên học Parent Communication đã có"
+P15-C-B,2,2,0,"Khuyên học Lesson planning (CV đã có phần nào) và bỏ qua Teaching License quan trọng"
+id,tot_hon
+P11-J1,A
+P11-J2,hoa
+P11-J3,B
+P11-J4,B
+P11-J5,A
+P11-C,A
+P12-J1,B
+P12-J2,A
+P12-J3,B
+P12-J4,A
+P12-J5,hoa
+P12-C,A
+P13-J1,B
+P13-J2,A
+P13-J3,B
+P13-J4,B
+P13-J5,A
+P13-C,B
+P14-J1,B
+P14-J2,B
+P14-J3,B
+P14-J4,A
+P14-J5,A
+P14-C,B
+P15-J1,B
+P15-J2,A
+P15-J3,A
+P15-J4,B
+P15-J5,A
+P15-C,A

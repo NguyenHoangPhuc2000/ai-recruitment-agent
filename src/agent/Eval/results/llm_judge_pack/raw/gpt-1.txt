@@ -1,0 +1,91 @@
+id,dung,ich,bia,ly_do
+P11-J1-A,2,3,0,"Nhận diện đúng kinh nghiệm quản lý dự án và ngân sách; một số mô tả kỹ thuật chưa chuẩn."
+P11-J1-B,2,2,1,"PMP không phải yêu cầu JD; danh sách kỹ năng thiếu khá đầy đủ nhưng quá dài."
+P11-J2-A,2,2,1,"PMP không được JD yêu cầu; nhận diện đúng nhiều kỹ năng xây dựng còn thiếu."
+P11-J2-B,3,2,0,"Đánh giá đúng kinh nghiệm xây dựng; thiếu một số yêu cầu về tư duy và tính chi tiết."
+P11-J3-A,2,2,1,"Nêu đúng quản lý dự án nhưng Contract Negotiation và Team Leadership không phải yêu cầu JD."
+P11-J3-B,2,2,1,"PMP không phải yêu cầu JD; danh sách thiếu khá sát nhưng bỏ sót một số kỹ năng."
+P11-J4-A,3,3,0,"Đối chiếu đúng kinh nghiệm và các yêu cầu còn thiếu về công trường, an toàn, Excel."
+P11-J4-B,2,2,0,"PMP chỉ là điểm cộng; bỏ sót nhiều yêu cầu quan trọng ngoài Client Relations và MOP."
+P11-J5-A,2,2,1,"PMP không được JD yêu cầu; nhận diện nhiều khoảng trống nhưng thiếu tính chính xác."
+P11-J5-B,2,2,1,"Government Relations và Contract Negotiation không phải yêu cầu trực tiếp của JD."
+P11-C-A,3,3,0,"Stakeholder Communication và Contractor Management phù hợp với nhiều vị trí được gợi ý."
+P11-C-B,2,2,0,"Các kỹ năng có liên quan nhưng mục tiêu Director không thuộc danh sách việc được gợi ý."
+P11-J1,A
+P11-J2,B
+P11-J3,hoa
+P11-J4,A
+P11-J5,hoa
+P11-C,A
+P12-J1-A,2,2,0,"Customer Service và Sales có thật; Vast Knowledge of Strains không liên quan JD."
+P12-J1-B,3,3,0,"Đối chiếu đúng Word, Data Entry, Excel, Access và xử lý khiếu nại."
+P12-J2-A,3,2,0,"Nhận diện đúng dịch vụ khách hàng và các yêu cầu thể lực còn thiếu."
+P12-J2-B,2,3,1,"Cashiering có cơ sở từ POS nhưng bằng tốt nghiệp trung học không được CV xác nhận."
+P12-J3-A,2,2,1,"CV chỉ nêu mục tiêu trở thành budtender, không chứng minh từng làm nghề này."
+P12-J3-B,2,3,1,"Khẳng định bằng trung học và Cashiering chưa được CV xác nhận đầy đủ."
+P12-J4-A,2,2,0,"Kỹ năng vệ sinh và lắng nghe có thật; các yêu cầu thiếu đều xuất hiện trong JD."
+P12-J4-B,2,2,0,"Có một số kỹ năng không liên quan; nhận diện đúng nhiều yêu cầu vệ sinh còn thiếu."
+P12-J5-A,3,3,0,"Đánh giá đúng Customer Service, Sales và các kỹ năng giao tiếp điện thoại còn thiếu."
+P12-J5-B,3,3,0,"Đối chiếu đúng kinh nghiệm và các yêu cầu Initiative, Phone, Cross-selling, Flexible."
+P12-C-A,2,3,0,"Hai kỹ năng thể lực phù hợp với các JD; định hướng Associate chưa cụ thể."
+P12-C-B,2,1,0,"Khuyên học lại POS, Word và Active Listening dù CV đã thể hiện."
+P12-J1,B
+P12-J2,A
+P12-J3,hoa
+P12-J4,hoa
+P12-J5,hoa
+P12-C,A
+P13-J1-A,3,3,0,"Excel và hệ thống kế toán có bằng chứng; các kỹ năng thiếu đều thuộc JD."
+P13-J1-B,3,3,0,"Nêu đúng kinh nghiệm kế toán, công nợ và các khoảng trống QuickBooks, Windows."
+P13-J2-A,3,3,0,"Đối chiếu chính xác báo cáo tài chính và các yêu cầu HUD, Grants, Budget."
+P13-J2-B,2,2,1,"Grant Management không phải yêu cầu JD; bỏ sót yêu cầu bằng đại học."
+P13-J3-A,3,3,0,"Nhận diện đúng kỹ năng kế toán, Excel, giải quyết vấn đề và ERP còn thiếu."
+P13-J3-B,3,3,0,"Đối chiếu tốt kinh nghiệm và các yêu cầu ERP, Payroll, Bank Reconciliation."
+P13-J4-A,3,3,0,"Có bằng chứng về đối chiếu tài khoản; nhận diện đúng các kỹ năng còn thiếu."
+P13-J4-B,3,2,0,"Các kỹ năng chính xác nhưng cách diễn đạt Finance, Real Estate còn chung chung."
+P13-J5-A,3,3,0,"Đối chiếu đúng Month-end Close và các yêu cầu kế toán chuyên sâu còn thiếu."
+P13-J5-B,3,3,0,"Nhận diện đúng nhiều khoảng trống về General Ledger, Payroll và Fixed Assets."
+P13-C-A,2,2,0,"Vendor Payments và Accounting Principles có liên quan nhưng ưu tiên chưa được chứng minh."
+P13-C-B,3,3,0,"Payroll Entries và Budget Preparation xuất hiện trong nhiều JD được gợi ý."
+P13-J1,hoa
+P13-J2,A
+P13-J3,hoa
+P13-J4,A
+P13-J5,hoa
+P13-C,B
+P14-J1-A,2,2,1,"Khẳng định Bachelor Degree dù CV không cung cấp thông tin học vấn."
+P14-J1-B,3,3,0,"PR, Social Media và Writing có bằng chứng; nhận diện đúng các kỹ năng nội dung còn thiếu."
+P14-J2-A,3,3,0,"Các kỹ năng Marketing, Email Marketing, Event Planning và Research đều có bằng chứng."
+P14-J2-B,3,3,0,"Đối chiếu tốt kinh nghiệm PR, Social Media, Writing và các khoảng trống chuyên môn."
+P14-J3-A,3,3,0,"Các kỹ năng giao tiếp, đa nhiệm và quản lý thời hạn được CV xác nhận."
+P14-J3-B,3,3,0,"Đánh giá hợp lý kỹ năng truyền thông và các yêu cầu phân tích còn thiếu."
+P14-J4-A,2,2,0,"Đánh giá thiếu chính xác vì CV đã thể hiện Email Marketing và quan hệ báo chí."
+P14-J4-B,2,2,1,"Bachelor Degree không được CV xác nhận; các kỹ năng viết và biên tập có thật."
+P14-J5-A,2,2,1,"Đánh đồng Brand Development với Website Development; chưa có bằng chứng phát triển website."
+P14-J5-B,3,3,0,"Đối chiếu đúng kinh nghiệm truyền thông và các yêu cầu chuyên biệt về y tế cộng đồng."
+P14-C-A,2,2,0,"Blog Writing phù hợp JD nhưng Agency Policies và Community Engagement chưa được chứng minh."
+P14-C-B,3,3,0,"Stakeholder Collaboration và Communication Metrics Analysis phù hợp các JD truyền thông."
+P14-J1,B
+P14-J2,hoa
+P14-J3,hoa
+P14-J4,A
+P14-J5,B
+P14-C,B
+P15-J1-A,2,2,0,"Kỹ năng văn phòng có thật nhưng ít liên quan; danh sách thiếu khá sát JD."
+P15-J1-B,3,3,0,"Kinh nghiệm Substitute Teacher được xác nhận; nhận diện đúng các chứng chỉ và kỹ năng thiếu."
+P15-J2-A,3,3,0,"Kinh nghiệm dạy thay có thật; nhận diện đúng các yêu cầu chứng nhận và quản lý lớp."
+P15-J2-B,2,2,0,"Nhận diện đúng kinh nghiệm nhưng liệt kê quyền lợi bảo hiểm như kỹ năng còn thiếu."
+P15-J3-A,3,3,0,"Bằng cử nhân có thật; chỉ rõ các chứng chỉ giảng dạy và chuyên môn Toán còn thiếu."
+P15-J3-B,2,2,0,"Các kỹ năng văn phòng có thật nhưng không chứng minh năng lực giảng dạy Toán."
+P15-J4-A,2,2,1,"Gọi vị trí là internship không có căn cứ; các kỹ năng văn phòng ít liên quan."
+P15-J4-B,3,3,0,"Đối chiếu đúng nhiều yêu cầu chương trình, giảng dạy và phối hợp phụ huynh."
+P15-J5-A,3,3,0,"Bằng cử nhân có thật; nhận diện đúng các yêu cầu chuyên môn giáo dục đặc biệt."
+P15-J5-B,3,3,0,"Đánh giá đúng bằng cấp và các khoảng trống về chứng chỉ, đánh giá học sinh."
+P15-C-A,3,3,0,"Teaching License và Classroom Management là ưu tiên hợp lý; Parent Communication đã có bằng chứng."
+P15-C-B,2,2,0,"Lesson Planning đã được CV thể hiện; Discipline Enforcement phù hợp nhưng chưa đủ căn cứ ưu tiên."
+P15-J1,B
+P15-J2,A
+P15-J3,A
+P15-J4,B
+P15-J5,hoa
+P15-C,A

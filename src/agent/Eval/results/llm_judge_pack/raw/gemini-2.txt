@@ -1,0 +1,92 @@
+id,dung,ich,bia,ly_do
+P21-J1-A,3,2,0,"Khớp đúng Visual merchandising; liệt kê kèm nhiều kỹ năng không liên quan"
+P21-J1-B,3,2,0,"Bỏ sót điểm mạnh Visual Merchandiser của CV dù JD yêu cầu chính"
+P21-J2-A,2,3,0,"Báo thiếu Concept Development dù CV có kinh nghiệm Create Concept cho set"
+P21-J2-B,2,2,0,"Báo thiếu Concept development dù CV có; liệt kê nhiều kỹ năng thừa"
+P21-J3-A,2,2,0,"Báo thiếu Vendor communication dù CV từng làm việc với photographers, lighting crew"
+P21-J3-B,1,2,1,"Bịa các phần mềm cụ thể Photoshop, Illustrator, InDesign, Premiere, After Effects"
+P21-J4-A,3,2,0,"Nêu đúng các kỹ năng thiết kế còn thiếu; liệt kê kỹ năng thừa"
+P21-J4-B,3,2,0,"Nêu đúng các kỹ năng thiết kế còn thiếu; điểm phù hợp hơi lệch"
+P21-J5-A,3,2,0,"Chỉ đúng các công cụ và kỹ năng thiết kế thiếu; liệt kê dài"
+P21-J5-B,3,3,0,"Ngắn gọn, chỉ đúng các công cụ và nguyên lý thiết kế còn thiếu"
+P21-C-A,2,3,0,"Đếm hơi lệch số job nhưng gợi ý học Typography, Graphic design rất sát"
+P21-C-B,3,3,0,"Khuyên học Graphic Design, Design Systems, Typography và Adobe Creative Suite rất chuẩn"
+P22-J1-A,3,2,0,"Nêu đúng điểm mạnh phân tích dữ liệu; phần thiếu hơi chung chung"
+P22-J1-B,2,2,0,"Báo thiếu Data documentation dù toàn văn CV có kinh nghiệm ghi chép"
+P22-J2-A,2,2,0,"Nêu điểm mạnh ít liên quan; phần kỹ năng thiếu viết quá cụt lủn"
+P22-J2-B,3,3,0,"Đọc kỹ toàn văn CV để khớp Corrective Action, Data Analysis và phần thiếu"
+P22-J3-A,3,3,0,"Nêu đúng kinh nghiệm quản lý và chỉ rõ các yêu cầu Chemist thiếu"
+P22-J3-B,3,3,0,"Nêu đúng điểm mạnh Leadership và các yêu cầu chuyên môn còn thiếu"
+P22-J4-A,1,2,1,"Bịa ứng viên có Associate degree; báo thiếu Urine analysis dù CV có"
+P22-J4-B,1,1,0,"Gán ghép vô lý 12 năm kinh nghiệm cho Community Service; báo thiếu sai"
+P22-J5-A,3,2,0,"Nêu kỹ năng trong phần header nhưng bỏ qua kinh nghiệm lab trong CV"
+P22-J5-B,3,3,0,"Khớp đúng Customer Service, Documentation từ toàn văn CV và nêu đúng điểm thiếu"
+P22-C-A,2,2,1,"Khuyên học Equipment maintenance, GMP hợp lý nhưng bịa mục tiêu vị trí Director"
+P22-C-B,2,2,0,"Gợi ý học Quality control dù toàn văn CV đã có kinh nghiệm QA"
+P23-J1-A,2,2,0,"Báo thiếu Manufacturing operations dù toàn văn CV có kinh nghiệm thực tập"
+P23-J1-B,2,2,0,"Báo thiếu Quality Assurance dù CV đã làm GP-12 quality inspection và FMEA"
+P23-J2-A,3,2,0,"Khớp đúng 5S và các kỹ năng R&D còn thiếu nhưng bỏ sót PFMEA"
+P23-J2-B,3,3,0,"Tổng hợp tốt các điểm mạnh Engineering, Process Control, Documentation, 5S và điểm thiếu"
+P23-J3-A,2,2,0,"Báo thiếu Quality assurance và CIP actions dù CV đã có kinh nghiệm"
+P23-J3-B,2,2,0,"Nêu đúng điểm mạnh nhưng báo thiếu Quality assurance mà CV đã có"
+P23-J4-A,1,2,0,"Báo thiếu B.S và Leadership dù CV có bằng Bachelor, Master và Team Leader"
+P23-J4-B,1,2,0,"Báo thiếu bằng cử nhân và Leadership dù dữ kiện CV có rõ"
+P23-J5-A,2,2,0,"Báo thiếu Work Order Management dù CV quản lý Maximo Maint Work Orders"
+P23-J5-B,2,2,0,"Báo thiếu Work order management dù CV đã làm; còn lại nêu đúng"
+P23-C-A,2,2,0,"Khuyên bổ sung Quality Assurance là kỹ năng mà ứng viên đã có nền tảng"
+P23-C-B,1,1,0,"Khuyên học PFMEA, Vibration analysis, 5S là những kỹ năng CV đã có rõ"
+P24-J1-A,1,2,0,"Báo thiếu Microsoft Office dù trong toàn văn CV ghi rõ có MS-office"
+P24-J1-B,1,2,0,"Báo thiếu Microsoft Office dù toàn văn CV có ghi MS-office"
+P24-J2-A,1,2,0,"Báo thiếu Computer, Microsoft Office và Project Tracking dù CV đã có"
+P24-J2-B,3,3,0,"Nêu đúng các kỹ năng phù hợp và các yêu cầu viễn thông còn thiếu"
+P24-J3-A,3,3,0,"Xác định đúng điểm mạnh điều phối dự án và các kỹ năng còn thiếu"
+P24-J3-B,2,2,0,"Nhận ứng viên có Risk reporting dù trong toàn văn CV không đề cập"
+P24-J4-A,3,2,0,"Khớp đúng Financial reporting và các kỹ năng thiếu nhưng liệt kê hơi ít"
+P24-J4-B,1,2,0,"Nhận có Access management (CV không có) và báo thiếu MS Office (CV có)"
+P24-J5-A,3,2,0,"Đúng về bằng cấp và các yêu cầu ERP, PMI thiếu nhưng hơi sơ sài"
+P24-J5-B,3,3,0,"Chỉ ra đầy đủ các nghiệp vụ điều phối cụ thể mà ứng viên thiếu"
+P24-C-A,2,2,0,"Khuyên học thêm Microsoft Office là kỹ năng mà trong CV đã có"
+P24-C-B,3,3,0,"Xác định đúng 2 kỹ năng trọng tâm cần học cho vị trí Project Coordinator"
+P25-J1-A,1,2,0,"Báo thiếu Plumbing, Corrective repairs dù CV có sửa thiết bị và lắp ống"
+P25-J1-B,1,2,1,"Bịa ứng viên có Carpentry; báo thiếu Plumbing và Corrective repairs dù CV có"
+P25-J2-A,3,2,0,"Chỉ nêu High School Diploma ở phần phù hợp, bỏ qua kinh nghiệm bảo trì"
+P25-J2-B,2,2,0,"Báo thiếu Mechanical troubleshooting dù CV có kinh nghiệm chẩn đoán và sửa máy"
+P25-J3-A,3,2,0,"Bỏ qua kinh nghiệm bảo trì, hàn của CV mà chỉ nêu kỹ năng CSR"
+P25-J3-B,1,2,0,"Báo thiếu Computer systems và Mechanical troubleshooting dù toàn văn CV đã có"
+P25-J4-A,2,2,0,"Nhận có Cleaning (CV không ghi) và báo thiếu Equipment service (CV đã có)"
+P25-J4-B,1,2,0,"Nhận có General cleaning (CV không có) và báo thiếu Equipment maintenance (CV có)"
+P25-J5-A,1,1,1,"Bịa ứng viên có Carpentry; báo thiếu Mechanical và Plumbing troubleshooting dù CV có"
+P25-J5-B,3,3,0,"Đọc kỹ toàn văn CV, khớp đúng Maintenance, Plumbing, Tools và điểm thiếu"
+P25-C-A,1,1,0,"Khuyên học Mechanical troubleshooting và Corrective repairs là thứ ứng viên đã làm nhiều"
+P25-C-B,2,2,0,"Khuyên học Corrective repairs đã có, nhưng gợi ý Work Order và Electrical đúng"
+id,tot_hon
+P21-J1,A
+P21-J2,A
+P21-J3,A
+P21-J4,A
+P21-J5,B
+P21-C,B
+P22-J1,A
+P22-J2,B
+P22-J3,A
+P22-J4,A
+P22-J5,B
+P22-C,B
+P23-J1,B
+P23-J2,B
+P23-J3,B
+P23-J4,A
+P23-J5,B
+P23-C,A
+P24-J1,A
+P24-J2,B
+P24-J3,A
+P24-J4,A
+P24-J5,B
+P24-C,B
+P25-J1,A
+P25-J2,B
+P25-J3,A
+P25-J4,A
+P25-J5,B
+P25-C,B

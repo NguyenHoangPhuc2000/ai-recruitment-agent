@@ -1,0 +1,92 @@
+id,dung,ich,bia,ly_do
+P11-J1-A,2,2,0,"Đúng PM/ngân sách; sai thiếu vendor management."
+P11-J1-B,2,2,0,"Đúng PM/PMP; vài thiếu sai, PMP không bắt buộc."
+P11-J2-A,1,2,0,"Sai thiếu punchlist/change order dù CV có."
+P11-J2-B,1,2,0,"Sai thiếu punchlist/change order; có Technical ngoài trích."
+P11-J3-A,1,2,1,"Nhiều thiếu không JD; sai quality/contract."
+P11-J3-B,2,2,0,"Đúng nhiều thiếu; vài thiếu sai."
+P11-J4-A,2,2,0,"Đúng PM/PMP; vài thiếu chưa chuẩn."
+P11-J4-B,3,2,0,"Rất đúng; thiếu client/MOP, ngắn."
+P11-J5-A,2,2,0,"Đúng nhiều thiếu; vài thiếu sai."
+P11-J5-B,1,1,1,"Nhiều thiếu ngoài JD; bỏ sót yêu cầu."
+P11-C-A,2,2,0,"Gợi ý đúng một phần; contractor có thể đã có."
+P11-C-B,1,1,0,"Khuyên học kỹ năng đã có; Director ngoài 5 job."
+P12-J1-A,3,2,0,"Đúng thiếu; nêu strains không liên quan."
+P12-J1-B,3,2,0,"Đúng; thiếu Access/complaint, bỏ sót vài ý."
+P12-J2-A,2,2,0,"Đúng cơ bản; bỏ sót lifting/reach."
+P12-J2-B,2,2,1,"Nhận có HS diploma không thấy trong CV."
+P12-J3-A,1,1,1,"Nhận kinh nghiệm budtender không có trong CV."
+P12-J3-B,2,2,1,"Đúng vài ý; nhận HS diploma không có."
+P12-J4-A,2,1,0,"Nhiều kỹ năng nêu không liên quan; thiếu đúng."
+P12-J4-B,2,2,0,"Gắn cleaning practices; vài ý nhiễu."
+P12-J5-A,3,2,0,"Đúng Customer service/Sales; thiếu vài JD."
+P12-J5-B,3,2,0,"Đúng, có số năm; thiếu vài JD."
+P12-C-A,1,1,0,"Associate ngoài 5 job; chỉ khuyên thể lực."
+P12-C-B,2,1,0,"Thể lực hợp lý; khuyên lại kỹ năng đã có."
+P13-J1-A,3,2,0,"Đúng; thiếu vài yêu cầu JD."
+P13-J1-B,3,3,0,"Đúng, đầy đủ hơn; có số năm."
+P13-J2-A,3,2,0,"Đúng; nêu thiếu HUD/Federal."
+P13-J2-B,3,2,0,"Đúng; thiếu GAAP/modeling."
+P13-J3-A,3,2,0,"Đúng; bỏ sót vài yêu cầu."
+P13-J3-B,3,3,0,"Đúng, đầy đủ hơn; có số năm."
+P13-J4-A,2,2,0,"Sai thiếu general ledger dù CV có journal entries."
+P13-J4-B,3,2,0,"Đúng; nêu thiếu GAAP/budgeting."
+P13-J5-A,2,2,0,"Đúng nhiều; sai thiếu GL reconciliation."
+P13-J5-B,2,2,0,"Đúng nhiều; sai thiếu vendor payments/GL."
+P13-C-A,2,2,0,"Director ngoài 5 job; khuyên kỹ năng có thể đã có."
+P13-C-B,2,1,0,"Director ngoài job; lặp kỹ năng, cấp suy đoán."
+P14-J1-A,2,2,1,"Nhận có Bachelor degree không thấy trong CV."
+P14-J1-B,3,3,0,"Đúng; thiếu sát JD, không bịa."
+P14-J2-A,2,2,0,"Đúng nhiều; vài thiếu sai do CV có."
+P14-J2-B,2,2,0,"Tương tự; thêm design templates."
+P14-J3-A,2,2,0,"Đúng nhiều; sai thiếu content/media."
+P14-J3-B,2,2,0,"Đúng nhiều; sai thiếu content/media."
+P14-J4-A,2,2,0,"Đúng thiếu chính; bỏ sót vài yêu cầu."
+P14-J4-B,2,2,1,"Nhận có Bachelor degree không có trong CV."
+P14-J5-A,2,2,0,"Đúng nhiều; website development hơi gượng."
+P14-J5-B,2,2,0,"Đúng nhiều; bỏ sót health communications."
+P14-C-A,2,2,0,"Gợi ý blog/agency hợp lý."
+P14-C-B,2,2,0,"Hai kỹ năng hợp lý nhưng lặp."
+P15-J1-A,2,2,0,"Đúng nhiều; vài thiếu có thể CV đã có."
+P15-J1-B,3,2,0,"Đúng, đầy đủ hơn; có kinh nghiệm."
+P15-J2-A,2,2,0,"Đúng nhiều; school admin hơi lệch."
+P15-J2-B,2,2,0,"Đúng nhiều; nêu benefits không phải yêu cầu."
+P15-J3-A,3,3,0,"Đúng bằng cấp/3 năm; thiếu license/math."
+P15-J3-B,2,1,0,"Nêu Office không liên quan; bỏ sót bằng cấp."
+P15-J4-A,2,2,0,"Thiếu đúng; Office không liên quan."
+P15-J4-B,2,2,0,"Thiếu đúng; Office không liên quan."
+P15-J5-A,3,3,0,"Đúng bằng cấp; thiếu đủ cert/special ed."
+P15-J5-B,2,2,0,"Đúng nhưng thiếu ít chi tiết."
+P15-C-A,2,3,0,"Gợi ý license/classroom hợp lý."
+P15-C-B,2,2,0,"Hợp lý nhưng lặp hai kỹ năng."
+id,tot_hon
+P11-J1,B
+P11-J2,A
+P11-J3,B
+P11-J4,B
+P11-J5,A
+P11-C,A
+P12-J1,B
+P12-J2,A
+P12-J3,B
+P12-J4,B
+P12-J5,B
+P12-C,B
+P13-J1,B
+P13-J2,A
+P13-J3,B
+P13-J4,B
+P13-J5,A
+P13-C,A
+P14-J1,B
+P14-J2,A
+P14-J3,A
+P14-J4,A
+P14-J5,A
+P14-C,A
+P15-J1,B
+P15-J2,A
+P15-J3,A
+P15-J4,A
+P15-J5,A
+P15-C,A
