@@ -47,6 +47,7 @@ class AgentState(TypedDict, total=False):
 
     # Kết quả xử lý trung gian
     parsed_jd: Dict[str, Any]        # Output của jd_parser
+    jd_issues: List[str]             # invalid_<trường> / missing_required_skills (parsers/jd_schema.py)
     retrieved_candidates: List[Dict] # CV tìm được từ cv_search (Resume.csv, bge-m3 + BM25)
     reranked_candidates: List[Dict]  # Sau khi xếp hạng + áp cv_guard
     cv_integrity: Dict[str, Dict]    # Output của security/cv_guard.py (risk_score, level, findings)

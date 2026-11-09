@@ -63,8 +63,11 @@ def jd_parsing_node(state: AgentState) -> Dict:
     if _parse_jd_impl is None:
         return {"parsed_jd": {"required_skills": [], "min_experience": 0, "education": "Not specified"},
                 "execution_logs": _log(state, "jd_parser.py không import được — parsed_jd rỗng")}
-    return {"parsed_jd": _parse_jd_impl(state["raw_jd_text"]),
-            "execution_logs": _log(state, "Parsed JD via jd_parser.py (LLM/fallback)")}
+    from parsers.jd_schema import validate_jd_fields
+
+    jd, issues = validate_jd_fields(_parse_jd_impl(state["raw_jd_text"]))  # jd_parser đã chuẩn hoá; ở đây lấy thêm issues để log
+    return {"parsed_jd": jd, "jd_issues": issues,
+            "execution_logs": _log(state, "Parsed JD via jd_parser.py (LLM/fallback)" + (f"; JD: {', '.join(issues)}" if issues else ""))}
 
 
 # --------------------------------------------------------------------------

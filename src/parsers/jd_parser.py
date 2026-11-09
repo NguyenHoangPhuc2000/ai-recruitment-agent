@@ -24,7 +24,7 @@ Chiến lược:
    được end-to-end", chấp nhận chất lượng parse thấp hơn khi fallback.
 
 Đây là baseline đầu tiên: chưa xử lý few-shot, chưa validate schema
-bằng Pydantic, chưa retry — những phần này để lại cho vòng lặp sau.
+bằng Pydantic (ĐÃ làm: jd_schema.py), chưa retry — những phần này để lại cho vòng lặp sau.
 """
 
 from __future__ import annotations
@@ -34,6 +34,11 @@ import os
 import re
 import time
 from typing import Any, Dict, List
+
+try:  # chạy được cả khi import là parsers.jd_parser lẫn jd_parser (src/parsers nằm trong sys.path)
+    from parsers.jd_schema import validate_jd_fields
+except ImportError:
+    from jd_schema import validate_jd_fields
 
 
 LOCAL_LLM_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")  # Docker: host.docker.internal
@@ -107,39 +112,15 @@ def _fallback_parse(jd_text: str) -> Dict[str, Any]:
             education = label
             break
 
-    return {
-        "required_skills": skills,
-        "min_experience": min_experience,
-        "education": education,
-    }
+    return validate_jd_fields({"required_skills": skills, "min_experience": min_experience, "education": education})[0]
 
 
 def _validate_shape(data: Any) -> Dict[str, Any]:
-    """Đảm bảo output luôn đúng shape kỳ vọng, kể cả khi LLM trả về
-    JSON hợp lệ nhưng thiếu/sai kiểu field."""
+    """Đảm bảo output luôn đúng shape kỳ vọng, kể cả khi LLM trả về JSON hợp lệ nhưng thiếu/sai kiểu field
+    (schema Pydantic ở jd_schema.py). Không phải JSON object -> ValueError để parse_jd dùng fallback rule-based."""
     if not isinstance(data, dict):
         raise ValueError("LLM output is not a JSON object")
-
-    required_skills = data.get("required_skills", [])
-    if not isinstance(required_skills, list):
-        required_skills = []
-    required_skills = [str(s) for s in required_skills]
-
-    min_experience = data.get("min_experience", 0)
-    try:
-        min_experience = int(min_experience)
-    except (TypeError, ValueError):
-        min_experience = 0
-
-    education = data.get("education", "Not specified")
-    if not isinstance(education, str) or not education.strip():
-        education = "Not specified"
-
-    return {
-        "required_skills": required_skills,
-        "min_experience": min_experience,
-        "education": education,
-    }
+    return validate_jd_fields(data)[0]
 
 
 def _extract_json(raw_text: str) -> Dict[str, Any]:
