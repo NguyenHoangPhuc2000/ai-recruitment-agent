@@ -87,3 +87,19 @@ def test_real_overlap_between_two_jobs_still_flagged():
 
 def test_far_future_number_is_not_a_date():  # '2319-1902' (số điện thoại / mã) không phải khoảng làm việc
     assert rules("Contact 555-2319-1902\nExperience\n  Dev  2319 - 1902") == set()
+
+
+def test_overlap_ignores_ranges_that_are_not_jobs():
+    # đọc tay 84 cờ trên 300 CV thật (2026-11-10): 32/79 cờ overlap có một bên là hội viên / tình nguyện / câu kể
+    from datetime import date
+
+    from parsers.cv_consistency import check_consistency
+
+    rules = lambda t: [f["rule"] for f in check_consistency(t, {}, date(2026, 11, 1))]  # noqa: E731
+    job = "Experience\nHR Manager 06/2003 to 04/2011 Company Name\n"
+    assert rules(job + "Professional Affiliations\nSHRM member 2006 - 2010\n") == []
+    assert rules(job + "VOLUNTEER EXPERIENCE\nFood Pantry 01/2005 to 01/2009\n") == []
+    assert rules(job + "Cut the budget each year from 2005-2008.\n") == []
+    assert rules(job + "Information Technology Specialist 01/2005 to 01/2009 Company Name\n") == ["overlap"]  # hai việc thật vẫn bị cờ
+    assert rules("Affiliations\nClub 2001 - 2005\nWork History\nAnalyst 01/2010 to 01/2014\nDeveloper 01/2011 to 01/2013\n") == ["overlap"]
+    assert rules("Objective IT Specialist NOC Merit-2016-0031 Experienced analyst") == []  # mã hồ sơ, không phải khoảng ngày

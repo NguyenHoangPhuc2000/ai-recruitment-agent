@@ -27,25 +27,41 @@ from parsers.experience import (RANGE_RE, STATEMENT_RE, STATEMENT_VI_RE, _EDU_HE
 
 OVERLAP_MONTHS = 12
 
+# Tiêu đề mục để luật overlap biết khoảng thời gian có phải CÔNG VIỆC không (riêng cho luật này; experience._HEADING_RE dùng
+# cho tính số năm, không đổi). Đọc tay 84 cờ trên 300 CV Resume.csv (2026-11-10): 32/79 cờ overlap có một bên là hội viên /
+# tình nguyện / giải thưởng / phiên bản phần mềm ("Microsoft Office 1993-2007"), không phải việc làm.
+_SEC_WORDS = (r"(?:(?:Professional|Work|Employment|Volunteer|Affiliate|Campus|Community|Related|Relevant|Other) )*"
+              r"(?:Experience|History|Affiliations|Associations|[Mm]emberships|Activities|Involvement|Accomplishments|"
+              r"Interests|Additional Information|Skills|Awards|Honors|Languages|Certifications?|Volunteer(?:ing)?)")
+# Title Case hoặc VIẾT HOA (không re.I: chữ "experience" / "skills" thường trong câu văn không phải tiêu đề mục).
+# Chỉ dạng số nhiều "Associations" / "Affiliations": "... Association" hay là tên nơi làm việc; "Information Technology" là chức danh.
+_SEC_RE = re.compile(rf"(?<![A-Za-z])({_SEC_WORDS}|{_SEC_WORDS.upper().replace('[MM]', 'M')})(?![a-z])")
+_NON_WORK = re.compile(r"volunteer|affiliat|associat|membership|activit|involvement|accomplishment|interest|additional|"
+                       r"skill|award|honor|language|certif", re.I)
+
 
 def _flag(rule: str, severity: str, detail: str) -> Dict[str, Any]:
     return {"type": "inconsistency", "rule": rule, "severity": severity, "detail": detail}
 
 
 def _ranges(text: str, as_of: date):
-    """[(start, end, is_year_only_end, snippet)] của khoảng làm việc, KHÔNG lọc khoảng vô lý."""
+    """[(start, end, snippet, is_job)] của khoảng thời gian ngoài mục học vấn, KHÔNG lọc khoảng vô lý. is_job=False: khoảng
+    nằm dưới mục không phải việc làm (hội viên, tình nguyện, kỹ năng...) hoặc là câu kể "from 2003-2006" trong mô tả."""
     heads = [(h.start(), h.group(1)) for h in _HEADING_RE.finditer(text)]
+    secs = [(h.start(), bool(_NON_WORK.search(h.group(1)))) for h in _SEC_RE.finditer(text)]
     out = []
     for m in RANGE_RE.finditer(text):
         if next((n for p, n in reversed(heads) if p < m.start()), None) in _EDU_HEADINGS:
             continue
         s, e = _to_months(m.group(1), as_of), _to_months(m.group(2), as_of)
         # năm quá xa ('2319-1902' là số điện thoại / mã, Resume.csv id 19717385) không phải ngày làm việc
-        if s is None or e is None or s < 1950 * 12 or s > (as_of.year + 10) * 12 or e > (as_of.year + 10) * 12:
+        # "Merit-2016-0031" (mã hồ sơ) từng bị gắn cờ reversed_range: năm kết thúc quá xa cũng bỏ
+        if s is None or e is None or min(s, e) < 1950 * 12 or s > (as_of.year + 10) * 12 or e > (as_of.year + 10) * 12:
             continue
         if re.fullmatch(r"\d{4}", m.group(2).strip()):
             e += 11
-        out.append((s, e + 1, m.group(0)))
+        non_work = next((nw for p, nw in reversed(secs) if p < m.start()), False)
+        out.append((s, e + 1, m.group(0), not non_work and not re.search(r"\bfrom\s*$", text[max(0, m.start() - 8):m.start()], re.I)))
     return out
 
 
@@ -58,13 +74,13 @@ def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
     now = as_of.year * 12 + as_of.month - 1
     found: List[Dict[str, Any]] = []
     valid = []
-    for s, e, snip in _ranges(text, as_of):
+    for s, e, snip, is_job in _ranges(text, as_of):
         if s > now:
             found.append(_flag("future_date", "high", f"'{snip}' bắt đầu sau hôm nay"))
         elif e <= s:
             found.append(_flag("reversed_range", "medium", f"'{snip}' kết thúc trước khi bắt đầu"))
         else:
-            valid.append((s, min(e, now + 1), snip))
+            valid.append((s, min(e, now + 1), snip, is_job))
 
     if ocr:
         return [{**f, "severity": "low", "detail": f["detail"] + " (chữ đọc bằng OCR, có thể sai)"} for f in found]
@@ -72,7 +88,7 @@ def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
     valid.sort()
     # Cùng một khoảng ghi hai lần (tóm tắt + mục kinh nghiệm) chỉ tính một; khoảng bao trọn >= 2 khoảng khác ("1995-Present"
     # tóm tắt cả sự nghiệp) không phải một công việc. Resume.csv 300 CV: 103 bị gắn cờ overlap, phần lớn vì hai dạng này.
-    jobs = list({(s, e): (s, e, a) for s, e, a in valid}.values())
+    jobs = list({(s, e): (s, e, a) for s, e, a, is_job in valid if is_job}.values())
     jobs = [j for j in jobs if sum(o[0] >= j[0] and o[1] <= j[1] and o[:2] != j[:2] for o in jobs) < 2]
     for i, (s1, e1, a) in enumerate(jobs):
         for s2, e2, b in jobs[i + 1:]:
@@ -81,7 +97,7 @@ def check_consistency(text: str, fields: Optional[Dict[str, Any]] = None,
             if min(e1, e2) - s2 > OVERLAP_MONTHS:
                 found.append(_flag("overlap", "low", f"'{a}' chồng '{b}' {min(e1, e2) - s2} tháng"))
 
-    years = merged_years([(s, e) for s, e, _ in valid]) if valid else None
+    years = merged_years([(s, e) for s, e, *_ in valid]) if valid else None
     m = STATEMENT_RE.search(text) or STATEMENT_VI_RE.search(text)
     if m and years is not None:
         claimed = int(m.group(1))
