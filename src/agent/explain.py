@@ -108,9 +108,34 @@ _STOP = {"and", "or", "of", "the", "a", "an", "in", "for", "with", "to", "on", "
          # đuôi chung: "GAAP compliance" ~ "in accordance with GAAP", "Audit support" ~ "audits"
          "compliance", "support", "assistance", "practices", "procedures",
          # "Supplier relationship management" ~ mục "Supplier Management" (LLM-as-judge v2, 2026-10-16)
-         "relationship", "relationships"}
-_SUFFIXES = ("ations", "ation", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "es", "ed", "s")
-_CANON = {"custom": "client", "vendor": "suppl"}  # customer ~ client, vendor ~ supplier (sau _stem)
+         "relationship", "relationships",
+         # tiếng Việt: hư từ + "kỹ năng" / "kinh nghiệm" (như skill / experience)
+         "và", "của", "cho", "các", "về", "kỹ", "năng", "kinh", "nghiệm"}
+# -ation ~ -ated / -ating / -ate: "Lead generation" ~ "generated leads" (đo 2026-11-10: 5/6 ca cùng từ khác dạng trượt vì thiếu)
+_SUFFIXES = ("ations", "ation", "ating", "ated", "ates", "ate", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "es", "ed", "s")
+# sau _stem: customer ~ client, vendor ~ supplier, administered ~ administration, troubleshot ~ troubleshooting
+_CANON = {"custom": "client", "vendor": "suppl", "administ": "administr", "troubleshot": "troubleshoot"}
+_WORD = re.compile(r"(?:[^\W_]|[+#])+")  # cả chữ có dấu: "đối chiếu" là 2 từ (trước đây [A-Za-z0-9+#] cắt vụn tiếng Việt)
+
+# Viết tắt hay gặp trong JD / CV: kỹ năng ghi đầy đủ ~ CV ghi viết tắt (so phân biệt hoa thường) và ngược lại.
+_ABBR = {"accounts payable": "AP", "accounts receivable": "AR", "general ledger": "GL", "profit and loss": "P&L",
+         "generally accepted accounting principles": "GAAP", "enterprise resource planning": "ERP", "point of sale": "POS",
+         "key performance indicators": "KPI", "standard operating procedures": "SOP", "human resources": "HR",
+         "human resources information system": "HRIS", "applicant tracking system": "ATS",
+         "search engine optimization": "SEO", "search engine marketing": "SEM", "pay per click": "PPC",
+         "customer relationship management": "CRM", "user experience": "UX", "quality assurance": "QA",
+         "continuous integration": "CI", "object-oriented programming": "OOP", "machine learning": "ML",
+         "natural language processing": "NLP", "business intelligence": "BI", "computer-aided design": "CAD",
+         "programmable logic controllers": "PLC", "electronic health records": "EHR", "electronic medical records": "EMR",
+         "basic life support": "BLS", "cardiopulmonary resuscitation": "CPR", "individualized education programs": "IEP"}
+
+
+def _abbr_key(s: str) -> str:
+    return " ".join(w.rstrip("s") for w in re.findall(r"[a-z&]+", s.lower()))
+
+
+_ABBR_BY_FULL = {_abbr_key(k): v for k, v in _ABBR.items()}
+_FULL_BY_ABBR = {v.lower(): k for k, v in _ABBR.items()}
 
 # Nhóm đồng nghĩa rõ ràng: kỹ năng khớp regex -> có trong CV nếu có MỘT cụm thay thế (so như text_evidence).
 # Từ ghi chú LLM-as-judge v2: MS Office vs "MS Word, Excel, Outlook"; Cash handling vs "Key Cashier"; Cost savings vs
@@ -155,7 +180,7 @@ def _cv_index(cv_text: str) -> Tuple[List[str], Dict[str, List[int]], List[int]]
     # Resume.csv mất ký tự ghép: "MS-o*ce" = "MS-office", "e*ciently" = "efficiently" (ffi -> "*", giữa hai chữ cái)
     cv_text = re.sub(r"(?<=[A-Za-z])\*(?=[A-Za-z])", "ffi", cv_text or "")
     for k, part in enumerate(re.split(r"\n|\s{3,}", cv_text)):
-        for w in re.findall(r"[A-Za-z0-9+#]+", part):
+        for w in _WORD.findall(part):
             raw.append(w)
             seg.append(k)
     pos: Dict[str, List[int]] = {}
@@ -183,7 +208,7 @@ def _degree_level(s: str) -> int:
 
 def _phrase_in_cv(phrase: str, cv_text: str, window: int) -> Optional[str]:
     """Mọi từ nội dung của phrase (từ gốc) nằm trong `window` từ của nhau, cùng một mục CV -> đoạn CV đó."""
-    words = [_stem(w.lower()) for w in re.findall(r"[A-Za-z0-9+#]+", phrase) if w.lower() not in _STOP]
+    words = [_stem(w.lower()) for w in _WORD.findall(phrase) if w.lower() not in _STOP]
     if not words:
         return None
     raw, pos, seg = _cv_index(cv_text)
@@ -210,6 +235,10 @@ def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
         return f"CV có bằng {_DEG_RANK[have - 1][0]}" if have >= need else None
     if ev := _phrase_in_cv(skill, cv_text, window):
         return ev
+    if (ab := _ABBR_BY_FULL.get(_abbr_key(skill))) and (m := re.search(rf"(?<!\w){re.escape(ab)}s?(?!\w)", cv_text)):
+        return m.group(0)  # "Accounts payable" ~ CV ghi "AP" (phân biệt hoa thường: không khớp chữ "ap" thường)
+    if full := _FULL_BY_ABBR.get(skill.strip().lower()):
+        return _phrase_in_cv(full, cv_text, window)
     key = " ".join(skill.lower().split())
     for pat, alts in _SYNONYMS:
         if re.search(pat, key):

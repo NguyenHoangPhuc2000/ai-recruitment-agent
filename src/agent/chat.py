@@ -8,7 +8,8 @@ LLM lõi chỉ được trả lời từ dữ kiện đó. Nội dung do ứng v
 
 Giới hạn: câu trả lời tự do của LLM chỉ qua usable() (khác giải thích từng job có check()); với model 3B có thể trả lời
 lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt này, kiểm lại ở bảng kết quả". Cấp phiên: các câu hay hỏi (hợp nhất,
-cần xem lại, so sánh hai CV, ai có / chưa thấy một kỹ năng JD) trả thẳng bằng code (direct_session), không qua LLM.
+cần xem lại, so sánh hai CV, ai có / chưa thấy một kỹ năng JD) trả thẳng bằng code (direct_session), không qua LLM; câu tự do
+qua session_fix() (kiểm từng vế câu với dữ kiện của CV được nhắc).
 """
 
 from __future__ import annotations
@@ -144,28 +145,52 @@ def _cv_line(i: int, r: Dict[str, Any], has_jd: bool) -> str:
             f"{years} năm kinh nghiệm. {fit} Mâu thuẫn: {flags}.")
 
 
-_NEG = re.compile(r"thiếu|chưa|không có", re.I)
+_NEG = re.compile(r"thiếu|chưa|không|ít|kém", re.I)
+_HAS = re.compile(r"(?<!\w)(?:có|đáp ứng|biết|thành thạo|sở hữu)(?!\w)", re.I)
+_FIT = re.compile(r"phù hợp|(?<!\w)hợp với|ứng viên tốt|đáp ứng tốt", re.I)
+_CLAUSE = re.compile(r"[.!?;\n]+|(?<!\w)(?:nhưng|tuy nhiên|trong khi|còn)(?!\w)", re.I)
+
+
+def _at(term: str, text: str) -> int:
+    """Vị trí của term (nguyên từ) trong text, -1 nếu không có."""
+    m = re.search(rf"(?<!\w){re.escape(term.lower())}(?!\w)", text)
+    return m.start() if m else -1
 
 
 def session_fix(text: str, rows: List[Dict[str, Any]], has_jd: bool):
-    """Kiểm câu tự do của LLM khi nó nói về ĐÚNG MỘT CV (theo số hoặc tên): gọi kỹ năng CV đã có là thiếu, hoặc nêu
-    "mâu thuẫn" khi CV không có cờ -> trả dòng dữ kiện của CV đó thay cho câu của model. None = không thấy lệch.
-    Đo với cv2job-core v3-8b (2026-11-10): 2/3 câu tự do lệch kiểu này. Câu nói về nhiều CV thì không kiểm được."""
+    """Kiểm câu tự do của LLM theo từng vế câu (vế không nhắc CV nào thì nói tiếp về CV của vế trước). Vế nói về ĐÚNG MỘT
+    CV: gọi kỹ năng đã có là thiếu, nói "có" kỹ năng chưa thấy, hoặc nêu "mâu thuẫn" khi CV không có cờ. Vế nói về một hay
+    nhiều CV: khen "phù hợp" CV không đáp ứng kỹ năng JD nào (đo v3-8b 2026-11-10: "CV4 và CV5 phù hợp Marketing").
+    Lệch -> trả dòng dữ kiện của các CV đó thay cho câu của model; None = không thấy lệch.
+    shortcut: chỉ bắt các kiểu lệch trên (so tên kỹ năng nguyên văn); nhận định khác của model về nhiều CV vẫn lọt."""
     low = text.lower()
-    refs = {int(n) - 1 for n in re.findall(r"\bCV\s*(\d+)", text, re.I)}
     # có "CV n" thì tin số; tên chỉ dùng khi không có số (tên đọc được có thể trùng tên vị trí, vd "Staff Accountant")
-    refs = refs or {i for i, r in enumerate(rows) if (n := str((r.get("cv") or {}).get("name") or "").lower())
-                    and re.search(rf"(?<!\w){re.escape(n)}(?!\w)", low)}
-    if len(refs) != 1 or not 0 <= (i := refs.pop()) < len(rows):
-        return None
-    r = rows[i]
-    for sent in re.split(r"[.!?\n]+", low):
-        m = _NEG.search(sent)
-        if m and any(s.lower() in sent[m.end():] for s in r.get("matched") or []):
-            return _cv_line(i + 1, r, has_jd)
-        if "mâu thuẫn" in sent and not r.get("flags") and "không" not in sent:
-            return _cv_line(i + 1, r, has_jd)
-    return None
+    by_num = bool(re.search(r"\bcv\s*\d+", low))
+    names = [str((r.get("cv") or {}).get("name") or "").lower() for r in rows]
+
+    def refs(s: str) -> set:
+        if by_num:
+            return {int(n) - 1 for n in re.findall(r"\bcv\s*(\d+)", s) if 0 < int(n) <= len(rows)}
+        return {i for i, n in enumerate(names) if n and _at(n, s) >= 0}
+
+    bad, cur = set(), set()
+    for clause in _CLAUSE.split(low):
+        cur = refs(clause) or cur
+        neg = _NEG.search(clause)
+        if has_jd and (f := _FIT.search(clause)) and not _NEG.search(clause[:f.start()]):
+            bad |= {i for i in cur if not rows[i].get("matched")}
+        if len(cur) != 1:
+            continue
+        (i,) = cur
+        r = rows[i]
+        if neg and any(_at(s, clause[neg.end():]) >= 0 for s in r.get("matched") or []):
+            bad.add(i)
+        if "mâu thuẫn" in clause and not r.get("flags") and "không" not in clause:
+            bad.add(i)
+        for s in r.get("not_seen") or []:
+            if (p := _at(s, clause)) >= 0 and _HAS.search(clause[:p]) and not _NEG.search(clause[:p]):
+                bad.add(i)
+    return "\n".join(_cv_line(i + 1, rows[i], has_jd) for i in sorted(bad)) or None
 
 
 def direct_best_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: str):

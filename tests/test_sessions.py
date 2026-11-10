@@ -162,6 +162,19 @@ def test_session_chat_answers(client, monkeypatch):
         assert r["source"] == "facts" and r["text"].startswith("CV ") and "Đã có:" in r["text"]
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["An có 4 năm kinh nghiệm, chưa thấy SAP trong CV."]))
     assert ask("Nhận xét ứng viên này")["source"] == "llm"  # đúng dữ kiện: giữ câu của model
+    from agent.chat import session_fix
+
+    rows3 = ROWS + [{"id": "c", "filename": "c.pdf", "cv": {"name": "Chi"}, "matched": [], "not_seen": ["Excel", "GAAP", "SAP"], "flags": []}]
+    fix = lambda t: session_fix(t, rows3, True)  # noqa: E731
+    # câu nói về nhiều CV: kiểm từng vế
+    assert fix("CV 1 có Excel và GAAP, chưa thấy SAP; CV 2 có Excel nhưng thiếu GAAP và SAP.") is None
+    assert fix("CV 1 thiếu SAP nhưng có Excel. CV 3 chưa phù hợp, không đáp ứng kỹ năng nào.") is None
+    assert fix("CV 1 có Excel, còn CV 2 có Excel và GAAP.").startswith("CV 2 (b.pdf)")  # nói "có" kỹ năng chưa thấy
+    assert fix("CV 1 đáp ứng tốt. CV 2 thì thiếu Excel.").startswith("CV 2 (b.pdf)")  # gọi kỹ năng đã có là thiếu
+    assert fix("CV 1 đáp ứng tốt, CV 2 thì thiếu Excel.") is None  # giới hạn: hai CV trong một vế (nối bằng dấu phẩy) không kiểm kỹ năng
+    out = fix("CV 2 và CV 3 phù hợp với vị trí Marketing.")  # khen CV không đáp ứng kỹ năng JD nào
+    assert out.startswith("CV 3 (c.pdf)") and "CV 2" not in out
+    assert fix("An và Chi đều là ứng viên tốt.").startswith("CV 3 (c.pdf)")  # theo tên khi không có số
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["DỮ KIỆN: JD yêu cầu: Excel, GAAP, SAP."]))  # chép lại prompt
     assert ask("Nhận xét ứng viên này")["source"] == "template"
     r = ask("Ai chưa thấy kỹ năng nào của JD?")  # bằng code, không tới LLM

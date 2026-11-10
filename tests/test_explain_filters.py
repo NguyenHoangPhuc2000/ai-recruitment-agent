@@ -101,3 +101,18 @@ def test_text_evidence_synonyms_lemma_and_sections():
     assert text_evidence("Journal entries", cv) == "journal entry"
     assert text_evidence("Visual design", cv) is None  # không ghép chữ của 2 mục CV
     assert text_evidence("Cost accounting", cv) is None and text_evidence("Microsoft Office", cv) is None
+
+
+def test_text_evidence_ation_abbreviations_and_vietnamese():
+    from agent.explain import text_evidence
+
+    assert text_evidence("Lead generation", "Generated 40 qualified leads per month.")  # -ation ~ -ated
+    assert text_evidence("Contract negotiation", "Negotiated annual contracts.")
+    assert text_evidence("Medication administration", "Administered medications daily.")
+    assert text_evidence("Accounts payable", "Managed the full AP cycle.") == "AP"  # viết đầy đủ ~ viết tắt
+    assert text_evidence("Accounts payable", "Used an app to map routes.") is None  # "ap" thường / trong từ khác: không khớp
+    assert text_evidence("Programmable logic controllers", "Modified PLCs on two lines.") == "PLCs"
+    assert text_evidence("SEO", "Did search engine optimization for the blog.")  # viết tắt ~ viết đầy đủ
+    assert text_evidence("Quản lý kho", "Phụ trách quản lý hàng tồn kho cho ba chi nhánh.")  # tiếng Việt: đủ từ, cùng dòng
+    assert text_evidence("Kế toán thuế", "Kế toán tổng hợp.\nNộp tờ khai thuế hằng tháng.") is None  # khác dòng: không ghép
+    assert text_evidence("Quản lý kho", "Quản lý đội bán hàng 10 người.") is None
