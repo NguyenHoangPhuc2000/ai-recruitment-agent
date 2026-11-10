@@ -144,7 +144,17 @@ def test_session_chat_answers(client, monkeypatch):
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["CV 7 thiếu rất nhiều kỹ năng."]))  # CV không tồn tại
     r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Ai thiếu?"}).json()
     assert r["source"] == "template" and r["text"] == NO_ANSWER_SESSION
+    # câu tự do nói về một CV: gọi kỹ năng đã có là thiếu, hoặc bịa mâu thuẫn -> thay bằng dòng dữ kiện của CV đó
+    for bad in ("An có 4 năm kinh nghiệm nhưng thiếu GAAP và SAP.", "CV 2 phù hợp. Mâu thuẫn giữa Excel và GAAP."):
+        monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout, bad=bad: iter([bad]))
+        r = ask("Nhận xét ứng viên này")
+        assert r["source"] == "facts" and r["text"].startswith("CV ") and "Đã có:" in r["text"]
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["An có 4 năm kinh nghiệm, chưa thấy SAP trong CV."]))
+    assert ask("Nhận xét ứng viên này")["source"] == "llm"  # đúng dữ kiện: giữ câu của model
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["DỮ KIỆN: JD yêu cầu: Excel, GAAP, SAP."]))  # chép lại prompt
+    assert ask("Nhận xét ứng viên này")["source"] == "template"
+    r = ask("Ai chưa thấy kỹ năng nào của JD?")  # bằng code, không tới LLM
+    assert r["source"] == "facts" and "CV 1 (An): SAP." in r["text"] and "CV 2 (Bình): GAAP, SAP." in r["text"]
     assert ask("Ai thiếu?")["source"] == "template"
 
 

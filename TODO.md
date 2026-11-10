@@ -62,6 +62,11 @@ Phiên JD "Staff Accountant" (JD trộn Việt/Anh, có câu "ít nhất 2 năm 
 
 - **Đã sửa xếp hạng (cùng ngày):** lượt thuộc phiên có JD được so với toàn văn CV ngay khi chạy xong (`sessions.match_run`, gọi từ `runs._session_fit`), chỉ lưu kết quả so `session_fit` trong lượt, không lưu text CV. Chạy lại 5 CV với cùng JD: Staff Accountant 8/10 (trước 1/10), Finance Director 4/10 (trước 2/10), HR 1/10, hai CV khác nghề 0/10. Lượt chạy trước khi phiên có JD, hoặc JD sửa sau đó, vẫn chỉ so hồ sơ đã parse; UI gắn chip "chỉ so hồ sơ đã đọc" cho các hàng này. Mới thử một JD, 5 CV: chưa phải số đo độ chính xác.
 
+- **Model trong Docker đã đổi sang v3-8b (cùng ngày):** các lần chạy phía trên dùng `cv2job-core` cũ trong container (thầy qwen3:4b, nạp 2026-10-15). Đã nạp `data/models/qwen2.5-3b-hr-4task-q4_k_m.gguf` vào `cv2job_ollama` làm `cv2job-core` (blob `7bc0d35e…`, khớp sha256 của file); bản cũ giữ dưới tên `cv2job-core-v1-qwen3_4b`. Chạy lại cùng JD, 5 CV:
+  - Trích kỹ năng JD: 12 kỹ năng (thêm QuickBooks, SAP, là mục "ưu tiên" trong JD), bản cũ 10. Thứ hạng giữ nguyên: Staff Accountant 8/12, Finance Director 5/12, HR 2/12, hai CV khác nghề 0/12.
+  - Đọc CV: bản mới đọc ra tên "Steven Covey" cho CV Finance Director (bản cũ lấy chức danh làm tên); Staff Accountant 16 kỹ năng (bản cũ 8). Chưa đối chiếu với file gốc.
+  - Chat tự do: lệch dữ kiện 2/3 câu đầu (nói CV 3 thiếu Excel dù có; gán kỹ năng chưa thấy của CV 1 cho CV 2 và bịa "mâu thuẫn"). Đã thêm `chat.session_fix`: câu nói về đúng một CV mà gọi kỹ năng đã có là thiếu, hoặc nêu mâu thuẫn khi không có cờ, thì thay bằng dòng dữ kiện của CV đó. Câu gợi ý "Ai chưa thấy kỹ năng nào của JD?" giờ trả bằng code. Câu nói về nhiều CV vẫn không kiểm được (vd "CV4 và CV5 phù hợp Marketing" trong khi CV 4 là kỹ sư bảo trì).
+
 ## Còn lại (cập nhật 2026-11-10)
 
 1. Xếp hạng theo JD: sửa JD thì các CV đã chạy mất điểm toàn văn (phải nộp lại); chưa đo trên bộ có nhãn.

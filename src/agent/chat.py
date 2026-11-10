@@ -130,16 +130,42 @@ def _llm_events(prompt: str, n_items: int, noun: str, no_answer: str) -> Iterato
 # ---------------------------------------------------------------------------
 def session_facts(jd_skills: List[str], rows: List[Dict[str, Any]]) -> str:
     lines = [f"JD yêu cầu: {_skills(jd_skills, 30)}." if jd_skills else "Phiên này không có JD nên CV chưa được xếp hạng."]
-    for i, r in enumerate(rows, 1):
-        cv = r.get("cv") or {}
-        met, miss = r.get("matched") or [], r.get("not_seen") or []
-        flags = "; ".join(f"{f.get('rule')} ({f.get('severity')}): {f.get('detail')}" for f in r.get("flags") or []) or "không"
-        fit = (f"CV đáp ứng {len(met)}/{len(met) + len(miss)} kỹ năng JD. Đã có: {_skills(met, 10)}. Chưa thấy trong CV: {_skills(miss, 10)}."
-               if jd_skills else f"Kỹ năng: {_skills(cv.get('skills'), 12)}.")
-        years = cv.get("years_experience") if cv.get("years_experience") is not None else "chưa rõ"
-        lines.append(f"CV {i} ({r.get('filename')}): {cv.get('name') or 'chưa rõ tên'}; chức danh {cv.get('title') or 'chưa rõ'}; "
-                     f"{years} năm kinh nghiệm. {fit} Mâu thuẫn: {flags}.")
-    return "\n".join(lines)
+    return "\n".join(lines + [_cv_line(i, r, bool(jd_skills)) for i, r in enumerate(rows, 1)])
+
+
+def _cv_line(i: int, r: Dict[str, Any], has_jd: bool) -> str:
+    cv = r.get("cv") or {}
+    met, miss = r.get("matched") or [], r.get("not_seen") or []
+    flags = "; ".join(f"{f.get('rule')} ({f.get('severity')}): {f.get('detail')}" for f in r.get("flags") or []) or "không"
+    fit = (f"CV đáp ứng {len(met)}/{len(met) + len(miss)} kỹ năng JD. Đã có: {_skills(met, 10)}. Chưa thấy trong CV: {_skills(miss, 10)}."
+           if has_jd else f"Kỹ năng: {_skills(cv.get('skills'), 12)}.")
+    years = cv.get("years_experience") if cv.get("years_experience") is not None else "chưa rõ"
+    return (f"CV {i} ({r.get('filename')}): {cv.get('name') or 'chưa rõ tên'}; chức danh {cv.get('title') or 'chưa rõ'}; "
+            f"{years} năm kinh nghiệm. {fit} Mâu thuẫn: {flags}.")
+
+
+_NEG = re.compile(r"thiếu|chưa|không có", re.I)
+
+
+def session_fix(text: str, rows: List[Dict[str, Any]], has_jd: bool):
+    """Kiểm câu tự do của LLM khi nó nói về ĐÚNG MỘT CV (theo số hoặc tên): gọi kỹ năng CV đã có là thiếu, hoặc nêu
+    "mâu thuẫn" khi CV không có cờ -> trả dòng dữ kiện của CV đó thay cho câu của model. None = không thấy lệch.
+    Đo với cv2job-core v3-8b (2026-11-10): 2/3 câu tự do lệch kiểu này. Câu nói về nhiều CV thì không kiểm được."""
+    low = text.lower()
+    refs = {int(n) - 1 for n in re.findall(r"\bCV\s*(\d+)", text, re.I)}
+    # có "CV n" thì tin số; tên chỉ dùng khi không có số (tên đọc được có thể trùng tên vị trí, vd "Staff Accountant")
+    refs = refs or {i for i, r in enumerate(rows) if (n := str((r.get("cv") or {}).get("name") or "").lower())
+                    and re.search(rf"(?<!\w){re.escape(n)}(?!\w)", low)}
+    if len(refs) != 1 or not 0 <= (i := refs.pop()) < len(rows):
+        return None
+    r = rows[i]
+    for sent in re.split(r"[.!?\n]+", low):
+        m = _NEG.search(sent)
+        if m and any(s.lower() in sent[m.end():] for s in r.get("matched") or []):
+            return _cv_line(i + 1, r, has_jd)
+        if "mâu thuẫn" in sent and not r.get("flags") and "không" not in sent:
+            return _cv_line(i + 1, r, has_jd)
+    return None
 
 
 def direct_best_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: str):
@@ -189,6 +215,9 @@ def direct_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: s
         s = named[0]
         return (f"Kỹ năng {s}: đã có ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('matched') or [])])}; "
                 f"chưa thấy trong CV ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('not_seen') or [])])}.")
+    if re.search(r"(?:chưa thấy|chưa có|thiếu)\b.*\b(?:nào|gì)\b", question, re.I):  # "ai chưa thấy kỹ năng nào của JD"
+        return "Kỹ năng JD chưa thấy trong từng CV. " + " ".join(
+            f"{_who(rows, [i])}: {_skills(r.get('not_seen'), 6)}." for i, r in enumerate(rows))
     return None
 
 
@@ -198,4 +227,7 @@ def answer_session_stream(jd_skills: List[str], rows: List[Dict[str, Any]], ques
     if (direct := direct_best_session(jd_skills, rows, question) or direct_session(jd_skills, rows, question)):
         yield {"final": {"text": direct, "source": "facts", "note": "", "seconds": 0.0}}
         return
-    yield from _llm_events(_prompt(session_facts(jd_skills, rows), question, history, "phiên này"), len(rows), "CV", NO_ANSWER_SESSION)
+    for ev in _llm_events(_prompt(session_facts(jd_skills, rows), question, history, "phiên này"), len(rows), "CV", NO_ANSWER_SESSION):
+        if (f := ev.get("final")) and f["source"] == "llm" and (fix := session_fix(f["text"], rows, bool(jd_skills))):
+            ev = {"final": {**f, "text": fix, "source": "facts", "note": "câu của mô hình lệch dữ kiện, thay bằng dữ kiện của CV"}}
+        yield ev
