@@ -10,6 +10,11 @@ class Candidate(TypedDict, total=False):
     integrity_level: str
     reason: str
 
+class ParsedJD(TypedDict):  # đúng 3 khoá của parsers/jd_schema.JDProfile
+    required_skills: List[str]
+    min_experience: int
+    education: str
+
 class AgentState(TypedDict, total=False):
     # Dùng chung cho 2 agent: cv_to_job (gợi ý việc cho ứng viên — đúng đề) và jd_to_cv (tìm ứng viên cho JD)
     mode: str                        # "cv_to_job" | "jd_to_cv"
@@ -46,7 +51,7 @@ class AgentState(TypedDict, total=False):
     cv_texts: Dict[str, str]         # CV dạng text: id -> text (Node 2 điền cho các CV tìm được)
 
     # Kết quả xử lý trung gian
-    parsed_jd: Dict[str, Any]        # Output của jd_parser
+    parsed_jd: ParsedJD              # Output của jd_parser
     jd_issues: List[str]             # invalid_<trường> / missing_required_skills (parsers/jd_schema.py)
     retrieved_candidates: List[Dict] # CV tìm được từ cv_search (Resume.csv, bge-m3 + BM25)
     reranked_candidates: List[Dict]  # Sau khi xếp hạng + áp cv_guard

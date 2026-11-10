@@ -399,7 +399,7 @@ class SkillMatcher:
 # Mục LLM hay trích từ JD nhưng KHÔNG phải kỹ năng: yêu cầu số năm (đã có yếu tố cấp độ riêng) và phẩm chất chung
 # chung (không kiểm được từ CV). Bằng cấp / chứng chỉ / giấy phép vẫn GIỮ — đó là yêu cầu thật.
 _NON_SKILL_RE = re.compile(
-    r"\b\d+\s*\+?\s*(?:years?|yrs?|months?)\b|^experience$|work ethic|attention to detail|self[- ]?(?:starter|motivat|"
+    r"\b\d+\s*\+?\s*(?:years?|yrs?|months?|năm|tháng)\b|^(?:experience|kinh nghiệm)$|work ethic|attention to detail|self[- ]?(?:starter|motivat|"
     r"initiative|driven)|team player|positive attitude|reliab|dependab|punctual|flexible schedule|flexibility|"
     r"physical stamina|stamina|ability to (?:lift|stand|work)|lifting|grooming|uniform|professional appearance|"
     r"adaptab|fast[- ]paced|willingness|eagerness|passion|enthusias|"

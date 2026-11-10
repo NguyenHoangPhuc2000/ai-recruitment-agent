@@ -50,13 +50,26 @@ Ghi chú:
 - Không dùng `explain_llm_ok` (0,900 → 0,983) để nói giải thích "đúng hơn": nó chỉ đo định dạng, độ dài, không bịa ngoài danh sách.
 - Cổng 8000 có thể đang chạy server cũ; dùng cấu hình `web-8010` để xem bản mới.
 
-## Còn lại (chốt 2026-11-09)
+## Đã kiểm với dữ liệu thật (2026-11-10, stack Docker, mã nguồn hiện tại chép vào container `ai_recruitment_agent`)
 
-1. **Kiểm trên máy đủ RAM:** xếp hạng theo JD với CV thật, cờ mâu thuẫn trên UI với CV thật qua agent, chat cấp phiên với mô hình thật, trích kỹ năng JD. Máy hiện tại sập khi nạp bge-m3, nên các phần này mới kiểm bằng dữ liệu giả.
+Phiên JD "Staff Accountant" (JD trộn Việt/Anh, có câu "ít nhất 2 năm kinh nghiệm"), 7 file: 5 CV trong `demo_cvs/`, `negative_cv/invoice_en.pdf`, `negative_cv/blank_page.pdf`. Mỗi CV 34–152 s, máy không sập (bge-m3 nằm ở container `cv2job_retrieval`, app ~440 MB).
+
+- **Trích kỹ năng JD:** 10 kỹ năng, không lọt "2 năm kinh nghiệm" hay yêu cầu bằng cấp. Xếp hạng trả sau 17,6 s.
+- **Xếp hạng CV thật: chạy được nhưng điểm thấp bất thường.** Finance Director 2/10, Staff Accountant 1/10, HR 1/10, ba file còn lại 0/10. Nguyên nhân: `sessions.rank` chỉ so với kỹ năng / chức danh / học vấn đã parse của CV (CV Staff Accountant được parse ra 8 kỹ năng, phần lớn là kỹ năng mềm), không có toàn văn CV nên không tìm được bằng chứng trong phần kinh nghiệm. Đây là việc cần làm tiếp nếu muốn thứ hạng đáng tin: giữ text CV đã lọc (hoặc bằng chứng `text_only`) trong kết quả lượt.
+- **Cờ mâu thuẫn:** hiện đúng trên trang kết quả và trong phiên (Finance Director: 2 cờ overlap mức thấp; hoá đơn: `reversed_range`).
+- **File sai:** trang trắng bị từ chối với mã `no_text`, hiện chip "Không đọc được chữ". Hoá đơn `invoice_en.pdf` vẫn lọt qua thành CV "John Doe, 7 năm" (lỗi đã biết ở #13).
+- **Chat cấp phiên với `cv2job-core` thật:** trước khi sửa, 4 câu gợi ý của UI hỏng 4/4 ("hợp JD nhất" không đi đường dữ kiện; "ai chưa thấy GAAP" bị loại; "so sánh hai CV" chép lại khối dữ kiện; "CV nào cần xem lại" chỉ CV 3 không có cờ). Đã sửa: `chat.direct_session` trả bằng code cho hợp nhất / cần xem lại / so sánh hai CV / một kỹ năng JD; `usable()` loại câu chép "DỮ KIỆN". Hỏi lại: 4/4 đúng từ dữ kiện (0,0 s). Câu tự do ("ai nhiều năm kinh nghiệm nhất", "tóm tắt CV 3") mô hình trả lời đúng dữ kiện trong 2 lần thử, 2,5–4,9 s; chưa đo trên nhiều câu.
+
+- **Đã sửa xếp hạng (cùng ngày):** lượt thuộc phiên có JD được so với toàn văn CV ngay khi chạy xong (`sessions.match_run`, gọi từ `runs._session_fit`), chỉ lưu kết quả so `session_fit` trong lượt, không lưu text CV. Chạy lại 5 CV với cùng JD: Staff Accountant 8/10 (trước 1/10), Finance Director 4/10 (trước 2/10), HR 1/10, hai CV khác nghề 0/10. Lượt chạy trước khi phiên có JD, hoặc JD sửa sau đó, vẫn chỉ so hồ sơ đã parse; UI gắn chip "chỉ so hồ sơ đã đọc" cho các hàng này. Mới thử một JD, 5 CV: chưa phải số đo độ chính xác.
+
+## Còn lại (cập nhật 2026-11-10)
+
+1. Xếp hạng theo JD: sửa JD thì các CV đã chạy mất điểm toàn văn (phải nộp lại); chưa đo trên bộ có nhãn.
 2. **#16 Benchmark theo nhóm CV** (VI/EN, 1/2 cột, scan, fake): dữ liệu #10–#13 đã có, làm sau cùng.
 3. **Đo báo "chưa thấy" nhầm** bằng CV tổng hợp có nhãn theo cách xây dựng (mục C).
-4. Việc nhỏ: mã lỗi riêng trên UI (#9), sửa/xoá phiên (#1), JD phiên qua schema và `state.parsed_jd` thành TypedDict (#2), lọc "2 năm kinh nghiệm" tiếng Việt khỏi kỹ năng JD, các điểm P2/P3 của trang `/sessions`, phím mũi tên giữa tab và màn hình nhỏ (mục C), kiểm câu trả lời chat bằng code.
-5. Tuỳ chọn, tốn công: kỹ năng suy ra từ kinh nghiệm phía CV (huấn luyện lại), chỉ làm nếu bước 3 cho thấy tỉ lệ nhầm đủ lớn.
+4. Việc nhỏ đã xong (2026-11-10): mã lỗi riêng trên UI (#9; sửa luôn lỗi UI hiện "[object Object]" / "Lỗi 415" khi file bị từ chối lúc tải lên), sửa/xoá phiên (`PATCH`/`DELETE /api/sessions/{id}`, nút trên `/sessions`), JD phiên qua `validate_jd_fields`, `state.parsed_jd` là `ParsedJD` (TypedDict), lọc "N năm / tháng" tiếng Việt khỏi kỹ năng JD, `/sessions`: dòng "Chưa thấy trong CV: …", chip trạng thái, CV hòa điểm cùng số hạng, nút xếp hạng khoá khi đang chạy; phím mũi tên giữa hai tab; màn hình 375 px không tràn ngang (`/sessions` và trang kết quả).
+5. Còn mở: câu gợi ý "Ai chưa thấy kỹ năng nào của JD?" và câu tự do vẫn qua LLM, chỉ có `usable()` kiểm; image Docker (dựng 2026-10-31) chưa có các thay đổi này, cần dựng lại.
+6. Tuỳ chọn, tốn công: kỹ năng suy ra từ kinh nghiệm phía CV (huấn luyện lại), chỉ làm nếu bước 3 cho thấy tỉ lệ nhầm đủ lớn.
 
 ## Bỏ qua được / ghi chú trung thực trong báo cáo
 - #8 test tải thêm, #14 scaling CV trên Qdrant, #15 mở rộng ground truth: để nguyên, nêu rõ giới hạn (1 lượt agent/lúc; Qdrant chứa job; 20 CV).

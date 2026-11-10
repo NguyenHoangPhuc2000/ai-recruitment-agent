@@ -71,6 +71,35 @@ def test_ranking(client, fake_agent, monkeypatch):
     r = client.get(f"/api/sessions/{sid}/ranking").json()
     assert r["jd"]["skills"] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
     assert r["ranking"][0]["score"] == len(r["ranking"][0]["matched"]) / 2
+    # lượt xong trong phiên có JD: đã so với toàn văn CV, chỉ lưu kết quả so (không lưu text)
+    rid = r["ranking"][0]["id"]
+    fit = client.get(f"/api/runs/{rid}").json()["session_fit"]
+    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing"}
+    skills[0] = ["SAP"]  # JD sửa sau khi CV đã chạy: kết quả so cũ không còn đúng bộ kỹ năng -> lùi về hồ sơ đã parse
+    client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP"})
+    r = client.get(f"/api/sessions/{sid}/ranking").json()
+    assert r["jd"]["skills"] == ["SAP"] and r["ranking"][0]["basis"] == "parsed"
+
+
+def test_edit_and_delete(client, monkeypatch):
+    from agent import explain
+
+    calls = []
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (calls.append(job["description"]), (["Excel", "excel", "2 năm kinh nghiệm"], {}, 0.0))[1])
+    sid = make(client, jd_text="Cần Excel")
+    assert client.get(f"/api/sessions/{sid}/ranking").json()["jd"]["skills"] == ["Excel"]  # qua schema: bỏ trùng, bỏ số năm
+    assert client.patch(f"/api/sessions/{sid}", json={"name": "Tên mới"}).status_code == 200
+    client.get(f"/api/sessions/{sid}/ranking")
+    assert len(calls) == 1  # chỉ đổi tên: giữ kỹ năng đã trích
+    client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP"})
+    client.get(f"/api/sessions/{sid}/ranking")
+    s = client.get(f"/api/sessions/{sid}").json()
+    assert calls == ["Cần Excel", "Cần SAP"] and s["name"] == "Tên mới" and s["jd_text"] == "Cần SAP"
+    assert client.patch(f"/api/sessions/{sid}", json={"name": ""}).status_code == 422
+    assert client.patch("/api/sessions/nope", json={"name": "x"}).status_code == 404
+    assert client.delete(f"/api/sessions/{sid}").status_code == 200
+    assert client.get(f"/api/sessions/{sid}").status_code == 404 and client.delete(f"/api/sessions/{sid}").status_code == 404
+    assert client.get("/api/sessions").json() == []
 
 
 def test_sessions_page(client):
@@ -95,18 +124,28 @@ def test_session_chat_answers(client, monkeypatch):
     sid = make(client, jd_text="Cần Excel, GAAP, SAP")
     monkeypatch.setattr(sessions, "rank", lambda s: {"jd": {"skills": ["Excel", "GAAP", "SAP"]}, "ranking": ROWS})
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (_ for _ in ()).throw(AssertionError("không gọi LLM")))
-    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "CV nào hợp nhất?"}).json()  # thứ hạng trả thẳng từ dữ kiện
-    assert r["source"] == "facts" and "An" in r["text"] and "2/3" in r["text"]
+    ask = lambda q: client.post(f"/api/sessions/{sid}/chat", json={"question": q}).json()  # noqa: E731
+    for q in ("CV nào hợp nhất?", "CV nào hợp JD nhất?"):  # thứ hạng trả thẳng từ dữ kiện
+        r = ask(q)
+        assert r["source"] == "facts" and "An" in r["text"] and "2/3" in r["text"]
+    r = ask("Ai chưa thấy kỹ năng GAAP?")  # các câu dữ kiện trả lời được: bằng code, không gọi LLM
+    assert r["source"] == "facts" and "đã có ở CV 1 (An)" in r["text"] and "chưa thấy trong CV ở CV 2 (Bình)" in r["text"]
+    r = ask("So sánh hai CV đầu bảng")
+    assert r["source"] == "facts" and "Cả hai đều có: Excel" in r["text"] and "Chỉ CV 1 có: GAAP" in r["text"] and "Cả hai đều chưa thấy: SAP" in r["text"]
+    r = ask("CV nào có điểm cần xem lại?")
+    assert r["source"] == "facts" and "CV 1 (An): A chồng B 14 tháng" in r["text"] and "Bình" not in r["text"]
 
     prompts = []
-    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 2 thiếu GAAP và SAP."]))[1])
-    r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Ai thiếu GAAP?"}).json()
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 1 có nhiều năm kinh nghiệm hơn."]))[1])
+    r = ask("Ai nhiều kinh nghiệm hơn?")
     assert r["source"] == "llm" and "<cv_data>" in prompts[0] and "overlap (low): A chồng B 14 tháng" in prompts[0]
     assert "CV 2 (b.pdf): Bình" in prompts[0] and "Dữ kiện của phiên này" in prompts[0]
 
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["CV 7 thiếu rất nhiều kỹ năng."]))  # CV không tồn tại
     r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Ai thiếu?"}).json()
     assert r["source"] == "template" and r["text"] == NO_ANSWER_SESSION
+    monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["DỮ KIỆN: JD yêu cầu: Excel, GAAP, SAP."]))  # chép lại prompt
+    assert ask("Ai thiếu?")["source"] == "template"
 
 
 def test_session_chat_errors(client, monkeypatch):

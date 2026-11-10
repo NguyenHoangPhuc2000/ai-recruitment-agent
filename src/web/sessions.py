@@ -6,8 +6,9 @@ Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) go
 (cùng thư mục với lượt và lô, nên sống qua khởi động lại server).
 
 rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích).
-Giới hạn: chỉ so kỹ năng + chức danh + học vấn đã parse của CV (không giữ toàn văn CV nên không có bằng chứng text_only);
-số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt thuộc nhiều nhất một phiên; chưa có xoá / sửa phiên.
+Toàn văn CV không được lưu: match_run() so kỹ năng JD với toàn văn ngay khi lượt xong và chỉ lưu kết quả so ("session_fit"
+trong lượt). Lượt không có kết quả đó (chạy trước khi phiên có JD, hoặc JD sửa sau) chỉ so kỹ năng + chức danh + học vấn đã parse;
+số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt thuộc nhiều nhất một phiên; xoá phiên không xoá các lượt CV.
 """
 
 from __future__ import annotations
@@ -39,6 +40,31 @@ def create(name: str, jd_title: str = "", jd_text: str = "") -> str:
     _path(sid).write_text(json.dumps({"id": sid, "name": name.strip(), "jd_title": jd_title.strip(), "jd_text": jd_text.strip(),
                                       "created_at": time.time(), "runs": []}, ensure_ascii=False), encoding="utf-8")
     return sid
+
+
+def update(sid: str, edits: Dict[str, str]) -> bool:
+    """Sửa name / jd_title / jd_text (chỉ khoá được gửi). Đổi JD thì bỏ kỹ năng đã trích để lần xếp hạng sau trích lại."""
+    with _lock:
+        s = _load(sid)
+        if s is None:
+            return False
+        new = {k: v.strip() for k, v in edits.items() if k in ("name", "jd_title", "jd_text")}
+        if any(s[k] != v for k, v in new.items() if k != "name"):
+            s.pop("jd", None)
+        s.update(new)
+        _path(sid).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    _rank_cache.pop(sid, None)
+    return True
+
+
+def delete(sid: str) -> bool:
+    """Xoá phiên; các lượt CV của phiên vẫn giữ (xem lại được bằng ?run=<id>)."""
+    with _lock:
+        if _load(sid) is None:
+            return False
+        _path(sid).unlink()
+    _rank_cache.pop(sid, None)
+    return True
 
 
 def exists(sid: str) -> bool:
@@ -73,7 +99,7 @@ def get(sid: str) -> Optional[Dict[str, Any]]:
         res = run.get("result") or {}
         jobs = res.get("jobs") or []
         rows.append({"id": rid, "filename": run.get("filename"), "status": run["status"], "error": run.get("error"),
-                     "batch": run.get("batch"), "created_at": run.get("created_at"), "cv": res.get("cv") or {},
+                     "error_code": run.get("error_code"), "session_fit": run.get("session_fit"), "batch": run.get("batch"), "created_at": run.get("created_at"), "cv": res.get("cv") or {},
                      "top_job": (jobs[0].get("name") if jobs else None),
                      "integrity_level": (res.get("integrity") or {}).get("level"),
                      "inconsistencies": (res.get("integrity") or {}).get("inconsistencies") or []})
@@ -89,6 +115,37 @@ def list_all() -> List[Dict[str, Any]]:
     return sorted(out, key=lambda s: -s["created_at"])
 
 
+def _jd_skills(s: Dict[str, Any]) -> List[str]:
+    """Kỹ năng JD của phiên; gọi LLM một lần cho mỗi phiên (cùng bộ trích kỹ năng với tin tuyển dụng của agent) rồi lưu."""
+    if not (s.get("jd") or {}).get("skills"):
+        from agent.explain import extract_job_skills, filter_requirements, normalize_skills
+        from parsers.jd_schema import validate_jd_fields
+
+        skills = filter_requirements(normalize_skills(extract_job_skills({"title": s["jd_title"], "description": s["jd_text"]})[0]))
+        skills = validate_jd_fields({"required_skills": skills})[0]["required_skills"]  # cùng schema với JD của agent: chuỗi, bỏ trùng, <= 60
+        if not skills:
+            raise ValueError("Không trích được kỹ năng nào từ JD (LLM lỗi hoặc JD quá ngắn); thử lại sau.")
+        with _lock:
+            s["jd"] = {"skills": skills}
+            cur = _load(s["id"]) or s  # không ghi đè lượt vừa được gắn vào phiên trong lúc LLM chạy
+            cur["jd"] = s["jd"]
+            _path(s["id"]).write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
+    return s["jd"]["skills"]
+
+
+def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any]]:
+    """Gọi khi một lượt của phiên vừa xong, lúc toàn văn CV còn trong bộ nhớ: so kỹ năng JD với toàn văn (như phần giải
+    thích từng job) và trả KẾT QUẢ so để lưu vào lượt. Không lưu text CV. None nếu phiên không có JD."""
+    s = _load(sid)
+    if s is None or not s["jd_text"]:
+        return None
+    from agent.explain import SkillMatcher, cv_phrases
+
+    skills, ph = _jd_skills(s), cv_phrases(cv)
+    m = SkillMatcher().match(skills, ph, text or "\n".join(ph))
+    return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
+
+
 def rank(sid: str) -> Optional[Dict[str, Any]]:
     """CV đã xong của phiên xếp theo độ phủ kỹ năng của JD phiên. None nếu không có phiên; ValueError nếu phiên không có JD."""
     s = _load(sid)
@@ -96,27 +153,25 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         return None
     if not s["jd_text"]:
         raise ValueError("Phiên này chưa có JD để xếp hạng.")
-    from agent.explain import SkillMatcher, cv_phrases, extract_job_skills, filter_requirements, normalize_skills
+    from agent.explain import SkillMatcher, cv_phrases
 
-    if not (s.get("jd") or {}).get("skills"):  # gọi LLM: chỉ làm một lần cho mỗi phiên (cùng bộ trích kỹ năng với tin tuyển dụng của agent)
-        skills = filter_requirements(normalize_skills(extract_job_skills({"title": s["jd_title"], "description": s["jd_text"]})[0]))
-        if not skills:
-            raise ValueError("Không trích được kỹ năng nào từ JD (LLM lỗi hoặc JD quá ngắn); thử lại sau.")
-        s["jd"] = {"skills": skills}
-        with _lock:
-            _path(sid).write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
-    skills, matcher, rows = s["jd"]["skills"], SkillMatcher(), []
+    skills, matcher, rows = _jd_skills(s), SkillMatcher(), []
     done = [r for r in get(sid)["runs"] if r["status"] == "done"]
     key = tuple(r["id"] for r in done)
     if _rank_cache.get(sid, (None, None))[0] == key:  # so nghĩa bằng bge-m3 tốn thời gian: không tính lại khi chưa có CV mới xong
         return _rank_cache[sid][1]
     for r in done:
-        ph = cv_phrases(r["cv"])
-        m = matcher.match(skills, ph, "\n".join(ph))
+        fit = r["session_fit"] or {}
+        full = fit.get("skills") == skills  # đã so với toàn văn CV lúc lượt xong (match_run), đúng bộ kỹ năng JD hiện tại
+        if full:
+            m = fit
+        else:  # lượt chạy trước khi có match_run, hoặc JD đã sửa sau đó: chỉ còn hồ sơ đã parse
+            ph = cv_phrases(r["cv"])
+            m = matcher.match(skills, ph, "\n".join(ph))
         n = len(skills)
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
                      "score": len(m["matched"]) / n if n else None, "matched": [x[0] for x in m["matched"]],
-                     "not_seen": m["missing"], "flags": r["inconsistencies"]})
+                     "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
     rows.sort(key=lambda x: -(x["score"] or 0))
     out = {"jd": s["jd"], "ranking": rows}
     _rank_cache[sid] = (key, out)

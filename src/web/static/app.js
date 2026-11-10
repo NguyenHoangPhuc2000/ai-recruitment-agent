@@ -10,6 +10,10 @@ const YEARS_SOURCE = {
   user: "theo bạn nhập",
 };
 const vn = (x) => String(x).replace(".", ",");
+// Mã lỗi file bị từ chối (parsers/cv_validate.py) -> nhãn ngắn; thông báo đầy đủ do server gửi kèm
+const CODE_VN = { bad_signature: "Sai định dạng file", unreadable: "File hỏng", no_text: "Không đọc được chữ", not_cv: "Không phải CV" };
+// detail của FastAPI: chuỗi, hoặc {code, message} khi file bị từ chối lúc tải lên
+const detailMsg = (d) => (d && d.code ? `${CODE_VN[d.code] || d.code}: ${d.message}` : typeof d === "string" ? d : "");
 const CV_SOURCE = { text_layer: "đọc chữ trong file", ocr: "nhận dạng chữ trong ảnh (OCR)", text: "văn bản" };
 
 function setFile(files) {
@@ -48,7 +52,7 @@ form.addEventListener("submit", async (e) => {
   try {
     const res = await fetch("/api/runs", { method: "POST", body });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Không gửi được CV.");
+    if (!res.ok) throw new Error(detailMsg(data.detail) || "Không gửi được CV.");
     history.replaceState(null, "", `?run=${data.run_id}`);
     follow(data.run_id);
   } catch (err) {
@@ -87,7 +91,12 @@ function follow(runId) {
     if (run.status === "running" && run.partial && shownJobs !== run.id) renderResult({ ...run, result: run.partial }, true);
     if (run.status === "review") { clearInterval(pollTimer); renderReview(run); }
     if (run.status === "done") { clearInterval(pollTimer); renderResult(run); }
-    if (run.status === "error") { clearInterval(pollTimer); showError(`Xử lý dừng giữa chừng: ${run.error}. Kiểm tra Postgres và Ollama đang chạy rồi thử lại.`); }
+    if (run.status === "error") {
+      clearInterval(pollTimer);
+      // file bị từ chối (parsers/cv_validate.py): lỗi của file, không phải của Postgres / Ollama
+      showError(run.error_code ? `${CODE_VN[run.error_code] || run.error_code}: ${run.error}`
+        : `Xử lý dừng giữa chừng: ${run.error}. Kiểm tra Postgres và Ollama đang chạy rồi thử lại.`);
+    }
   };
   poll();
   pollTimer = setInterval(poll, 2000);
@@ -693,6 +702,11 @@ function setCareer(state) {
 }
 $("tab-jobs").addEventListener("click", () => showTab("jobs"));
 $("tab-career").addEventListener("click", () => showTab("career"));
+$("tabs").addEventListener("keydown", (e) => {  // mũi tên trái / phải đổi tab (chỉ 2 tab) và đưa tiêu điểm theo
+  if (!["ArrowLeft", "ArrowRight"].includes(e.key) || careerState === "none") return;
+  showTab(activeTab === "jobs" ? "career" : "jobs");
+  $(`tab-${activeTab}`).focus();
+});
 
 function renderCareer(r) {
   const c = r.career || {}, gaps = c.skill_gaps || [], paths = c.paths || [];
@@ -759,7 +773,7 @@ async function submitBatch() {
   try {
     const res = await fetch("/api/batches", { method: "POST", body });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Không gửi được CV.");
+    if (!res.ok) throw new Error(detailMsg(data.detail) || "Không gửi được CV.");
     history.replaceState(null, "", `?batch=${data.batch_id}`);
     followBatch(data.batch_id);
   } catch (err) {
@@ -786,7 +800,7 @@ function followBatch(batchId) {
       const top = r.jobs[0];
       const cells = [i + 1, r.filename, [r.cv.name, r.cv.title].filter(Boolean).join(" · "),
         top ? `${top.name}${top.company ? ` (${top.company})` : ""}, đáp ứng ${top.matched}/${top.total}` : "",
-        (STATUS_VN[r.status] || r.status) + (r.seconds != null ? `, ${vn(r.seconds)} giây` : "") + (r.error ? `: ${r.error}` : "")];
+        (STATUS_VN[r.status] || r.status) + (r.seconds != null ? `, ${vn(r.seconds)} giây` : "") + (r.error ? `: ${r.error_code ? (CODE_VN[r.error_code] || r.error_code) + ". " : ""}${r.error}` : "")];
       cells.forEach((c) => tr.append(Object.assign(document.createElement("td"), { textContent: c })));
       const link = document.createElement("td");
       if (r.status === "done") link.append(Object.assign(document.createElement("a"), { href: `?run=${r.id}`, textContent: "Xem chi tiết" }));

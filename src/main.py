@@ -131,6 +131,29 @@ def get_session(session_id: str):
     return s
 
 
+class SessionEdit(BaseModel):
+    """Trường không gửi = giữ nguyên."""
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    jd_title: Optional[str] = Field(default=None, max_length=120)
+    jd_text: Optional[str] = Field(default=None, max_length=6000)
+
+
+@app.patch("/api/sessions/{session_id}")
+def edit_session(session_id: str, req: SessionEdit):
+    """Sửa tên / JD của phiên; đổi JD thì lần xếp hạng sau trích lại kỹ năng."""
+    if not sessions.update(session_id, req.model_dump(exclude_none=True)):
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    return {"session_id": session_id}
+
+
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str):
+    """Xoá phiên; các lượt CV đã chạy vẫn xem lại được bằng id của lượt."""
+    if not sessions.delete(session_id):
+        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    return {"deleted": session_id}
+
+
 @app.get("/api/sessions/{session_id}/ranking")
 def session_ranking(session_id: str):
     """Xếp hạng CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD)."""
@@ -190,7 +213,7 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
         raise HTTPException(400, "File rỗng.")
     _check_signature(ext, data)
     _need_session(session_id)
-    run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters)
+    run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters, session_id)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
     if session_id:
@@ -220,7 +243,7 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
         data.append((f.filename, b))
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
     _need_session(session_id)
-    batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters)
+    batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters, session_id)
     if session_id:
         sessions.add_batch(session_id, batch_id)
     return {"batch_id": batch_id}

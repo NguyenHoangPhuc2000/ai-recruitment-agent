@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phiên tuyển dụng</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba26">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba27">
 </head>
 <body class="candidate">
   <div class="shell">
@@ -16,13 +16,13 @@
       <ul id="list" class="sess-list" aria-label="Các phiên"></ul>
 
       <details id="new-wrap" class="more-filters">
-        <summary>Tạo phiên mới</summary>
+        <summary id="new-sum">Tạo phiên mới</summary>
         <form id="new" class="drop" novalidate>
           <label class="field"><span>Vị trí đang tuyển</span><input name="name" maxlength="80" required></label>
           <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
           <label class="field"><span>Nội dung JD (tuỳ chọn)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
           <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo kỹ năng JD yêu cầu.</p>
-          <button type="submit" class="primary">Tạo phiên</button>
+          <button type="submit" class="primary" id="new-btn">Tạo phiên</button>
         </form>
       </details>
       <p class="form-error" id="err" role="alert" hidden></p>
@@ -54,6 +54,8 @@
           <div class="sess-actions">
             <button id="rank" type="button" class="toggle">Xếp hạng theo JD</button>
             <button id="refresh" type="button" class="toggle">Làm mới</button>
+            <button id="edit" type="button" class="toggle">Sửa phiên</button>
+            <button id="del" type="button" class="toggle">Xoá phiên</button>
           </div>
 
           <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
@@ -75,6 +77,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/sessions.js"></script>
+  <script src="/static/sessions.js?v=hocba28"></script>
 </body>
 </html>

@@ -13,6 +13,10 @@ def test_soft_skills_dropped_job_specific_kept():
         "Team leadership", "Client communication", "Negotiation", "Microsoft Excel", "Data communication protocols"]
 
 
+def test_vietnamese_experience_requirement_is_not_a_skill():
+    assert filter_requirements(["2 năm kinh nghiệm", "Ít nhất 6 tháng thực tập", "3+ years experience", "Kinh nghiệm", "Kế toán"]) == ["Kế toán"]
+
+
 def test_rank_missing_title_and_frequency_first_ties_keep_order():
     job = {"title": "Senior Java Developer",
            "description": "We use Docker daily. Docker and Kubernetes in production. Docker images. AWS is a plus."}

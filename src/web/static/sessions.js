@@ -4,9 +4,11 @@ let cur = null;
 async function api(url, opt) {
   const r = await fetch(url, opt);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Lỗi ${r.status}`);
+  const d = j.detail;  // chuỗi, hoặc {code, message} khi file bị từ chối lúc tải lên
+  if (!r.ok) throw new Error(d && d.code ? `${CODE_VN[d.code] || d.code}: ${d.message}` : typeof d === "string" ? d : `Lỗi ${r.status}`);
   return j;
 }
+const CODE_VN = { bad_signature: "Sai định dạng file", unreadable: "File hỏng", no_text: "Không đọc được chữ", not_cv: "Không phải CV" };
 // err: lỗi tạo phiên (thanh bên); werr: mọi lỗi còn lại, hiện ngay dưới tiêu đề vùng làm việc, cạnh biểu mẫu nộp CV
 const fail = (e, box = "werr") => { $(box).textContent = e.message; $(box).hidden = false; };
 const STATE = { queued: "Đang chờ", running: "Đang chạy", review: "Chờ xác nhận", error: "Lỗi" };
@@ -50,9 +52,18 @@ function row(i, x, ranked) {
   const r = el("div", "job");
   const main = el("div", "job-main");
   const cv = x.cv || {};
-  const state = x.status && x.status !== "done" ? (STATE[x.status] || x.status) + (x.error ? `: ${x.error}` : "") : "";
-  main.append(el("p", "job-title", cv.name || x.filename || "CV"),
-    el("p", "job-org", [cv.title, x.filename, state].filter(Boolean).join(" · ")));
+  const org = el("p", "job-org", [cv.title, x.filename].filter(Boolean).join(" · "));
+  if (x.status && x.status !== "done") {  // trạng thái thành chip; file bị từ chối hiện mã lỗi riêng ("Không phải CV"...)
+    const err = x.status === "error";
+    org.append(" ", el("span", err ? "chip err" : "chip", (err && CODE_VN[x.error_code]) || STATE[x.status] || x.status), x.error ? ` ${x.error}` : "");
+  }
+  if (ranked && x.basis === "parsed") {  // CV chạy trước khi phiên có JD này: không còn toàn văn để so, điểm thường thấp hơn
+    const c = el("span", "chip", "chỉ so hồ sơ đã đọc");
+    c.title = "CV này chạy trước khi phiên có JD hiện tại nên chỉ so với kỹ năng, chức danh, học vấn máy đã đọc. Nộp lại CV để so với toàn văn.";
+    org.append(" ", c);
+  }
+  main.append(el("p", "job-title", cv.name || x.filename || "CV"), org);
+  if (ranked && x.not_seen.length) main.append(el("p", "job-org", `Chưa thấy trong CV: ${x.not_seen.join(", ")}`));  // tên kỹ năng không chỉ nằm trong tooltip
   const open = el("a", "toggle", "Xem");
   open.href = `/?run=${x.id}`;
   const total = ranked ? x.matched.length + x.not_seen.length : 0;  // "9/11" như trang gốc: số yêu cầu đã có, không phải điểm
@@ -73,6 +84,7 @@ async function open(id) {
   const my = ++seq;  // lời gọi open() mới hơn thì bỏ kết quả của lời gọi cũ (tránh vẽ chồng, nhân đôi vòng làm mới)
   const s = await api(`/api/sessions/${id}`);
   if (my !== seq) return;
+  curS = s;
   if (initFor !== id) { initFor = id; ranked = !!s.jd_text; rankedDone = -1; $("up-wrap").open = !s.runs.length; $("werr").hidden = true; }
   const done = s.runs.filter((x) => x.status === "done").length, pending = s.runs.filter(PENDING).length;
   $("empty").hidden = true;
@@ -92,7 +104,8 @@ async function open(id) {
   }
   if (ranked) {  // CV đã xong xếp theo điểm, CV chưa xong (đang chạy, lỗi...) nằm dưới, không có dải ô
     setHead(true);
-    $("rows").replaceChildren(...lastRanking.map((x, i) => row(i, x, true)),
+    // CV hòa điểm mang cùng số hạng (1, 1, 3): thứ tự giữa chúng không có nghĩa
+    $("rows").replaceChildren(...lastRanking.map((x) => row(lastRanking.findIndex((y) => y.score === x.score), x, true)),
       ...s.runs.filter((x) => x.status !== "done").map((x) => row(-1, { ...x, matched: [], not_seen: [] }, true)));
   } else {
     setHead(false);
@@ -107,16 +120,48 @@ async function open(id) {
   loadList();
 }
 
+// Biểu mẫu tạo phiên dùng lại để sửa phiên đang mở (editing = id phiên đang sửa)
+let curS = null, editing = null;
+function formMode(id) {
+  editing = id;
+  $("new-sum").textContent = id ? "Sửa phiên" : "Tạo phiên mới";
+  $("new-btn").textContent = id ? "Lưu" : "Tạo phiên";
+}
+
 $("new").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("err").hidden = true;
   try {
-    const { session_id } = await api("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
-    e.target.reset();
-    $("new-wrap").open = false;
-    location.hash = session_id;
+    const was = editing;
+    const { session_id } = await api(was ? `/api/sessions/${was}` : "/api/sessions", { method: was ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    $("new-wrap").open = false;  // sự kiện toggle dọn biểu mẫu
+    if (was) { initFor = null; await open(session_id); } else location.hash = session_id;  // đổi JD: xếp hạng lại từ đầu
   } catch (x) { fail(x, "err"); }
+});
+
+$("new-wrap").addEventListener("toggle", (e) => { if (!e.target.open) { $("new").reset(); formMode(null); } });
+
+$("edit").addEventListener("click", () => {
+  formMode(cur);
+  for (const k of ["name", "jd_title", "jd_text"]) $("new").elements[k].value = curS[k];
+  $("new-wrap").open = true;
+  $("new").elements.name.focus();
+});
+
+$("del").addEventListener("click", async () => {
+  if (!confirm(`Xoá phiên "${curS.name}"? Các CV đã chạy vẫn xem lại được bằng liên kết riêng của từng CV.`)) return;
+  try {
+    clearTimeout(timer);
+    seq++;  // bỏ lượt làm mới đang chờ của phiên vừa xoá
+    await api(`/api/sessions/${cur}`, { method: "DELETE" });
+    cur = null;
+    history.replaceState(null, "", location.pathname);
+    $("detail").hidden = true;
+    $("empty").hidden = false;
+    $("results-title").textContent = "Chọn hoặc tạo một phiên";
+    await loadList();
+  } catch (x) { fail(x); }
 });
 
 $("files").addEventListener("change", (e) => {
@@ -146,7 +191,8 @@ $("rank").addEventListener("click", () => {
   ranked = !ranked;
   rankedDone = -1;
   $("msg").textContent = ranked ? "Đang xếp hạng…" : "";
-  open(cur).catch(fail);
+  $("rank").disabled = true;  // xếp hạng có thể mất vài giây: không cho bấm chồng
+  open(cur).catch(fail).finally(() => { $("rank").disabled = false; });
 });
 
 // ---------- Hỏi về phiên (chat cấp phiên; cùng kiểu với ô chat của trang chính) ----------

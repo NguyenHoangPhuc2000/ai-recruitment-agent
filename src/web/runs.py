@@ -97,6 +97,18 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
             "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 
 
+def _session_fit(run: Dict[str, Any], state: Dict[str, Any]) -> None:
+    """Lượt thuộc phiên có JD: so kỹ năng JD với toàn văn CV ngay bây giờ (text chỉ còn trong bộ nhớ), lưu kết quả so."""
+    if not run.get("session"):
+        return
+    try:
+        from web import sessions
+
+        run["session_fit"] = sessions.match_run(run["session"], state.get("parsed_cv") or {}, state.get("cv_clean_text") or "")
+    except Exception as e:  # LLM / retrieval lỗi: lượt vẫn xong, xếp hạng lùi về hồ sơ đã parse
+        print(f"[web] so với JD của phiên lỗi ({type(e).__name__}: {e})")
+
+
 def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
     """Đánh dấu node xong; bước kế tiếp chuyển sang chạy (hoặc "waiting" nếu là bước người dùng kiểm tra)."""
     with _lock:
@@ -155,7 +167,10 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
                      "filters": filters or {}}
             pause = _stream(run, state)
             if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
-                run["result"], run["status"] = _result(_state(run_id)), "done"
+                state = _state(run_id)
+                run["result"] = _result(state)
+                _session_fit(run, state)
+                run["status"] = "done"
                 run["seconds"] = round(time.time() - run["started_at"], 1)
                 _finished(run)
                 return
@@ -237,6 +252,7 @@ def _continue(run_id: str, edits: Dict[str, Any]) -> None:
                 if p.get("llm_explain"):  # giải thích người dùng mở trong lúc tư vấn nghề còn chạy
                     j["llm_explain"] = p["llm_explain"]
             run["review"] = state.get("review")
+            _session_fit(run, state)
             run["status"] = "done"
             # thời gian máy xử lý, không tính lúc người dùng đọc / sửa hồ sơ
             run["seconds"] = round(time.time() - run["started_at"] - float(edits.get("_seconds") or 0), 1)
@@ -267,7 +283,7 @@ def confirm(run_id: str, edits: Dict[str, Any]) -> str:
     return "ok"
 
 
-def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batch: Optional[str] = None):
+def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batch: Optional[str] = None, session: str = ""):
     run_id = uuid.uuid4().hex[:12]
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     cv_path = UPLOAD_DIR / f"{run_id}{Path(filename).suffix.lower()}"
@@ -277,14 +293,16 @@ def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batc
     _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": steps, "result": None,
                      "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {},
                      "batch": batch}
+    if session:  # có ngay từ đầu: lượt xong là so được với JD của phiên (_session_fit)
+        _runs[run_id]["session"] = session
     return run_id, cv_path
 
 
-def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> Optional[str]:
+def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str, Any]] = None, session: str = "") -> Optional[str]:
     """Tạo lượt chạy; None nếu đang có lượt khác chạy."""
     if _busy.locked() and not _warming.is_set():
         return None
-    run_id, cv_path = _new_run(filename, data, filters)
+    run_id, cv_path = _new_run(filename, data, filters, session=session)
     threading.Thread(target=_worker, args=(run_id, cv_path, top_k, filters), daemon=True).start()
     return run_id
 
@@ -297,10 +315,10 @@ def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str
 MAX_BATCH = 30
 
 
-def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> str:
+def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] = None, session: str = "") -> str:
     """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy)."""
     batch_id = uuid.uuid4().hex[:12]
-    items = [(*_new_run(name, data, filters, batch_id), name) for name, data in files]
+    items = [(*_new_run(name, data, filters, batch_id, session), name) for name, data in files]
     RUN_DIR.mkdir(parents=True, exist_ok=True)
     (RUN_DIR / f"batch_{batch_id}.json").write_text(json.dumps(
         {"id": batch_id, "created_at": time.time(), "runs": [rid for rid, _, _ in items]}), encoding="utf-8")
@@ -323,7 +341,7 @@ def get_batch(batch_id: str) -> Optional[Dict[str, Any]]:
         run = get(rid) or {"id": rid, "status": "error", "error": "Không còn dữ liệu lượt này"}
         res = run.get("result") or {}
         rows.append({"id": rid, "filename": run.get("filename"), "status": run["status"], "error": run.get("error"),
-                     "seconds": run.get("seconds"), "cv": res.get("cv") or {},
+                     "error_code": run.get("error_code"), "seconds": run.get("seconds"), "cv": res.get("cv") or {},
                      "jobs": [{"name": j["name"], "company": j.get("company"), "matched": len(j.get("matched_skills") or []),
                                "total": len(j.get("matched_skills") or []) + len(j.get("missing_skills") or [])}
                               for j in res.get("jobs") or []]})

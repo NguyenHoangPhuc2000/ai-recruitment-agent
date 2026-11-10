@@ -123,7 +123,7 @@ def test_upload_passes_clamped_top_k_and_filters(client, monkeypatch):
     from web import runs
 
     seen = {}
-    monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters: seen.update(fn=fn, top_k=top_k, f=filters) or "abc123")
+    monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters, session="": seen.update(fn=fn, top_k=top_k, f=filters) or "abc123")
     r = client.post("/api/runs", files={"file": ("My CV.PNG", PNG, "image/png")},
                     data={"top_k": "99", "market": "vn", "lang": "", "max_age_days": "30"})
     assert r.status_code == 202 and r.json() == {"run_id": "abc123"}
@@ -340,7 +340,7 @@ def test_upload_passes_metadata_filters(client, monkeypatch):
     from web import runs
 
     seen = {}
-    monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters: seen.update(f=filters) or "abc123")
+    monkeypatch.setattr(runs, "start", lambda fn, data, top_k, filters, session="": seen.update(f=filters) or "abc123")
     r = client.post("/api/runs", files={"file": PDF}, data={"employment_type": "contract", "work_mode": "remote",
                                                            "education": "bachelor", "has_salary": "true"})
     assert r.status_code == 202

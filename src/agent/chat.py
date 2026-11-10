@@ -6,8 +6,9 @@ tuyển dụng (nhiều CV xếp theo JD của phiên: answer_session_stream).
 Không RAG mới: toàn bộ dữ kiện của lượt (vài trăm token) đưa thẳng vào prompt cùng vài lượt hỏi đáp gần nhất,
 LLM lõi chỉ được trả lời từ dữ kiện đó. Nội dung do ứng viên viết (tên, kỹ năng, tên việc) bọc <cv_data> như các node khác.
 
-Giới hạn: không kiểm lại câu trả lời bằng code (khác giải thích từng job có check()); với model 3B có thể trả lời
-lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt này, kiểm lại ở bảng kết quả".
+Giới hạn: câu trả lời tự do của LLM chỉ qua usable() (khác giải thích từng job có check()); với model 3B có thể trả lời
+lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt này, kiểm lại ở bảng kết quả". Cấp phiên: các câu hay hỏi (hợp nhất,
+cần xem lại, so sánh hai CV, ai có / chưa thấy một kỹ năng JD) trả thẳng bằng code (direct_session), không qua LLM.
 """
 
 from __future__ import annotations
@@ -35,12 +36,12 @@ NO_ANSWER_SESSION = ("Dữ kiện của phiên này chưa có thông tin đó. B
 def usable(text: str, n_jobs: int = None, noun: str = "Việc") -> bool:
     """Loại câu quá ngắn, câu chỉ nhắc lại cảnh báo 'dữ liệu không tin cậy' của prompt, và câu nhắc 'Việc N' / 'CV N' không tồn tại."""
     t = (text or "").strip()
-    if len(t) < 15 or "tin cậy" in t.lower() or "tin cay" in t.lower():
+    if len(t) < 15 or "tin cậy" in t.lower() or "tin cay" in t.lower() or "DỮ KIỆN" in t:  # chép lại khối dữ kiện của prompt (đo thật 2026-11-10)
         return False
     return n_jobs is None or all(1 <= int(n) <= n_jobs for n in re.findall(rf"\b{noun}\s*(\d+)", t, re.I))
 
 
-_BEST = re.compile(r"(?:hợp|tốt|top)\s+nhất|đứng đầu|\bbest\b", re.I)
+_BEST = re.compile(r"(?:hợp|tốt|top)(?:\s+\w+){0,2}\s+nhất|đứng đầu|\bbest\b", re.I)  # cả "hợp JD nhất", "hợp với JD nhất"
 
 
 def direct_best(result: Dict[str, Any], question: str):
@@ -151,10 +152,50 @@ def direct_best_session(jd_skills: List[str], rows: List[Dict[str, Any]], questi
             f"{len(met)}/{len(met) + len(miss)} kỹ năng JD. Đã có: {_skills(met, 8)}. Chưa thấy trong CV: {_skills(miss, 8)}.")
 
 
+_FLAGS = re.compile(r"xem lại|mâu thuẫn|bất thường|\bcờ\b", re.I)
+_COMPARE = re.compile(r"so sánh", re.I)
+
+
+def _who(rows: List[Dict[str, Any]], idx: List[int]) -> str:
+    return ", ".join(f"CV {i + 1} ({(rows[i].get('cv') or {}).get('name') or rows[i].get('filename')})" for i in idx) or "không CV nào"
+
+
+def direct_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: str):
+    """Câu hỏi mà dữ kiện trả lời được nguyên vẹn thì trả bằng code, không qua model. Đo với cv2job-core thật (2026-11-10,
+    6 CV): 'ai chưa thấy GAAP' bị loại, 'so sánh hai CV' chép lại khối dữ kiện, 'CV nào cần xem lại' chỉ nhầm CV không có cờ."""
+    if not rows:
+        return None
+    if _FLAGS.search(question):
+        flagged = [i for i, r in enumerate(rows) if r.get("flags")]
+        if not flagged:
+            return "Không CV nào trong phiên có điểm cần xem lại."
+        return "Điểm cần xem lại (chỉ là gợi ý để người duyệt kiểm, không phải kết luận): " + " ".join(
+            f"{_who(rows, [i])}: {'; '.join(str(f.get('detail')) for f in rows[i]['flags'])}." for i in flagged)
+    if not jd_skills:
+        return None
+    if _COMPARE.search(question):
+        ns = [int(n) - 1 for n in re.findall(r"\bCV\s*(\d+)", question, re.I)]
+        if len(ns) != 2 or not all(0 <= n < len(rows) for n in ns):
+            ns = [0, 1]  # không nêu rõ: hai CV đầu bảng
+        if len(rows) < 2:
+            return None
+        a, b = (set(rows[n].get("matched") or []) for n in ns)
+        line = lambda n: f"{_who(rows, [n])} đáp ứng {len(rows[n].get('matched') or [])}/{len(jd_skills)} kỹ năng JD"  # noqa: E731
+        only = lambda xs: _skills([s for s in jd_skills if s in xs], 8)  # noqa: E731
+        return (f"{line(ns[0])}; {line(ns[1])}. Cả hai đều có: {only(a & b)}. Chỉ CV {ns[0] + 1} có: {only(a - b)}. "
+                f"Chỉ CV {ns[1] + 1} có: {only(b - a)}. Cả hai đều chưa thấy: {only(set(jd_skills) - a - b)}.")
+    named = [s for s in jd_skills if re.search(rf"(?<!\w){re.escape(s)}(?!\w)", question, re.I)]
+    if len(named) == 1:  # hỏi về đúng một kỹ năng của JD: ai có, ai chưa thấy
+        s = named[0]
+        return (f"Kỹ năng {s}: đã có ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('matched') or [])])}; "
+                f"chưa thấy trong CV ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('not_seen') or [])])}.")
+    return None
+
+
 def answer_session_stream(jd_skills: List[str], rows: List[Dict[str, Any]], question: str,
                           history: List[Dict[str, str]]) -> Iterator[Dict[str, Any]]:
     """Như answer_stream nhưng dữ kiện là cả phiên."""
-    if (direct := direct_best_session(jd_skills, rows, question)):
+    if (direct := direct_best_session(jd_skills, rows, question) or direct_session(jd_skills, rows, question)):
         yield {"final": {"text": direct, "source": "facts", "note": "", "seconds": 0.0}}
         return
     yield from _llm_events(_prompt(session_facts(jd_skills, rows), question, history, "phiên này"), len(rows), "CV", NO_ANSWER_SESSION)
