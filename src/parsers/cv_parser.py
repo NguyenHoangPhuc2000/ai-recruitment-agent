@@ -215,11 +215,29 @@ def _degree_line(text: str) -> str:
     return ""
 
 
+def _name_in_text(name: str, text: str) -> str:
+    """Cụm trong text CV trùng với tên LLM trả khi bỏ dấu và hoa / thường, lấy nguyên như CV ghi ("" nếu không có).
+    Đo 2026-11-10 (bench_cv_groups, 96 CV): LLM trả "Nguyen Van An" cho CV ghi "Nguyễn Văn An" ở 59/96 CV."""
+    want = [_fold(w) for w in name.split()]
+    if not want or not all(want):
+        return ""
+    toks = list(re.finditer(r"[^\W\d_]+", text))
+    for i in range(len(toks) - len(want) + 1):
+        span = toks[i:i + len(want)]
+        if [_fold(t.group()) for t in span] == want and "\n" not in text[span[0].start():span[-1].end()]:
+            return text[span[0].start():span[-1].end()]
+    return ""
+
+
 def ground_fields(fields: Dict[str, Any], text: str) -> Dict[str, Dict[str, str]]:
     """Agent tự kiểm kết quả đọc CV: chức danh / học vấn / kỹ năng phải có căn cứ trong text CV.
     Đo trên 60 CV ảnh (2026-10-14): model 4 nhiệm vụ trả "Bachelor of Science in Nursing" — đúng ví dụ trong prompt —
     cho 8 CV layout 2 cột ghi MBA / Associate Degree. Sửa tại chỗ `fields`; trả {trường: {llm, action, value}}."""
     ft, fixes = _fold(text), {}
+    name = str(fields.get("name") or "")
+    if (seen := _name_in_text(name, text)) and seen != name:
+        fixes["name"] = {"llm": name, "action": "replaced", "value": seen}
+        fields["name"] = seen
     edu = str(fields.get("education") or "")
     if edu and not _in_text(edu, ft):
         new = _degree_line(text)

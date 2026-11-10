@@ -43,3 +43,12 @@ def test_bad_signature(ext, data):
 def test_good_signature_passes():
     check_signature(".pdf", b"%PDF-1.7 x")
     check_signature(".jpeg", bytes([0xFF, 0xD8, 0xFF]))
+
+
+def test_invoice_with_contact_dates_and_summary_is_not_cv():
+    # từng lọt: email + sđt + "Issue date - Due date" + chữ "Summary" (2026-11-10)
+    invoice = ("Invoice #2026-0412\nBilled to: Delta Trading Co.   billing@delta.example   +84 28 3822 1234\n"
+               "Issue date 01/10/2026 - Due date 15/10/2026\nItem   Qty   Unit price   Amount\n"
+               "Summary of charges: subtotal 220.00, VAT 22.00, total 242.00 USD.\nPayment by bank transfer within 14 days.")
+    assert code(invoice) == "not_cv"
+    check_text(CV)  # CV thật có mục cốt lõi vẫn qua (không raise)

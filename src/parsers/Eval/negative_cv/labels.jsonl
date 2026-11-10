@@ -9,8 +9,8 @@
 {"file": "blank_image.png", "expected": ["no_text"], "got": "no_text"}
 {"file": "noise_image.png", "expected": ["no_text"], "got": "no_text"}
 {"file": "book_chapter.docx", "expected": ["not_cv"], "got": "not_cv"}
-{"file": "invoice_en.docx", "expected": ["not_cv"], "got": null}
-{"file": "invoice_en.pdf", "expected": ["not_cv"], "got": null}
+{"file": "invoice_en.docx", "expected": ["not_cv"], "got": "not_cv"}
+{"file": "invoice_en.pdf", "expected": ["not_cv"], "got": "not_cv"}
 {"file": "news_vi.docx", "expected": ["not_cv"], "got": "not_cv"}
 {"file": "recipe_en.docx", "expected": ["not_cv"], "got": "not_cv"}
 {"file": "recipe_en.pdf", "expected": ["not_cv"], "got": "not_cv"}

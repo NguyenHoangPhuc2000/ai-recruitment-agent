@@ -10,7 +10,8 @@ Nhận diện file nộp nhầm / hỏng trước khi chạy agent. Mã lỗi (c
 `check_signature(ext, data)` rẻ, chạy ngay lúc upload. `check_text(text)` chạy trên text đã đọc (không đọc file lần 2).
 `check_cv_file(path)` = đọc + kiểm hết, dùng cho API /api/validate-cv.
 
-Nhận diện "không phải CV" là heuristic: cần liên hệ (email/sđt), tiêu đề mục CV và khoảng thời gian; đo trên
+Nhận diện "không phải CV" là heuristic: cần liên hệ (email/sđt), tiêu đề mục CV (ít nhất một mục cốt lõi: kinh nghiệm /
+học vấn / kỹ năng) và khoảng thời gian; đo trên
 Resume.csv + demo_cvs để không từ chối nhầm CV thật (xem Eval/negative_cv.py).
 """
 
@@ -37,6 +38,11 @@ _SECTION = re.compile(
     r"\b(experience|work history|employment|education|skills?|summary|objective|profile|projects?|certifications?|"
     r"languages|references|kinh nghiệm|học vấn|kỹ năng|mục tiêu|tóm tắt|dự án|chứng chỉ|ngoại ngữ|"
     r"hoc van|kinh nghiem|ky nang)\b", re.I)
+# Mục chỉ CV mới có. "Summary", "Profile", "Projects", "References"... gặp cả ở tài liệu khác: hoá đơn có email + sđt +
+# "Issue date - Due date" + "Summary of charges" từng lọt qua. Bắt buộc >= 1 mục cốt lõi: đo 2026-11-10 không loại thêm CV
+# nào trong 2.484 CV Resume.csv, 150 CV tổng hợp (diverse / complex / fake) và 14 demo_cvs.
+_CORE = re.compile(r"\b(experience|work history|employment|education|skills?|kinh nghiệm|học vấn|kỹ năng|"
+                   r"hoc van|kinh nghiem|ky nang)\b", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
 
@@ -69,7 +75,7 @@ def check_text(text: str) -> None:
     contact = bool(_EMAIL.search(text) or _PHONE.search(text))
     sections = len({m.group(1).lower() for m in _SECTION.finditer(text)})
     dates = bool(RANGE_RE.search(text))
-    if len(text) > MAX_CHARS or sections < 1 or contact + min(sections, 2) + dates < 3:
+    if len(text) > MAX_CHARS or not _CORE.search(text) or contact + min(sections, 2) + dates < 3:
         raise CVRejected("not_cv")
 
 

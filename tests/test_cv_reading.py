@@ -240,3 +240,21 @@ def test_zero_width_only_counts_inside_words():
     assert normalize_text(f"Company Name ／{zw} City , State")[1] == 0          # rác xuất PDF cạnh dấu cách
     cleaned, n = normalize_text(f"Py{zw}th{zw}{zw}on and SQL")
     assert cleaned == "Python and SQL" and n == 3                                 # lách lọc từ khoá: vẫn đếm
+
+
+def test_name_gets_accents_back_from_cv_text():
+    from parsers.cv_parser import ground_fields
+
+    text = "Nguyễn Văn An\nBackend Developer\nSkills: Python"
+    f = {"name": "Nguyen Van An", "title": "Backend Developer", "skills": ["Python"]}
+    fixes = ground_fields(f, text)
+    assert f["name"] == "Nguyễn Văn An" and fixes["name"]["llm"] == "Nguyen Van An"
+    f = {"name": "NGUYEN VAN AN"}
+    ground_fields(f, text)
+    assert f["name"] == "Nguyễn Văn An"  # lấy đúng cách CV ghi
+    f = {"name": "Nguyễn Văn An"}
+    assert "name" not in ground_fields(f, text)  # đã đúng: không đụng
+    f = {"name": "Tran Thi B"}
+    assert "name" not in ground_fields(f, text) and f["name"] == "Tran Thi B"  # không có trong CV: giữ nguyên, không bịa
+    f = {"name": "An Backend"}
+    assert "name" not in ground_fields(f, text)  # không ghép chữ qua hai dòng
