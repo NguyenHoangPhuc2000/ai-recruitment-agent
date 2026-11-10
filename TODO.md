@@ -69,13 +69,11 @@ Phiên JD "Staff Accountant" (JD trộn Việt/Anh, có câu "ít nhất 2 năm 
 
 ## Còn lại (cập nhật 2026-11-10)
 
-1. Xếp hạng theo JD: sửa JD thì các CV đã chạy mất điểm toàn văn (phải nộp lại); chưa đo trên bộ có nhãn.
+1. Xếp hạng theo JD: ✅ (2026-11-10) sửa JD (hoặc thêm JD sau) thì CV đã chạy được so lại với toàn văn còn trong bộ nhớ (`runs.refit`, text không ghi ra đĩa / API; test trong `tests/test_sessions.py`). Giới hạn: server khởi động lại thì không còn text, các CV cũ lùi về "chỉ so hồ sơ đã đọc" (phải nộp lại); chưa thử với CV thật. Còn: chưa đo trên bộ có nhãn.
 2. **#16 Benchmark theo nhóm CV** (VI/EN, 1/2 cột, scan, fake): dữ liệu #10–#13 đã có, làm sau cùng.
 3. **Đo báo "chưa thấy" nhầm** bằng CV tổng hợp có nhãn theo cách xây dựng (mục C).
 4. Việc nhỏ đã xong (2026-11-10): mã lỗi riêng trên UI (#9; sửa luôn lỗi UI hiện "[object Object]" / "Lỗi 415" khi file bị từ chối lúc tải lên), sửa/xoá phiên (`PATCH`/`DELETE /api/sessions/{id}`, nút trên `/sessions`), JD phiên qua `validate_jd_fields`, `state.parsed_jd` là `ParsedJD` (TypedDict), lọc "N năm / tháng" tiếng Việt khỏi kỹ năng JD, `/sessions`: dòng "Chưa thấy trong CV: …", chip trạng thái, CV hòa điểm cùng số hạng, nút xếp hạng khoá khi đang chạy; phím mũi tên giữa hai tab; màn hình 375 px không tràn ngang (`/sessions` và trang kết quả).
 5. Còn mở: câu gợi ý "Ai chưa thấy kỹ năng nào của JD?" và câu tự do vẫn qua LLM, chỉ có `usable()` kiểm; image Docker (dựng 2026-10-31) chưa có các thay đổi này, cần dựng lại.
-6. Tuỳ chọn, tốn công: kỹ năng suy ra từ kinh nghiệm phía CV (huấn luyện lại), chỉ làm nếu bước 3 cho thấy tỉ lệ nhầm đủ lớn.
-
 ## Bỏ qua được / ghi chú trung thực trong báo cáo
 - #8 test tải thêm, #14 scaling CV trên Qdrant, #15 mở rộng ground truth: để nguyên, nêu rõ giới hạn (1 lượt agent/lúc; Qdrant chứa job; 20 CV).
 - #1: chế độ "HR dán JD → xếp hạng CV" đã có (2026-11-09, `/sessions`); phiên không có JD thì chỉ là danh sách CV, không xếp hạng.

@@ -75,10 +75,21 @@ def test_ranking(client, fake_agent, monkeypatch):
     rid = r["ranking"][0]["id"]
     fit = client.get(f"/api/runs/{rid}").json()["session_fit"]
     assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing"}
-    skills[0] = ["SAP"]  # JD sửa sau khi CV đã chạy: kết quả so cũ không còn đúng bộ kỹ năng -> lùi về hồ sơ đã parse
+    skills[0] = ["SAP"]  # JD sửa sau khi CV đã chạy, không còn toàn văn (graph giả không có text) -> lùi về hồ sơ đã parse
     client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP"})
     r = client.get(f"/api/sessions/{sid}/ranking").json()
     assert r["jd"]["skills"] == ["SAP"] and r["ranking"][0]["basis"] == "parsed"
+    # toàn văn còn trong bộ nhớ: sửa JD thì so lại với toàn văn, lưu kết quả so mới, vẫn không lưu / trả text
+    from web import runs
+
+    runs._runs[rid]["_cv"] = ({"skills": ["SAP"]}, "Dùng SAP 3 năm")
+    skills[0] = ["SAP", "Excel"]
+    client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP, Excel"})
+    row = client.get(f"/api/sessions/{sid}/ranking").json()["ranking"][0]
+    assert row["basis"] == "cv_text" and row["matched"] == ["SAP"] and row["not_seen"] == ["Excel"]
+    saved = (runs.RUN_DIR / f"{rid}.json").read_text(encoding="utf-8")
+    assert '"_cv"' not in saved and "Dùng SAP" not in saved and "_cv" not in client.get(f"/api/runs/{rid}").json()
+    assert client.get(f"/api/runs/{rid}").json()["session_fit"]["skills"] == ["SAP", "Excel"]
 
 
 def test_edit_and_delete(client, monkeypatch):

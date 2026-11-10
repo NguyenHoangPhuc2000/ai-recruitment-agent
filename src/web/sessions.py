@@ -7,7 +7,8 @@ Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) go
 
 rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích).
 Toàn văn CV không được lưu: match_run() so kỹ năng JD với toàn văn ngay khi lượt xong và chỉ lưu kết quả so ("session_fit"
-trong lượt). Lượt không có kết quả đó (chạy trước khi phiên có JD, hoặc JD sửa sau) chỉ so kỹ năng + chức danh + học vấn đã parse;
+trong lượt). JD sửa / mới có sau khi lượt xong: rank() so lại với toàn văn còn trong bộ nhớ (runs.refit); server đã khởi động
+lại thì không còn text, lượt đó chỉ so kỹ năng + chức danh + học vấn đã parse;
 số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt thuộc nhiều nhất một phiên; xoá phiên không xoá các lượt CV.
 """
 
@@ -162,10 +163,12 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         return _rank_cache[sid][1]
     for r in done:
         fit = r["session_fit"] or {}
-        full = fit.get("skills") == skills  # đã so với toàn văn CV lúc lượt xong (match_run), đúng bộ kỹ năng JD hiện tại
+        if fit.get("skills") != skills:  # JD sửa / mới có sau khi lượt xong: so lại nếu toàn văn CV còn trong bộ nhớ
+            fit = runs.refit(r["id"]) or {}
+        full = fit.get("skills") == skills  # đã so với toàn văn CV (match_run), đúng bộ kỹ năng JD hiện tại
         if full:
             m = fit
-        else:  # lượt chạy trước khi có match_run, hoặc JD đã sửa sau đó: chỉ còn hồ sơ đã parse
+        else:  # server đã khởi động lại (không còn text CV) hoặc so lại lỗi: chỉ còn hồ sơ đã parse
             ph = cv_phrases(r["cv"])
             m = matcher.match(skills, ph, "\n".join(ph))
         n = len(skills)

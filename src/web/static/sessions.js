@@ -57,9 +57,9 @@ function row(i, x, ranked) {
     const err = x.status === "error";
     org.append(" ", el("span", err ? "chip err" : "chip", (err && CODE_VN[x.error_code]) || STATE[x.status] || x.status), x.error ? ` ${x.error}` : "");
   }
-  if (ranked && x.basis === "parsed") {  // CV chạy trước khi phiên có JD này: không còn toàn văn để so, điểm thường thấp hơn
+  if (ranked && x.basis === "parsed") {  // JD đổi sau khi server khởi động lại: không còn toàn văn để so, điểm thường thấp hơn
     const c = el("span", "chip", "chỉ so hồ sơ đã đọc");
-    c.title = "CV này chạy trước khi phiên có JD hiện tại nên chỉ so với kỹ năng, chức danh, học vấn máy đã đọc. Nộp lại CV để so với toàn văn.";
+    c.title = "JD của phiên đổi sau khi CV này chạy và máy chủ không còn giữ toàn văn CV, nên chỉ so với kỹ năng, chức danh, học vấn máy đã đọc. Nộp lại CV để so với toàn văn.";
     org.append(" ", c);
   }
   main.append(el("p", "job-title", cv.name || x.filename || "CV"), org);

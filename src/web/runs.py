@@ -97,16 +97,29 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
             "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 
 
-def _session_fit(run: Dict[str, Any], state: Dict[str, Any]) -> None:
+def _session_fit(run: Dict[str, Any], state: Optional[Dict[str, Any]] = None) -> None:
     """Lượt thuộc phiên có JD: so kỹ năng JD với toàn văn CV ngay bây giờ (text chỉ còn trong bộ nhớ), lưu kết quả so."""
-    if not run.get("session"):
+    if state is not None:  # khoá "_cv" chỉ ở bộ nhớ (_public bỏ khi lưu / trả API): để refit() so lại khi JD đổi
+        run["_cv"] = (state.get("parsed_cv") or {}, state.get("cv_clean_text") or "")
+    if not run.get("session") or "_cv" not in run:
         return
     try:
         from web import sessions
 
-        run["session_fit"] = sessions.match_run(run["session"], state.get("parsed_cv") or {}, state.get("cv_clean_text") or "")
+        run["session_fit"] = sessions.match_run(run["session"], *run["_cv"])
     except Exception as e:  # LLM / retrieval lỗi: lượt vẫn xong, xếp hạng lùi về hồ sơ đã parse
         print(f"[web] so với JD của phiên lỗi ({type(e).__name__}: {e})")
+
+
+def refit(run_id: str) -> Optional[Dict[str, Any]]:
+    """JD của phiên đổi (hoặc mới có) sau khi lượt xong: so lại với toàn văn CV còn trong bộ nhớ, lưu kết quả so mới.
+    None nếu không còn text (server đã khởi động lại): rank() lùi về hồ sơ đã parse."""
+    run = _runs.get(run_id)
+    if run is None or not run.get("_cv", ({}, ""))[1]:
+        return None
+    _session_fit(run)
+    _save(run)
+    return run.get("session_fit")
 
 
 def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
