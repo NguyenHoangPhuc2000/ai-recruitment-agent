@@ -134,18 +134,27 @@ def session_facts(jd_skills: List[str], rows: List[Dict[str, Any]]) -> str:
     return "\n".join(lines + [_cv_line(i, r, bool(jd_skills)) for i, r in enumerate(rows, 1)])
 
 
+def _fit(r: Dict[str, Any], n: int = 10) -> str:
+    """'đáp ứng a/b kỹ năng JD. Đã có: ... [Gần giống ...] Chưa thấy trong CV: ...' — ba mức của sessions.rank."""
+    met, sim, miss = r.get("matched") or [], r.get("similar") or [], r.get("not_seen") or []
+    near = (" Gần giống, cần người duyệt xem (không tính là đã có): " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in sim[:n]) + "."
+            if sim else "")
+    return (f"đáp ứng {len(met)}/{len(met) + len(sim) + len(miss)} kỹ năng JD. Đã có: {_skills(met, n)}.{near} "
+            f"Chưa thấy trong CV: {_skills(miss, n)}.")
+
+
 def _cv_line(i: int, r: Dict[str, Any], has_jd: bool) -> str:
     cv = r.get("cv") or {}
-    met, miss = r.get("matched") or [], r.get("not_seen") or []
     flags = "; ".join(f"{f.get('rule')} ({f.get('severity')}): {f.get('detail')}" for f in r.get("flags") or []) or "không"
-    fit = (f"CV đáp ứng {len(met)}/{len(met) + len(miss)} kỹ năng JD. Đã có: {_skills(met, 10)}. Chưa thấy trong CV: {_skills(miss, 10)}."
-           if has_jd else f"Kỹ năng: {_skills(cv.get('skills'), 12)}.")
+    fit = f"CV {_fit(r)}" if has_jd else f"Kỹ năng: {_skills(cv.get('skills'), 12)}."
     years = cv.get("years_experience") if cv.get("years_experience") is not None else "chưa rõ"
     return (f"CV {i} ({r.get('filename')}): {cv.get('name') or 'chưa rõ tên'}; chức danh {cv.get('title') or 'chưa rõ'}; "
             f"{years} năm kinh nghiệm. {fit} Mâu thuẫn: {flags}.")
 
 
 _NEG = re.compile(r"thiếu|chưa|không|ít|kém", re.I)
+_LACK = re.compile(r"thiếu|chưa|không có", re.I)  # nói CV thiếu kỹ năng (hẹp hơn _NEG: "Không, CV 1 có Excel" không tính)
+_ALL = re.compile(r"cả hai|(?<!\w)(?:hai|ba|các|mọi|tất cả|cả \d+)(?: \w+)? (?:cv|ứng viên|hồ sơ)(?!\s*\d)", re.I)  # gọi chung mọi CV
 _HAS = re.compile(r"(?<!\w)(?:có|đáp ứng|biết|thành thạo|sở hữu)(?!\w)", re.I)
 _FIT = re.compile(r"phù hợp|(?<!\w)hợp với|ứng viên tốt|đáp ứng tốt", re.I)
 _CLAUSE = re.compile(r"[.!?;\n]+|(?<!\w)(?:nhưng|tuy nhiên|trong khi|còn)(?!\w)", re.I)
@@ -161,6 +170,7 @@ def session_fix(text: str, rows: List[Dict[str, Any]], has_jd: bool):
     """Kiểm câu tự do của LLM theo từng vế câu (vế không nhắc CV nào thì nói tiếp về CV của vế trước). Vế nói về ĐÚNG MỘT
     CV: gọi kỹ năng đã có là thiếu, nói "có" kỹ năng chưa thấy, hoặc nêu "mâu thuẫn" khi CV không có cờ. Vế nói về một hay
     nhiều CV: khen "phù hợp" CV không đáp ứng kỹ năng JD nào (đo v3-8b 2026-11-10: "CV4 và CV5 phù hợp Marketing").
+    Vế gọi chung ("hai CV này", "cả hai") kiểm với mọi CV (đo thật: "hai CV này thiếu Tax Preparation, Excel" khi CV 1 có).
     Lệch -> trả dòng dữ kiện của các CV đó thay cho câu của model; None = không thấy lệch.
     shortcut: chỉ bắt các kiểu lệch trên (so tên kỹ năng nguyên văn); nhận định khác của model về nhiều CV vẫn lọt."""
     low = text.lower()
@@ -173,23 +183,24 @@ def session_fix(text: str, rows: List[Dict[str, Any]], has_jd: bool):
             return {int(n) - 1 for n in re.findall(r"\bcv\s*(\d+)", s) if 0 < int(n) <= len(rows)}
         return {i for i, n in enumerate(names) if n and _at(n, s) >= 0}
 
-    bad, cur = set(), set()
+    bad, cur, every = set(), set(), False  # every: vế gọi chung ("hai CV này", "cả hai") -> điều nói ra phải đúng với MỌI CV
     for clause in _CLAUSE.split(low):
-        cur = refs(clause) or cur
-        neg = _NEG.search(clause)
+        if (found := refs(clause)):
+            cur, every = found, False
+        elif _ALL.search(clause):
+            cur, every = set(range(len(rows))), True
+        lack = _LACK.search(clause)
         if has_jd and (f := _FIT.search(clause)) and not _NEG.search(clause[:f.start()]):
             bad |= {i for i in cur if not rows[i].get("matched")}
-        if len(cur) != 1:
-            continue
-        (i,) = cur
-        r = rows[i]
-        if neg and any(_at(s, clause[neg.end():]) >= 0 for s in r.get("matched") or []):
-            bad.add(i)
-        if "mâu thuẫn" in clause and not r.get("flags") and "không" not in clause:
-            bad.add(i)
-        for s in r.get("not_seen") or []:
-            if (p := _at(s, clause)) >= 0 and _HAS.search(clause[:p]) and not _NEG.search(clause[:p]):
+        for i in cur if len(cur) == 1 or every else ():
+            r = rows[i]
+            if lack and any(_at(s, clause[lack.end():]) >= 0 for s in r.get("matched") or []):
                 bad.add(i)
+            if "mâu thuẫn" in clause and not r.get("flags") and "không" not in clause:
+                bad.add(i)
+            for s in r.get("not_seen") or []:
+                if (p := _at(s, clause)) >= 0 and _HAS.search(clause[:p]) and not _NEG.search(clause[:p]):
+                    bad.add(i)
     return "\n".join(_cv_line(i + 1, rows[i], has_jd) for i in sorted(bad)) or None
 
 
@@ -198,9 +209,7 @@ def direct_best_session(jd_skills: List[str], rows: List[Dict[str, Any]], questi
     if not jd_skills or not rows or not _BEST.search(question):
         return None
     r = rows[0]
-    met, miss = r.get("matched") or [], r.get("not_seen") or []
-    return (f"CV hợp JD nhất là {(r.get('cv') or {}).get('name') or r.get('filename')} ({r.get('filename')}): đáp ứng "
-            f"{len(met)}/{len(met) + len(miss)} kỹ năng JD. Đã có: {_skills(met, 8)}. Chưa thấy trong CV: {_skills(miss, 8)}.")
+    return f"CV hợp JD nhất là {(r.get('cv') or {}).get('name') or r.get('filename')} ({r.get('filename')}): {_fit(r, 8)}"
 
 
 _FLAGS = re.compile(r"xem lại|mâu thuẫn|bất thường|\bcờ\b", re.I)
@@ -233,13 +242,18 @@ def direct_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: s
         a, b = (set(rows[n].get("matched") or []) for n in ns)
         line = lambda n: f"{_who(rows, [n])} đáp ứng {len(rows[n].get('matched') or [])}/{len(jd_skills)} kỹ năng JD"  # noqa: E731
         only = lambda xs: _skills([s for s in jd_skills if s in xs], 8)  # noqa: E731
+        na, nb = (set(rows[n].get("not_seen") or []) for n in ns)
+        near = "".join(f" CV {n + 1} gần giống (không tính là đã có): {_skills([x[0] for x in rows[n]['similar']], 8)}."
+                       for n in ns if rows[n].get("similar"))
         return (f"{line(ns[0])}; {line(ns[1])}. Cả hai đều có: {only(a & b)}. Chỉ CV {ns[0] + 1} có: {only(a - b)}. "
-                f"Chỉ CV {ns[1] + 1} có: {only(b - a)}. Cả hai đều chưa thấy: {only(set(jd_skills) - a - b)}.")
+                f"Chỉ CV {ns[1] + 1} có: {only(b - a)}. Cả hai đều chưa thấy: {only(na & nb)}.{near}")
     named = [s for s in jd_skills if re.search(rf"(?<!\w){re.escape(s)}(?!\w)", question, re.I)]
     if len(named) == 1:  # hỏi về đúng một kỹ năng của JD: ai có, ai chưa thấy
         s = named[0]
+        sim = [i for i, r in enumerate(rows) if any(x[0] == s for x in r.get("similar") or [])]
         return (f"Kỹ năng {s}: đã có ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('matched') or [])])}; "
-                f"chưa thấy trong CV ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('not_seen') or [])])}.")
+                + (f"chỉ gần giống (cần người duyệt xem) ở {_who(rows, sim)}; " if sim else "")
+                + f"chưa thấy trong CV ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('not_seen') or [])])}.")
     if re.search(r"(?:chưa thấy|chưa có|thiếu)\b.*\b(?:nào|gì)\b", question, re.I):  # "ai chưa thấy kỹ năng nào của JD"
         return "Kỹ năng JD chưa thấy trong từng CV. " + " ".join(
             f"{_who(rows, [i])}: {_skills(r.get('not_seen'), 6)}." for i, r in enumerate(rows))

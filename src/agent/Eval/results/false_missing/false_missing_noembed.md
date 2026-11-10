@@ -1,9 +1,9 @@
 # Báo "chưa thấy trong CV" nhầm (KHÔNG bước so nghĩa bge-m3)
 
-12 CV tổng hợp, 96 cặp kỹ năng JD có trong CV (nhãn theo cách xây dựng, cặp do LLM viết), 60 kỹ năng khác nghề không có trong CV.
+12 CV tổng hợp, 96 cặp kỹ năng JD có trong CV (nhãn theo cách xây dựng, cặp do LLM viết), 120 kỹ năng không có trong CV.
 
 - Báo "chưa thấy" nhầm: **59/96 = 61.5%**
-- Báo "đã có" nhầm: **0/60 = 0.0%**
+- Báo "đã có" nhầm: **0/120 = 0.0%** (khác nghề 0/60, cùng nghề 0/60)
 - Cặp bắt được nhờ: nguyên văn 13, text_evidence 24
 
 | Kiểu diễn đạt | Số cặp | Báo nhầm "chưa thấy" | Tỉ lệ |

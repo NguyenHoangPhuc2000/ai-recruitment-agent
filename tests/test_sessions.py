@@ -92,6 +92,39 @@ def test_ranking(client, fake_agent, monkeypatch):
     assert client.get(f"/api/runs/{rid}").json()["session_fit"]["skills"] == ["SAP", "Excel"]
 
 
+def test_ranking_similar_is_not_matched(client, fake_agent, monkeypatch):
+    """Kỹ năng chỉ khớp nhờ so nghĩa ("≈ ...") là mức "gần giống": nửa điểm, không nằm trong "đã có"; nếu toàn văn CV có
+    chữ thì vẫn là "đã có"."""
+    from agent import explain
+    from web import runs
+
+    class M:
+        def match(self, skills, phrases, text):
+            ev = {"Excel": "nguyên văn trong CV", "Payroll processing": "≈ Invoice processing (0.74)", "Lead generation": "≈ Sales (0.73)"}
+            return {"matched": [(s, ev[s]) for s in skills if s in ev], "missing": [s for s in skills if s not in ev], "text_only": []}
+
+    monkeypatch.setattr(explain, "SkillMatcher", M)
+    jd = [["Excel"]]
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (jd[0], {}, 0.0))
+    sid = make(client, jd_text="Cần Excel")
+    bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
+    t = time.time()
+    while client.get(f"/api/batches/{bid}").json()["finished"] < 1 and time.time() - t < 5:
+        time.sleep(0.02)
+    rid = client.get(f"/api/sessions/{sid}").json()["runs"][0]["id"]
+    runs._runs[rid]["_cv"] = ({"skills": ["Excel"]}, "Excel. Generated 40 leads per month. Processed invoices.")
+    jd[0] = ["Excel", "Payroll processing", "Lead generation", "SAP"]
+    client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần Excel, Payroll processing, Lead generation, SAP"})  # đổi JD -> so lại với toàn văn ở trên
+    row = client.get(f"/api/sessions/{sid}/ranking").json()["ranking"][0]
+    assert row["matched"] == ["Excel", "Lead generation"]  # "Generated ... leads" có chữ trong CV: không còn là gần giống
+    assert row["similar"] == [["Payroll processing", "Invoice processing"]] and row["not_seen"] == ["SAP"]
+    assert row["score"] == (2 + 0.5) / 4
+    from agent.chat import session_facts
+
+    facts = session_facts(["Excel", "Payroll processing", "Lead generation", "SAP"], [row])
+    assert "đáp ứng 2/4 kỹ năng JD" in facts and 'Payroll processing (CV ghi "Invoice processing")' in facts
+
+
 def test_edit_and_delete(client, monkeypatch):
     from agent import explain
 
@@ -175,6 +208,14 @@ def test_session_chat_answers(client, monkeypatch):
     out = fix("CV 2 và CV 3 phù hợp với vị trí Marketing.")  # khen CV không đáp ứng kỹ năng JD nào
     assert out.startswith("CV 3 (c.pdf)") and "CV 2" not in out
     assert fix("An và Chi đều là ứng viên tốt.").startswith("CV 3 (c.pdf)")  # theo tên khi không có số
+    # gọi chung "hai CV / cả hai": điều nói ra phải đúng với mọi CV
+    two = lambda t: session_fix(t, ROWS, True)  # noqa: E731
+    out = two("Không, hai CV này chưa phù hợp do thiếu các kỹ năng như GAAP, SAP.")  # An có GAAP
+    assert out.startswith("CV 1 (a.pdf)") and "CV 2" not in out
+    assert two("Cả hai đều có Excel và chưa thấy SAP.") is None
+    assert two("Cả hai đều có Excel và GAAP.").startswith("CV 2 (b.pdf)")  # Bình chưa thấy GAAP
+    assert two("Không, CV 1 có Excel và GAAP.") is None  # "Không," đầu câu không phải nói thiếu kỹ năng
+    assert two("Hai CV 1 và 2 đều có Excel.") is None
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: iter(["DỮ KIỆN: JD yêu cầu: Excel, GAAP, SAP."]))  # chép lại prompt
     assert ask("Nhận xét ứng viên này")["source"] == "template"
     r = ask("Ai chưa thấy kỹ năng nào của JD?")  # bằng code, không tới LLM

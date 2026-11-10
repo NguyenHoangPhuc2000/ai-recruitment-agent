@@ -6,6 +6,7 @@ Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) go
 (cùng thư mục với lượt và lô, nên sống qua khởi động lại server).
 
 rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích).
+Ba mức cho mỗi kỹ năng JD: "matched" (thấy chữ trong CV), "similar" (chỉ gần nghĩa với một cụm của CV, nửa điểm), "not_seen".
 Toàn văn CV không được lưu: match_run() so kỹ năng JD với toàn văn ngay khi lượt xong và chỉ lưu kết quả so ("session_fit"
 trong lượt). JD sửa / mới có sau khi lượt xong: rank() so lại với toàn văn còn trong bộ nhớ (runs.refit); server đã khởi động
 lại thì không còn text, lượt đó chỉ so kỹ năng + chức danh + học vấn đã parse;
@@ -15,6 +16,7 @@ số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt t
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import uuid
@@ -143,8 +145,19 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
     from agent.explain import SkillMatcher, cv_phrases
 
     skills, ph = _jd_skills(s), cv_phrases(cv)
-    m = SkillMatcher().match(skills, ph, text or "\n".join(ph))
+    m = _match(SkillMatcher(), skills, ph, text or "\n".join(ph))
     return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
+
+
+def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
+    """SkillMatcher.match, nhưng mục khớp nhờ so nghĩa ("≈ ...") mà toàn văn CV cũng có chữ (text_evidence) thì ghi bằng
+    chứng chữ: matcher thử so nghĩa trước, còn rank() chỉ xếp "gần giống" cho mục KHÔNG có chữ nào trong CV."""
+    from agent.explain import text_evidence
+
+    m = matcher.match(skills, phrases, text)
+    m["matched"] = [(s, f"CV ghi: {t}") if str(ev).startswith("≈") and (t := text_evidence(s, text)) else (s, ev)
+                    for s, ev in m["matched"]]
+    return m
 
 
 def rank(sid: str) -> Optional[Dict[str, Any]]:
@@ -170,10 +183,14 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
             m = fit
         else:  # server đã khởi động lại (không còn text CV) hoặc so lại lỗi: chỉ còn hồ sơ đã parse
             ph = cv_phrases(r["cv"])
-            m = matcher.match(skills, ph, "\n".join(ph))
+            m = _match(matcher, skills, ph, "\n".join(ph))
         n = len(skills)
+        # "≈ X (0,75)" = chỉ khớp nhờ so nghĩa bge-m3 với cụm X của CV: mức "gần giống", không gọi là "đã có" (đo 2026-11-10:
+        # tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing"); tính nửa điểm
+        similar = [[x[0], re.sub(r"^≈ | \(\d[.,]\d+\)$", "", x[1])] for x in m["matched"] if str(x[1]).startswith("≈")]
+        matched = [x[0] for x in m["matched"] if not str(x[1]).startswith("≈")]
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
-                     "score": len(m["matched"]) / n if n else None, "matched": [x[0] for x in m["matched"]],
+                     "score": (len(matched) + 0.5 * len(similar)) / n if n else None, "matched": matched, "similar": similar,
                      "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
     rows.sort(key=lambda x: -(x["score"] or 0))
     out = {"jd": s["jd"], "ranking": rows}

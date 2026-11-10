@@ -9,7 +9,8 @@
    ["paraphrase", "Tax preparation", "Compiled figures for the annual corporate income return filed by the outside CPA firm."],
    ["abbrev", "Accounts payable", "Managed the full AP cycle for 80 suppliers."],
    ["tool", "Accounting software", "Recorded daily journal entries in QuickBooks."]],
-  "absent": ["Phlebotomy", "Welding", "Lesson planning", "Search engine optimization", "Forklift operation"]},
+  "absent": ["Phlebotomy", "Welding", "Lesson planning", "Search engine optimization", "Forklift operation"],
+  "absent_near": ["Payroll processing", "Budgeting", "Internal audit", "Fixed asset accounting", "Cost accounting"]},
 
  {"id": "en_marketing", "lang": "en", "title": "Marketing Specialist", "skills": ["Canva", "Google Analytics", "Mailchimp"], "education": "B.A. Communications",
   "items": [
@@ -21,7 +22,8 @@
    ["paraphrase", "Brand awareness", "Grew the number of people who recognise the company name through sponsorships and local events."],
    ["abbrev", "Search engine optimization", "Improved organic traffic 35% through on-page SEO."],
    ["tool", "Web analytics", "Tracked conversion funnels in Google Analytics."]],
-  "absent": ["Bank reconciliation", "Patient care", "Preventive maintenance", "Payroll processing", "Java programming"]},
+  "absent": ["Bank reconciliation", "Patient care", "Preventive maintenance", "Payroll processing", "Java programming"],
+  "absent_near": ["Product photography", "Video editing", "Influencer marketing", "Affiliate marketing", "Marketing budget management"]},
 
  {"id": "en_maintenance", "lang": "en", "title": "Maintenance Technician", "skills": ["PLC", "Hydraulics", "CMMS"], "education": "Associate degree, Industrial Technology",
   "items": [
@@ -33,7 +35,8 @@
    ["paraphrase", "Blueprint reading", "Interpreted mechanical drawings and wiring schematics."],
    ["abbrev", "Programmable logic controllers", "Modified PLC ladder programs for two filling machines."],
    ["tool", "Maintenance software", "Entered parts usage into the CMMS."]],
-  "absent": ["Financial reporting", "Curriculum development", "Email marketing", "Recruiting", "Menu planning"]},
+  "absent": ["Financial reporting", "Curriculum development", "Email marketing", "Recruiting", "Menu planning"],
+  "absent_near": ["Welding", "HVAC repair", "Pneumatic systems", "Forklift operation", "CNC machining"]},
 
  {"id": "en_nurse", "lang": "en", "title": "Registered Nurse", "skills": ["Epic", "IV therapy"], "education": "Bachelor of Science in Nursing",
   "items": [
@@ -45,7 +48,8 @@
    ["paraphrase", "Care coordination", "Worked with physicians, therapists and social workers to arrange each discharge."],
    ["abbrev", "Basic life support", "Hold a current BLS card from the American Heart Association."],
    ["tool", "Electronic health records", "Documented all assessments in Epic."]],
-  "absent": ["Accounts payable", "Graphic design", "Forklift operation", "Sales forecasting", "Python"]},
+  "absent": ["Accounts payable", "Graphic design", "Forklift operation", "Sales forecasting", "Python"],
+  "absent_near": ["Phlebotomy", "Ventilator management", "Triage", "Pediatric care", "Catheter insertion"]},
 
  {"id": "en_teacher", "lang": "en", "title": "Elementary Teacher", "skills": ["Google Classroom", "Smartboard"], "education": "B.A. Elementary Education",
   "items": [
@@ -57,7 +61,8 @@
    ["paraphrase", "Differentiated instruction", "Adjusted activities for advanced readers and for children needing extra help."],
    ["abbrev", "Individualized Education Programs", "Wrote and tracked IEP goals for six students."],
    ["tool", "Learning management system", "Posted assignments and grades in Google Classroom."]],
-  "absent": ["Bank reconciliation", "Welding", "Medication administration", "Search engine optimization", "Inventory control"]},
+  "absent": ["Bank reconciliation", "Welding", "Medication administration", "Search engine optimization", "Inventory control"],
+  "absent_near": ["Coaching sports", "Standardized test preparation", "Bilingual instruction", "Grant writing", "Online tutoring"]},
 
  {"id": "en_developer", "lang": "en", "title": "Software Developer", "skills": ["Python", "Django", "PostgreSQL", "Git", "Docker"], "education": "B.S. Computer Science",
   "items": [
@@ -69,7 +74,8 @@
    ["paraphrase", "Database design", "Modelled tables and indexes for the new orders schema."],
    ["abbrev", "Continuous integration", "Set up CI pipelines in GitHub Actions."],
    ["tool", "Version control", "Managed feature branches and releases with Git."]],
-  "absent": ["Patient care", "Payroll processing", "Lesson planning", "Cash handling", "Food safety"]},
+  "absent": ["Patient care", "Payroll processing", "Lesson planning", "Cash handling", "Food safety"],
+  "absent_near": ["Machine learning", "Mobile development", "Kubernetes", "React", "Penetration testing"]},
 
  {"id": "en_sales", "lang": "en", "title": "Sales Representative", "skills": ["Salesforce", "LinkedIn Sales Navigator"], "education": "B.B.A. Marketing",
   "items": [
@@ -81,7 +87,8 @@
    ["paraphrase", "Product demonstrations", "Walked prospects through the software live on video calls."],
    ["abbrev", "Customer relationship management", "Kept every opportunity up to date in the CRM."],
    ["tool", "CRM software", "Logged calls and deals in Salesforce."]],
-  "absent": ["Wound care", "Preventive maintenance", "Unit testing", "Curriculum development", "General ledger"]},
+  "absent": ["Wound care", "Preventive maintenance", "Unit testing", "Curriculum development", "General ledger"],
+  "absent_near": ["Territory management", "Retail merchandising", "Sales training", "Proposal writing", "Channel partner management"]},
 
  {"id": "en_hr", "lang": "en", "title": "HR Generalist", "skills": ["Workday", "ADP"], "education": "B.S. Human Resource Management",
   "items": [
@@ -93,7 +100,8 @@
    ["paraphrase", "Payroll processing", "Submitted hours and corrections so 300 staff were paid correctly every two weeks."],
    ["abbrev", "Human resources information system", "Maintained employee records in the HRIS."],
    ["tool", "HRIS", "Updated job and pay changes in Workday."]],
-  "absent": ["Hydraulics", "Search engine optimization", "Patient care", "REST API", "Food preparation"]},
+  "absent": ["Hydraulics", "Search engine optimization", "Patient care", "REST API", "Food preparation"],
+  "absent_near": ["Compensation analysis", "Workers compensation claims", "Succession planning", "Diversity training", "Visa sponsorship"]},
 
  {"id": "vi_ketoan", "lang": "vi", "title": "Kế toán tổng hợp", "skills": ["MISA", "Excel"], "education": "Cử nhân Kế toán",
   "items": [
@@ -105,7 +113,8 @@
    ["crosslang", "Payroll", "Tính lương và bảo hiểm cho 120 nhân viên."],
    ["crosslang", "Inventory accounting", "Hạch toán nhập xuất tồn kho nguyên vật liệu."],
    ["tool", "Phần mềm kế toán", "Hạch toán chứng từ hằng ngày trên MISA."]],
-  "absent": ["Chăm sóc bệnh nhân", "Thiết kế đồ họa", "Lập trình Python", "Digital marketing", "Vận hành xe nâng"]},
+  "absent": ["Chăm sóc bệnh nhân", "Thiết kế đồ họa", "Lập trình Python", "Digital marketing", "Vận hành xe nâng"],
+  "absent_near": ["Kiểm toán nội bộ", "Lập ngân sách", "Kế toán giá thành", "Thanh toán quốc tế", "Phân tích tài chính"]},
 
  {"id": "vi_marketing", "lang": "vi", "title": "Nhân viên Marketing", "skills": ["Canva", "Facebook Ads"], "education": "Cử nhân Quản trị kinh doanh",
   "items": [
@@ -117,7 +126,8 @@
    ["crosslang", "Email marketing", "Gửi bản tin hằng tuần tới 15.000 khách hàng qua thư điện tử."],
    ["crosslang", "SEO", "Tối ưu từ khóa để website lên trang đầu Google."],
    ["tool", "Thiết kế hình ảnh", "Làm banner và ấn phẩm bằng Canva."]],
-  "absent": ["Kê khai thuế", "Bảo trì máy móc", "Tiêm truyền", "Soạn giáo án", "Kế toán kho"]},
+  "absent": ["Kê khai thuế", "Bảo trì máy móc", "Tiêm truyền", "Soạn giáo án", "Kế toán kho"],
+  "absent_near": ["Quản lý KOL", "Chụp ảnh sản phẩm", "Livestream bán hàng", "Quảng cáo Google Ads", "Chăm sóc khách hàng"]},
 
  {"id": "vi_baotri", "lang": "vi", "title": "Kỹ sư bảo trì", "skills": ["PLC Siemens", "AutoCAD"], "education": "Kỹ sư Cơ điện tử",
   "items": [
@@ -129,7 +139,8 @@
    ["crosslang", "Technical drawings", "Đọc bản vẽ cơ khí và sơ đồ mạch điện."],
    ["crosslang", "Maintenance planning", "Lập lịch bảo dưỡng định kỳ hằng tháng cho 40 máy."],
    ["tool", "Lập trình PLC", "Chỉnh sửa chương trình PLC Siemens cho máy dán nhãn."]],
-  "absent": ["Kế toán tổng hợp", "Chăm sóc khách hàng qua điện thoại", "Tuyển dụng", "Content marketing", "Giảng dạy tiếng Anh"]},
+  "absent": ["Kế toán tổng hợp", "Chăm sóc khách hàng qua điện thoại", "Tuyển dụng", "Content marketing", "Giảng dạy tiếng Anh"],
+  "absent_near": ["Hàn điện", "Vận hành lò hơi", "Lập trình CNC", "Hệ thống khí nén", "Thiết kế khuôn mẫu"]},
 
  {"id": "vi_nhansu", "lang": "vi", "title": "Nhân viên nhân sự", "skills": ["Excel", "Base HRM"], "education": "Cử nhân Quản trị nhân lực",
   "items": [
@@ -141,5 +152,6 @@
    ["crosslang", "Social insurance", "Làm thủ tục BHXH, BHYT cho nhân viên mới và nghỉ việc."],
    ["crosslang", "Performance appraisal", "Tổ chức đánh giá KPI cuối năm cho các phòng ban."],
    ["tool", "Phần mềm nhân sự", "Cập nhật hồ sơ và hợp đồng trên Base HRM."]],
-  "absent": ["Lập trình PLC", "Kế toán thuế", "Thiết kế đồ họa", "Nursing", "Bán hàng B2B"]}
+  "absent": ["Lập trình PLC", "Kế toán thuế", "Thiết kế đồ họa", "Nursing", "Bán hàng B2B"],
+  "absent_near": ["Xây dựng thang bảng lương", "Thuế thu nhập cá nhân", "Truyền thông nội bộ", "Tổ chức team building", "Headhunt cấp quản lý"]}
 ]

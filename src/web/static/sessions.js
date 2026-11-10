@@ -27,17 +27,18 @@ async function loadList() {
   }));
 }
 
-function strip(matched, notSeen) {
+function strip(matched, notSeen, similar = []) {
   // theo thứ tự kỹ năng của JD: mỗi cột là cùng một kỹ năng ở mọi CV (CV chưa xong: không có ô nào)
-  const order = jdSkills.filter((t) => matched.includes(t) || notSeen.includes(t));
-  matched = order.filter((t) => matched.includes(t));
-  notSeen = order.filter((t) => notSeen.includes(t));
+  const near = new Map(similar);  // kỹ năng JD -> cụm của CV mà máy cho là gần nghĩa
+  const order = jdSkills.filter((t) => matched.includes(t) || notSeen.includes(t) || near.has(t));
   const s = el("span", "strip");
   s.setAttribute("role", "img");
-  s.setAttribute("aria-label", `Đã có ${matched.length} trên ${matched.length + notSeen.length} yêu cầu`);
-  order.map((t) => [t, matched.includes(t)]).forEach(([t, ok]) => {
-    const c = el("i", ok ? "cell met" : "cell");
-    c.title = ok ? `Có: ${t}` : `Chưa thấy trong CV: ${t}`;
+  s.setAttribute("aria-label", `Đã có ${order.filter((t) => matched.includes(t)).length} trên ${order.length} yêu cầu`
+    + (near.size ? `, ${near.size} gần giống` : ""));
+  order.forEach((t) => {
+    const ok = matched.includes(t);
+    const c = el("i", ok ? "cell met" : near.has(t) ? "cell near" : "cell");
+    c.title = ok ? `Có: ${t}` : near.has(t) ? `Gần giống: ${t} (CV ghi "${near.get(t)}")` : `Chưa thấy trong CV: ${t}`;
     s.append(c);
   });
   return s;
@@ -63,13 +64,17 @@ function row(i, x, ranked) {
     org.append(" ", c);
   }
   main.append(el("p", "job-title", cv.name || x.filename || "CV"), org);
+  const similar = x.similar || [];
+  if (ranked && similar.length) {  // máy chỉ thấy cụm gần nghĩa, không thấy đúng kỹ năng: nêu cả cụm của CV để người duyệt tự quyết
+    main.append(el("p", "job-org", `Gần giống, cần xem lại: ${similar.map(([t, like]) => `${t} (CV ghi "${like}")`).join("; ")}`));
+  }
   if (ranked && x.not_seen.length) main.append(el("p", "job-org", `Chưa thấy trong CV: ${x.not_seen.join(", ")}`));  // tên kỹ năng không chỉ nằm trong tooltip
   const open = el("a", "toggle", "Xem");
   open.href = `/?run=${x.id}`;
-  const total = ranked ? x.matched.length + x.not_seen.length : 0;  // "9/11" như trang gốc: số yêu cầu đã có, không phải điểm
+  const total = ranked ? x.matched.length + similar.length + x.not_seen.length : 0;  // "9/11" như trang gốc: số yêu cầu đã có, không phải điểm
   const act = x.status === "done" ? open : el("span");
   if (!ranked) { r.append(el("span", "rank", i + 1), main, act); return r; }  // chưa xếp hạng: không có dải ô / điểm để hiện
-  r.append(el("span", "rank", i >= 0 ? i + 1 : ""), main, strip(x.matched, x.not_seen),
+  r.append(el("span", "rank", i >= 0 ? i + 1 : ""), main, strip(x.matched, x.not_seen, similar),
     el("span", "fit-text" + (total ? "" : " none"), total ? `${x.matched.length}/${total}` : "–"), act);
   return r;
 }

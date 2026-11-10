@@ -194,6 +194,7 @@ summary { cursor: pointer; }
 .cell { display: block; width: 20px; height: 20px; border: 1.5px solid var(--ink); }
 .cell.met { background: var(--pen); border-color: var(--pen); }
 .cell.need { background: var(--ink); }
+.cell.near { border-color: var(--pen); background: linear-gradient(135deg, var(--pen) 50%, transparent 50%); }  /* gần giống: nửa ô */
 .strip-demo .cell { width: 30px; height: 30px; }
 
 /* Khoảnh khắc chuyển động duy nhất: mực tô dần từ trái sang khi kết quả xuất hiện */
