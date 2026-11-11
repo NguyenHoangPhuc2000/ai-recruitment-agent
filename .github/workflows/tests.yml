@@ -88,6 +88,10 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           push: ${{ env.RELEASE == 'true' }}
+          # dùng lại lớp của image trước trên GHCR: không có cache thì lớp cài thư viện (torch ~8 GB) dựng lại với mã băm mới
+          # mỗi lần push, máy deploy phải kéo lại cả lớp đó. Image đẩy lên trước khi có dòng này chưa mang cache -> lần đầu vẫn dựng trọn.
+          cache-from: type=registry,ref=${{ steps.img.outputs.name }}:${{ matrix.tag }}
+          cache-to: type=inline
           tags: |
             ${{ steps.img.outputs.name }}:${{ matrix.tag }}
             ${{ steps.img.outputs.name }}:${{ matrix.tag }}-${{ github.sha }}
@@ -108,6 +112,8 @@ jobs:
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # cần commit trước lần push để biết retrieval có đổi không
       - name: Dùng Git Bash cho các bước sau
         # PATH của runner có C:\Windows\system32 trước Git -> "bash" là bash của WSL (đo 2026-10-17: lỗi sau 0,7 s)
         shell: powershell
@@ -120,7 +126,16 @@ jobs:
           mkdir -p "$DOCKER_CONFIG"
           printf '{"cliPluginsExtraDirs":["%s"]}' "$(cygpath -m "$HOME/.docker/cli-plugins")" > "$DOCKER_CONFIG/config.json"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama pull app retrieval ingestion ollama
+          # retrieval (~10 GB, torch) chỉ kéo khi code / thư viện của nó đổi trong lần push này: 2026-11-11 kéo lại 3,5 giờ
+          # mới được 2,6 GB dù retrieval không đổi. shortcut: so với commit trước lần push; một lần push đổi retrieval mà
+          # deploy bị huỷ thì lần sau không kéo lại -> chạy tay "docker compose ... pull retrieval".
+          svcs="app ingestion ollama" before="${{ github.event.before }}"
+          if ! git cat-file -e "$before^{commit}" 2>/dev/null || ! git diff --quiet "$before" "$GITHUB_SHA" -- \
+              ':(glob)src/embeddings/*.py' src/retrieval_service.py Dockerfile.retrieval docker/requirements.lock docker/nltk_data; then
+            svcs="$svcs retrieval"
+          fi
+          echo "Kéo image: $svcs"
+          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama pull $svcs
       - name: Khởi động lại service
         run: |
           export CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
