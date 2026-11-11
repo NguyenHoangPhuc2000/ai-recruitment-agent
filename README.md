@@ -98,6 +98,33 @@ bash docker/bootstrap.sh
 
 Chỉ lệch luật metadata (cùng job): không cần làm lại — `/admin` → "Cập nhật metadata".
 
+## 9. Tái lập kết quả đánh giá
+
+Số liệu và cách đọc: [docs/EVALUATION.md](docs/EVALUATION.md). Cấu hình: [.env.example](.env.example) liệt kê mọi biến
+code đọc kèm giá trị mặc định; DB và bge-m3 đọc ở `src/embeddings/config.py`, các biến khác đọc tại chỗ dùng (file `config/settings.py` ở gốc repo rỗng, không được import). Cần stack đã chạy (bước 4) và dữ liệu từ
+bundle; chạy từ thư mục `src/`, trên PowerShell đặt biến bằng `$env:TÊN="..."`:
+
+```bash
+export OLLAMA_URL=http://localhost:11435/api/generate RETRIEVAL_URL=http://localhost:8001 PYTHONIOENCODING=utf-8
+```
+
+| Kết quả (mục trong EVALUATION.md) | Lệnh | Đầu ra (`src/.../results/`) | Thời gian (ước) |
+|---|---|---|---|
+| Ablation P@5 / MRR / nDCG@5, 20 CV (2) | `python -m agent.Eval.eval_ablation --stage search`, rồi `--stage ce`, `--stage skills`, `--stage eval` | `agent/Eval/results/labeling_cv2job/ablation/` | ~1 giờ |
+| Báo "chưa thấy" nhầm (6) | `python -m agent.Eval.eval_false_missing` | `agent/Eval/results/false_missing/` | ~5 phút |
+| Đọc CV theo nhóm, 150 CV (7) | `python -m parsers.Eval.bench_cv_groups` | `parsers/Eval/results/cv_groups/` | ~30 phút |
+| Xếp hạng CV theo JD, 12 JD x 60 CV (8) | `python -m agent.Eval.eval_session_ranking` | `agent/Eval/results/session_ranking/` | ~20 phút |
+| Tải 25 / 50 người (10) | `locust -f tests/load/locustfile.py --host http://127.0.0.1:8000 --headless -u 25 -r 5 -t 6m --html u25.html` (từ gốc repo) | `agent/Eval/results/load/` | 6 phút / lần |
+| Quy mô kho tin 1k–69k (10) | `python -m embeddings.Eval.eval_scaling` | `embeddings/Eval/results/scaling/` | ~10 phút |
+| 19 CV mới, nhãn LLM (11) | `python -m agent.Eval.new20_llm_labels score` | `agent/Eval/results/labeling_cv2job/new20_llm/` | ~2 phút (nhãn có sẵn) |
+| LLM trước / sau lượng tử hoá (12) | `python -m agent.Eval.bench_quantization` (cần model `cv2job-core-q8` trong Ollama) | `agent/Eval/results/quantization/` | ~45 phút |
+| Jailbreak ô chat (13) | `python -m agent.Eval.eval_chat_jailbreak --tag after --repeat 3` | `agent/Eval/results/chat_jailbreak/` | ~10 phút |
+| Unit / integration test | `python -m pytest tests -q` (từ gốc repo) | | ~30 giây |
+
+Kết quả có dùng LLM chạy temperature 0 (riêng ô chat 0,2): chạy lại trên cùng model cho cùng câu trả lời, nhưng thời
+gian (ms/token, p95) phụ thuộc máy và việc khác đang chạy. Nhãn của mục 11 và gold kỹ năng JD là LLM-as-judge (Claude),
+không phải nhãn người.
+
 ---
 
 Cấu trúc mã nguồn: `src/agent` (LangGraph agent, rerank, giải thích), `src/embeddings` (bge-m3, Qdrant, metadata job),

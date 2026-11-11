@@ -29,6 +29,13 @@ function setFile(files) {
 }
 
 fileInput.addEventListener("change", () => setFile(fileInput.files));
+// Dán văn bản CV: gửi như một file .txt, đi cùng đường với file tải lên (kiểm tra CV, guard, đọc hồ sơ)
+$("use-text").addEventListener("click", () => {
+  const text = $("cv-text").value.trim();
+  if (text) return setFile([new File([text], "cv-dan-truc-tiep.txt", { type: "text/plain" })]);
+  $("form-error").textContent = "Chưa có nội dung CV để dùng.";
+  $("form-error").hidden = false;
+});
 ["dragenter", "dragover"].forEach((ev) => form.addEventListener(ev, (e) => { e.preventDefault(); form.classList.add("dragging"); }));
 ["dragleave", "drop"].forEach((ev) => form.addEventListener(ev, (e) => { e.preventDefault(); form.classList.remove("dragging"); }));
 form.addEventListener("drop", (e) => setFile(e.dataTransfer.files));
@@ -509,6 +516,21 @@ function renderResult(run, partial = false) {
         btn.textContent = open ? "Ẩn bằng chứng" : "Xem bằng chứng";
         if (open) loadLLM(`/api/runs/${run.id}/jobs/${i}/explain`, node.querySelector(".llm-reason"), "Đang viết giải thích…");
       });
+      const votes = [...node.querySelectorAll(".vote-btn")], note = node.querySelector(".vote-note");
+      const showVote = (v) => votes.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vote === v)));
+      showVote(job.feedback);
+      node.querySelector(".vote").hidden = partial;  // lượt chưa xong thì chưa nhận đánh giá
+      votes.forEach((b) => b.addEventListener("click", async () => {
+        const vote = b.getAttribute("aria-pressed") === "true" ? null : b.dataset.vote;  // bấm lại để bỏ chọn
+        try {
+          const res = await fetch(`/api/runs/${run.id}/jobs/${i}/feedback`, { method: "POST",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vote }) });
+          if (!res.ok) throw new Error();
+          job.feedback = vote;
+          showVote(vote);
+          note.textContent = vote ? "Đã ghi nhận." : "Đã bỏ đánh giá.";
+        } catch { note.textContent = "Chưa ghi được, thử lại sau."; }
+      }));
       return node;
     }));
     list.hidden = !r.jobs.length;
@@ -635,7 +657,7 @@ async function askChat(q) {
   let res = null;
   try {
     res = await streamLLM(`/api/runs/${chatRun}/chat`, (t) => { bot.classList.remove("wait"); text.textContent = t; },
-                          { question: q, history: chatHist });
+                          { question: q, history: chatHist.slice(-12) });
   } catch (e) { res = null; }
   bot.classList.remove("wait");
   if (res && res.text) {

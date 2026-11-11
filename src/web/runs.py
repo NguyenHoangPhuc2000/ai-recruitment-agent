@@ -65,6 +65,7 @@ STEP_SECONDS = Histogram("agent_step_seconds", "Thời gian một bước của 
 RUNS = Counter("agent_runs_total", "Lượt CV -> Job đã kết thúc", ["status"])
 RUN_SECONDS = Histogram("agent_run_seconds", "Thời gian máy xử lý trọn lượt (không tính lúc người dùng sửa hồ sơ)",
                         buckets=_BUCKETS)
+JOB_VOTES = Counter("agent_job_feedback_total", "Người dùng bấm hợp / không hợp cho một việc được gợi ý", ["vote"])
 
 
 def _finished(run: Dict[str, Any]) -> None:
@@ -456,6 +457,21 @@ def explain_job_text(run_id: str, idx: int) -> Optional[Dict[str, Any]]:
             jobs[idx]["llm_explain"] = generate("explain", jobs[idx]["hr_facts"], _extra_vocab(run["result"]))
             _save(run)
     return jobs[idx]["llm_explain"]
+
+
+def job_feedback(run_id: str, idx: int, vote: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Ghi 'up' / 'down' (None = bỏ chọn) cho job thứ idx của lượt đã xong, lưu trong logs/web_runs/<id>.json."""
+    run = _load_for_update(run_id)
+    jobs = ((run or {}).get("result") or {}).get("jobs") or []
+    if not run or run.get("status") != "done" or not 0 <= idx < len(jobs):
+        return None
+    if vote:
+        jobs[idx]["feedback"] = vote
+        JOB_VOTES.labels(vote).inc()
+    else:
+        jobs[idx].pop("feedback", None)
+    _save(run)
+    return {"vote": vote}
 
 
 def _stream_cached(run: Dict[str, Any], holder: Dict[str, Any], facts: Dict[str, Any], out_key: str, task: str):

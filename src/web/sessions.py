@@ -152,10 +152,10 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
 def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
     """SkillMatcher.match, nhưng mục khớp nhờ so nghĩa ("≈ ...") mà toàn văn CV cũng có chữ (text_evidence) thì ghi bằng
     chứng chữ: matcher thử so nghĩa trước, còn rank() chỉ xếp "gần giống" cho mục KHÔNG có chữ nào trong CV."""
-    from agent.explain import text_evidence
+    from agent.explain import _at, text_evidence
 
     m = matcher.match(skills, phrases, text)
-    m["matched"] = [(s, f"CV ghi: {t}") if str(ev).startswith("≈") and (t := text_evidence(s, text)) else (s, ev)
+    m["matched"] = [(s, f"CV ghi{_at(t, text)}: {t}") if str(ev).startswith("≈") and (t := text_evidence(s, text)) else (s, ev)
                     for s, ev in m["matched"]]
     return m
 

@@ -85,11 +85,11 @@ def test_home_and_docs(client):
 # POST /api/runs: kiểm tra đầu vào
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize("name,data,code", [
-    ("cv.txt", b"hello", 415),
+    ("cv.exe", b"hello", 415),
     ("cv", b"hello", 415),
     ("cv.pdf", b"", 400),
     ("cv.pdf", b"x" * (10 * 1024 * 1024 + 1), 413),
-], ids=["txt", "no-ext", "empty", "over-10MB"])
+], ids=["exe", "no-ext", "empty", "over-10MB"])
 def test_upload_rejects_bad_file(client, monkeypatch, name, data, code):
     from web import runs
 
@@ -101,7 +101,8 @@ def test_upload_rejects_fake_extension(client, monkeypatch):
     from web import runs
 
     monkeypatch.setattr(runs, "start", lambda *a, **k: pytest.fail("không được chạy agent"))
-    for name, data in [("cv.pdf", b"not a pdf at all"), ("cv.docx", b"PK-not-a-zip"), ("cv.png", b"GIF89a")]:
+    for name, data in [("cv.pdf", b"not a pdf at all"), ("cv.docx", b"PK-not-a-zip"), ("cv.png", b"GIF89a"),
+                       ("cv.txt", b"MZ\x00\x00binary")]:
         r = client.post("/api/runs", files={"file": (name, data)})
         assert r.status_code == 415 and r.json()["detail"]["code"] == "bad_signature", name
 
@@ -109,7 +110,8 @@ def test_upload_rejects_fake_extension(client, monkeypatch):
 def test_validate_cv_endpoint(client):
     r = client.post("/api/validate-cv", files={"file": ("cv.docx", b"PK-not-a-zip")})
     assert r.status_code == 200 and r.json()["ok"] is False and r.json()["code"] == "bad_signature"
-    assert client.post("/api/validate-cv", files={"file": ("cv.txt", b"x")}).status_code == 415
+    assert client.post("/api/validate-cv", files={"file": ("cv.exe", b"x")}).status_code == 415
+    assert client.post("/api/validate-cv", files={"file": ("cv.txt", b"x")}).json()["code"] == "no_text"
 
 
 @pytest.mark.parametrize("form", [{"market": "us"}, {"lang": "fr"}, {"level": "Boss"}, {"max_age_days": "400"},
@@ -160,8 +162,9 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     assert not list(runs.UPLOAD_DIR.glob("*")), "file CV phải bị xoá sau khi đọc"
     assert not client.get("/api/health").json()["busy"], "lúc chờ người dùng phải nhả máy"
 
-    # chưa xong -> chưa có giải thích
+    # chưa xong -> chưa có giải thích, chưa nhận đánh giá
     assert client.post(f"/api/runs/{rid}/jobs/0/explain").status_code == 404
+    assert client.post(f"/api/runs/{rid}/jobs/0/feedback", json={"vote": "up"}).status_code == 404
 
     r = client.post(f"/api/runs/{rid}/confirm", json={"title": "  Kế toán tổng hợp ", "skills": ["Excel", "excel", "SAP"]})
     assert r.status_code == 202
@@ -186,7 +189,16 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     assert client.post(f"/api/runs/{rid}/career-advice").json()["text"] == "career ok"
     assert calls == ["explain", "career"], "kết quả LLM phải được cache"
 
+    # đánh giá hợp / không hợp: lưu theo lượt, bỏ chọn được, giá trị lạ bị từ chối
+    vote = lambda v, i=0: client.post(f"/api/runs/{rid}/jobs/{i}/feedback", json={"vote": v})  # noqa: E731
+    assert vote("down").json() == {"vote": "down"}
+    assert client.get(f"/api/runs/{rid}").json()["result"]["jobs"][0]["feedback"] == "down"
+    assert vote(None).status_code == 200 and "feedback" not in client.get(f"/api/runs/{rid}").json()["result"]["jobs"][0]
+    assert vote("up").status_code == 200
+    assert vote("maybe").status_code == 422 and vote("up", 5).status_code == 404
+
     m = client.get("/metrics")
+    assert 'agent_job_feedback_total{vote="up"}' in m.text
     assert m.status_code == 200 and m.headers["content-type"].startswith("text/plain")
     assert 'agent_runs_total{status="done"}' in m.text and 'agent_step_seconds_count{node="parse_cv"}' in m.text
 
@@ -194,6 +206,7 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     runs._runs.clear()
     again = client.get(f"/api/runs/{rid}").json()
     assert again["status"] == "done" and again["result"]["jobs"][0]["llm_explain"]["text"] == "explain ok"
+    assert again["result"]["jobs"][0]["feedback"] == "up"
 
     # Ollama lỗi tạm thời không dính cache; câu bị check() loại thì giữ
     job = runs._load_for_update(rid)["result"]["jobs"][0]
@@ -207,7 +220,7 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
 def test_batch(client, fake_agent):
     from web import runs
 
-    assert client.post("/api/batches", files=[("files", ("a.txt", b"x", "text/plain"))]).status_code == 415
+    assert client.post("/api/batches", files=[("files", ("a.exe", b"x", "text/plain"))]).status_code == 415
     assert client.post("/api/batches", files=[("files", PDF)] * (runs.MAX_BATCH + 1)).status_code == 422
     r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", PNG, "image/png"))])
     assert r.status_code == 202

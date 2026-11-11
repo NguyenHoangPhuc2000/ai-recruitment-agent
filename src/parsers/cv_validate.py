@@ -57,7 +57,8 @@ def check_signature(ext: str, data: bytes) -> None:
     """Raise CVRejected('bad_signature') nếu đầu file không đúng loại theo đuôi."""
     head = data[:8]
     ok = {".pdf": data[:1024].lstrip().startswith(b"%PDF"), ".png": head.startswith(b"\x89PNG"),
-          ".jpg": head.startswith(b"\xff\xd8"), ".jpeg": head.startswith(b"\xff\xd8")}.get(ext)
+          ".jpg": head.startswith(b"\xff\xd8"), ".jpeg": head.startswith(b"\xff\xd8"),
+          ".txt": b"\x00" not in data[:4096]}.get(ext)  # .txt: văn bản dán trực tiếp, không được là file nhị phân
     if ext == ".docx":
         try:
             ok = "word/document.xml" in zipfile.ZipFile(BytesIO(data)).namelist()

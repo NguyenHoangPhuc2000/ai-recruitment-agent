@@ -223,6 +223,32 @@ def _phrase_in_cv(phrase: str, cv_text: str, window: int) -> Optional[str]:
     return None
 
 
+_SECTION = re.compile(
+    r"(?:summary|objective|profile|(?:work |professional )?experience|work history|employment(?: history)?|education|"
+    r"projects?|certifications?|(?:technical )?skills?|core competencies|highlights|accomplishments|qualifications|languages|"
+    r"kinh nghiệm(?: làm việc)?|học vấn|kỹ năng|dự án|chứng chỉ|mục tiêu|tóm tắt|giới thiệu|hoạt động)\s*:?", re.I)
+
+
+def cv_section(phrase: str, cv_text: str) -> Optional[str]:
+    """Tiêu đề mục CV gần nhất phía trên lần xuất hiện đầu của `phrase` (vd "Experience", "Kỹ năng"); None nếu không thấy
+    phrase hoặc phía trên không có tiêu đề. Mục tách như _cv_index (xuống dòng / >= 3 dấu cách của Resume.csv).
+    shortcut: chỉ nhận tiêu đề trong _SECTION đứng riêng một đoạn; CV đặt tiêu đề lạ thì không ghi được mục."""
+    words = _WORD.findall(phrase or "")
+    if not words or not cv_text:
+        return None
+    m = re.search(r"(?<!\w)" + r"\W+".join(map(re.escape, words)) + r"(?!\w)", cv_text, re.I)
+    if not m:
+        return None
+    for part in reversed(re.split(r"\n|\s{3,}", cv_text[:m.start()])):
+        if _SECTION.fullmatch(part.strip()):
+            return part.strip(" :\t")
+    return None
+
+
+def _at(phrase: str, cv_text: str) -> str:
+    return f" (mục {sec})" if (sec := cv_section(phrase, cv_text)) else ""
+
+
 def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
     """Đoạn CV chứng minh có `skill` (None nếu không thấy): bằng cấp >= mức yêu cầu; mọi từ nội dung của skill (đã bỏ
     đuôi -ing/-s/-ed...) trong khoảng `window` từ, cùng một mục CV; hoặc một cụm trong nhóm đồng nghĩa (_SYNONYMS).
@@ -414,11 +440,11 @@ class SkillMatcher:
         sims = J @ C.T if len(cv_skills) and len(job_skills) else np.zeros((len(job_skills), 0))
         for i, s in enumerate(job_skills):
             if _has(s, cv_text):
-                matched.append((s, "nguyên văn trong CV"))
+                matched.append((s, f"nguyên văn trong CV{_at(s, cv_text)}"))
             elif sims.shape[1] and sims[i].max() >= self.threshold:
                 matched.append((s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
             elif ev := text_evidence(s, cv_text):  # sau cosine: text_only = đúng phần xếp hạng cũ tính là thiếu
-                matched.append((s, f"CV ghi: {ev}"))
+                matched.append((s, f"CV ghi{_at(ev, cv_text)}: {ev}"))
                 text_only.append(s)
             else:
                 missing.append(s)

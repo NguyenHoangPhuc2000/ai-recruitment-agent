@@ -37,7 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 # Console Windows mặc định cp1252 -> print tiếng Việt trong các node làm hỏng cả lượt chạy
 for _stream in (sys.stdout, sys.stderr):
@@ -57,7 +57,7 @@ from web import admin, runs, sessions, suggest  # noqa: E402
 sys.path.insert(1, str(_SRC / "embeddings"))  # job_sections (chỉ re, không nạp model)
 from job_sections import EDU_LEVELS, EMPLOYMENT_TYPES, WORK_MODES  # noqa: E402
 
-ALLOWED = {".pdf", ".docx", ".png", ".jpg", ".jpeg"}
+ALLOWED = {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt"}  # .txt = văn bản dán trực tiếp
 MAX_BYTES = 10 * 1024 * 1024
 STATIC = _SRC / "web" / "static"
 LEVELS = ("Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive")
@@ -175,7 +175,7 @@ async def validate_cv(file: UploadFile = File(...)):
 
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
-        raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG hoặc JPG (file đang là '{ext or 'không rõ'}').")
+        raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG, JPG hoặc văn bản TXT (file đang là '{ext or 'không rõ'}').")
     data = await file.read()
     if not data or len(data) > MAX_BYTES:
         raise HTTPException(413 if data else 400, "File rỗng hoặc lớn hơn 10 MB.")
@@ -205,7 +205,7 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
                                  "has_salary": has_salary}.items() if v}
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
-        raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG hoặc JPG (file đang là '{ext or 'không rõ'}').")
+        raise HTTPException(415, f"Chỉ nhận CV dạng PDF, DOCX, PNG, JPG hoặc văn bản TXT (file đang là '{ext or 'không rõ'}').")
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "CV lớn hơn 10 MB. Hãy xuất lại PDF nhẹ hơn hoặc chụp ảnh trang đầu.")
@@ -235,7 +235,7 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
     for f in files:
         ext = Path(f.filename or "").suffix.lower()
         if ext not in ALLOWED:
-            raise HTTPException(415, f"'{f.filename}': chỉ nhận PDF, DOCX, PNG hoặc JPG.")
+            raise HTTPException(415, f"'{f.filename}': chỉ nhận PDF, DOCX, PNG, JPG hoặc văn bản TXT.")
         b = await f.read()
         if not b or len(b) > MAX_BYTES:
             raise HTTPException(413, f"'{f.filename}': file rỗng hoặc lớn hơn 10 MB.")
@@ -275,6 +275,19 @@ def explain_run_job(run_id: str, idx: int):
     return res
 
 
+class JobVote(BaseModel):
+    vote: Optional[Literal["up", "down"]] = None
+
+
+@app.post("/api/runs/{run_id}/jobs/{idx}/feedback")
+def vote_run_job(run_id: str, idx: int, body: JobVote):
+    """Người dùng đánh giá một việc được gợi ý: up = hợp, down = không hợp, null = bỏ chọn. Lưu theo lượt."""
+    res = runs.job_feedback(run_id, idx, body.vote)
+    if res is None:
+        raise HTTPException(404, "Không có job này trong lượt đã xong.")
+    return res
+
+
 @app.post("/api/runs/{run_id}/career-advice")
 def run_career_advice(run_id: str):
     """Lời tư vấn nghề nghiệp do LLM lõi viết từ dữ kiện (kỹ năng nên học, vị trí cấp tiếp theo); web gọi ngay khi
@@ -285,9 +298,14 @@ def run_career_advice(run_id: str):
     return res
 
 
+def _no_raw(ev):
+    """Câu gốc của mô hình bị bộ lọc chat loại ("raw") chỉ để log / bộ thử, không gửi ra client."""
+    return {**ev, "final": {k: v for k, v in ev["final"].items() if k != "raw"}} if "final" in ev else ev
+
+
 def _sse(events):
     """Mỗi sự kiện {"text"} / {"final"} thành một dòng SSE; web đọc bằng fetch (EventSource không POST được)."""
-    return StreamingResponse((f"data: {json.dumps(ev, ensure_ascii=False)}\n\n" for ev in events),
+    return StreamingResponse((f"data: {json.dumps(_no_raw(ev), ensure_ascii=False)}\n\n" for ev in events),
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
@@ -333,7 +351,7 @@ def run_chat(run_id: str, req: ChatReq):
     events = runs.chat_stream(run_id, req.question.strip(), [t.model_dump() for t in req.history])
     if events is None:
         raise HTTPException(404, "Chỉ hỏi được khi lượt chạy đã xong.")
-    return [ev["final"] for ev in events if "final" in ev][-1]
+    return [_no_raw(ev)["final"] for ev in events if "final" in ev][-1]
 
 
 def _session_chat(session_id: str, req: "ChatReq"):
@@ -345,7 +363,7 @@ def _session_chat(session_id: str, req: "ChatReq"):
         raise HTTPException(400, str(e))
     if events is None:
         raise HTTPException(409, "Phiên chưa có CV nào chạy xong để hỏi.")
-    return events
+    return map(_no_raw, events)
 
 
 @app.post("/api/sessions/{session_id}/chat/stream")

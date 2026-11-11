@@ -144,6 +144,9 @@ def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) ->
     """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict).
     force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/controller.py)."""
     path = Path(path)
+    if path.suffix.lower() == ".txt":  # văn bản người dùng dán trực tiếp
+        text = path.read_text(encoding="utf-8", errors="replace")
+        return {"text": text, "source": "text", "integrity": inspect_text(text, jd_text, source=str(path)).to_dict()}
     is_pdf = path.suffix.lower() == ".pdf"
     if path.suffix.lower() in (".pdf", ".docx", ".dotx") and not (force_ocr and is_pdf):
         rep = inspect_cv(str(path), jd_text)

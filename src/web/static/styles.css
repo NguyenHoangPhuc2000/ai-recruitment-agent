@@ -237,7 +237,13 @@ summary { cursor: pointer; }
   cursor: pointer;
   transition: background-color 160ms ease-out, color 160ms ease-out;
 }
-.toggle:hover, .toggle[aria-expanded="true"] { background: var(--ink); color: var(--surface); }
+.toggle:hover, .toggle[aria-expanded="true"], .toggle[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.vote { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--step--1); }
+.vote-note { color: var(--ink-2); }
+.paste { margin-top: 10px; font-size: var(--step--1); }
+.paste summary { cursor: pointer; font-weight: 600; }
+.paste .field { margin: 8px 0; }
+.paste textarea { width: 100%; padding: 8px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--surface); resize: vertical; }
 .evidence {
   grid-column: 2 / -1;
   margin-top: 14px;

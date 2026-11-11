@@ -140,3 +140,15 @@ def test_similar_skills_are_shown_apart_from_matched():
     assert "đáp ứng 2 yêu cầu" in t and 'Gần giống, cần xem lại: Payroll processing (CV ghi "Invoice processing")' in t
     facts = facts_text({"cv": cv, "jobs": [{"name": "Kế toán", **r}]})
     assert "CV đáp ứng 2/4 yêu cầu kỹ năng. Đã có: Excel, Lead generation." in facts and "không tính là đã có" in facts
+
+
+def test_cv_section_cites_heading_above_evidence():
+    from agent.explain import cv_section
+
+    cv = "Nguyễn Văn An\nKinh nghiệm làm việc\n2020-2024 Kế toán, lập báo cáo tài chính tháng\nKỹ năng\nExcel, SAP"
+    assert cv_section("lập báo cáo tài chính", cv) == "Kinh nghiệm làm việc"
+    assert cv_section("SAP", cv) == "Kỹ năng"
+    assert cv_section("Nguyễn Văn An", cv) is None  # phía trên không có tiêu đề
+    assert cv_section("Python", cv) is None
+    # Resume.csv: tiêu đề mục tách bằng >= 3 dấu cách, không xuống dòng
+    assert cv_section("QuickBooks", "ACCOUNTANT   Summary   Detail oriented   Skills   QuickBooks, Excel") == "Skills"

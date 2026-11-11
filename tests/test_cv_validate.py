@@ -33,7 +33,8 @@ def test_huge_text_is_not_cv():
     assert code(CV + "\n" + "word " * 9000) == "not_cv"
 
 
-@pytest.mark.parametrize("ext,data", [(".pdf", b"hello"), (".docx", b"PK-not-zip"), (".png", b"GIF89a"), (".jpg", b"\x89PNG")])
+@pytest.mark.parametrize("ext,data", [(".pdf", b"hello"), (".docx", b"PK-not-zip"), (".png", b"GIF89a"), (".jpg", b"\x89PNG"),
+                                      (".txt", b"MZ\x00\x00")])
 def test_bad_signature(ext, data):
     with pytest.raises(CVRejected) as e:
         check_signature(ext, data)
@@ -43,6 +44,21 @@ def test_bad_signature(ext, data):
 def test_good_signature_passes():
     check_signature(".pdf", b"%PDF-1.7 x")
     check_signature(".jpeg", bytes([0xFF, 0xD8, 0xFF]))
+    check_signature(".txt", "Nguyễn Văn An".encode())
+
+
+def test_pasted_text_cv_is_read_and_checked(tmp_path):
+    """Văn bản CV dán trực tiếp đi như file .txt: đọc được, vẫn qua bước kiểm 'có phải CV không'."""
+    from parsers.cv_validate import check_cv_file
+
+    cv = tmp_path / "cv.txt"
+    cv.write_text("Nguyễn Văn An\nan@example.com 0901234567\nKinh nghiệm\n01/2020 - 03/2024 Kế toán tổng hợp, Công ty A\n"
+                  "Học vấn\nCử nhân Kế toán\nKỹ năng\nExcel, SAP, lập báo cáo tài chính", encoding="utf-8")
+    got = check_cv_file(cv)
+    assert got["ok"] and got["source"] == "text", got
+    note = tmp_path / "note.txt"
+    note.write_text("Hôm nay trời đẹp. " * 20, encoding="utf-8")
+    assert check_cv_file(note)["code"] == "not_cv"
 
 
 def test_invoice_with_contact_dates_and_summary_is_not_cv():

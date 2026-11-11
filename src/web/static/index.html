@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Việc làm hợp với CV của bạn</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba28">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba29">
 </head>
 <body class="candidate">
   <a class="skip" href="#results">Bỏ qua tới kết quả</a>
@@ -16,12 +16,19 @@
       <p class="field-hint"><a href="/sessions">Phiên tuyển dụng (dành cho HR) →</a></p>
 
       <form id="upload" class="drop" novalidate>
-        <input id="file" name="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden" multiple>
+        <input id="file" name="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt" class="visually-hidden" multiple>
         <label for="file" class="drop-target" id="drop-target">
           <span class="drop-main">Chọn hoặc thả CV vào đây</span>
           <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB. Nhiều CV (tối đa 30) sẽ chạy theo lô.</span>
         </label>
         <p class="file-name" id="file-name" hidden></p>
+        <details class="paste">
+          <summary>Hoặc dán nội dung CV</summary>
+          <label class="field"><span>Nội dung CV dạng văn bản</span>
+            <textarea id="cv-text" rows="7" placeholder="Dán toàn bộ CV: liên hệ, kinh nghiệm, học vấn, kỹ năng…"></textarea>
+          </label>
+          <button type="button" class="toggle" id="use-text">Dùng văn bản này</button>
+        </details>
 
         <label class="field"><span>Phạm vi</span>
           <select name="market">
@@ -265,10 +272,15 @@
         </div>
         <p class="reason"></p>
         <div class="llm-reason" aria-live="polite" hidden><p class="llm-text"></p><p class="llm-src"></p></div>
+        <p class="vote"><span>Gợi ý này có hợp với bạn không?</span>
+          <button type="button" class="toggle vote-btn" data-vote="up" aria-pressed="false">Hợp</button>
+          <button type="button" class="toggle vote-btn" data-vote="down" aria-pressed="false">Không hợp</button>
+          <span class="vote-note" role="status"></span>
+        </p>
       </div>
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba28"></script>
+  <script src="/static/app.js?v=hocba29"></script>
 </body>
 </html>
