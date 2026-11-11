@@ -2,6 +2,33 @@
 
 Ký hiệu: ✅ xong · 🟡 làm dở · ❌ chưa làm. Khả thi: dễ (≤1 ngày) / vừa (2–3 ngày) / khó. Gấp: 🔥 làm trước · ⏳ sau · 💤 bỏ qua được.
 
+## Task 3: tự kiểm trước Review lần 3 (2026-11-11)
+
+Theo `kiem-tra-khoi-luong-task-3-truoc-review-lan-3.docx.pdf` (18 hạng mục của Hội đồng), đối chiếu với repo ở commit `499fd94`. Ký hiệu thêm: ❓ = nằm ngoài repo, chưa xác nhận được. Bản đầy đủ kèm số liệu trả lời phản biện: vault `00-Overview/Task3-Checklist-Review-3.md`.
+
+| # | Hạng mục | Trạng thái | Bằng chứng | Còn thiếu |
+|---|---|---|---|---|
+| 1 | UI/UX (nhập liệu, hiển thị, lịch sử, feedback) | 🟡 | `src/web/static/` (tải PDF / DOCX / ảnh, kiểm tra hồ sơ, kết quả, `/sessions`, `/admin`); lịch sử `/?run=<id>` + phiên; feedback = người dùng sửa hồ sơ (`agent/feedback.py`) | Nút Thumbs Up / Down; nhập văn bản CV trực tiếp |
+| 2 | Streaming response | ✅ | SSE: `/api/runs/{id}/chat/stream`, `/jobs/{i}/explain/stream`, `/career-advice/stream`, `/api/sessions/{id}/chat/stream` | Số đo mất kết nối giữa chừng |
+| 3 | Tối ưu mô hình | ✅ | GGUF Q4_K_M qua Ollama (`Dockerfile.llm`), lựa chọn vLLM + bitsandbytes, Qdrant int8 (808 → 294 MB); so FP16 / Q8_0 / Q4_K_M: `docs/EVALUATION.md` mục 12 | FP16 không chạy được trên máy demo (cần 7,5 GB), mốc "trước" là Q8_0 |
+| 4 | Benchmark Latency & Memory trước / sau | ✅ | `results/latency_*`, Qdrant so với pgvector, RAM Qdrant trước / sau int8; LLM (2026-11-11, `python -m agent.Eval.bench_quantization`, `results/quantization/`): Q8_0 → Q4_K_M file 3,29 → 1,93 GB, nạp 4,57 → 2,92 GB, 158 → 22 ms/token, một lời gọi 8,8 → 1,3 s, F1 soft 0,564 → 0,550 (trong nhiễu ±0,05) | Chỉ một nhiệm vụ (trích kỹ năng JD), 40 JD, một lượt; chênh tốc độ chủ yếu vì Q8 không vừa GPU 4 GB; chưa đo đỉnh VRAM khi sinh |
+| 5 | Citation & Guardrails | 🟡 | Bằng chứng từng kỹ năng ("CV ghi: …", ba mức); `security/cv_guard.py` + `tests/test_cv_guard_hardening.py`; chat từ chối câu ngoài dữ kiện (`usable`, `session_fix`) | Trích trang / vị trí trong file; bộ thử jailbreak cho ô chat; chỉ có buffer 6 tin, không có summary memory |
+| 6 | CI/CD | 🟡 | `.github/workflows/tests.yml`: ruff → pytest → build 4 image → GHCR → deploy; lượt của `499fd94`: lint, pytest, 4 build xanh | **Job deploy treo "queued"** (self-hosted runner `cv2job-demo` không bật), các lượt 7–9/11 bị huỷ sau 24 giờ; lượt xanh trọn gần nhất 2026-10-31 |
+| 7 | Microservices Docker Compose | ✅ | app, retrieval, ingestion, ollama / vllm, vector-db, db, redis, prometheus, grafana; `k8s/` | UI và API chung container `app` |
+| 8 | Monitoring & Logging | 🟡 | `/metrics`, `docker/monitoring/` (Prometheus + dashboard Grafana), `/admin`, token LLM theo lượt | Container prometheus / grafana đang Exited; chụp dashboard thật; không đo GPU, không có hallucination score |
+| 9 | Unit & Integration Test | ✅ | 16 file, 202 test qua | Báo cáo coverage |
+| 10 | Load / Stress Test | ✅ | Locust 10 / 25 / 50 người; 50 người: 29,9 RPS, p50 990 ms, p95 3,5 s, 0 lỗi 5xx (`results/load/`) | Chưa tìm điểm sập |
+| 11 | UAT (CSAT / SUS) | ❌ | Không có | **Khảo sát người dùng thật + điểm SUS / CSAT.** Quyết định 2026-11-11: làm SAU CÙNG, khi sản phẩm đã chốt, ngay trước khi viết quyển báo cáo và slide; CV dùng trong buổi thử coi là CV của nhóm. Cách làm: 8–15 người, kịch bản 5 bước, SUS 10 câu + 1 câu CSAT + 2 câu mở. |
+| 12 | Quyển báo cáo 60–100 trang | ❓ | Ngoài repo; nguyên liệu: `docs/METHODOLOGY.md`, `docs/EVALUATION.md` | Nhóm xác nhận |
+| 13 | Trích dẫn IEEE / APA & đạo văn | ❓ | Ngoài repo | Nhóm xác nhận |
+| 14 | Slide 20–25 | ❓ | Ngoài repo | Nhóm xác nhận |
+| 15 | Rà lỗi slide | ❓ | Ngoài repo | Nhóm xác nhận |
+| 16 | Repository chuẩn hoá | 🟡 | `src/`, `tests/`, `docker/`, `docs/`, README từ máy trắng, Swagger `/docs` | Không có `configs/`; README thiếu mục tái lập kết quả; chưa gộp `main` |
+| 17 | Checkpoint & dataset công khai | 🟡 | `bundle.7z` trên Google Drive nhóm (README mục 3) | Kiểm link mở cho Hội đồng; chưa có trên HuggingFace Hub |
+| 18 | Video demo 3–5 phút | ❓ | Ngoài repo | Nhóm xác nhận |
+
+Tổng 13 hạng mục kiểm được trong repo: 6 ✅, 6 🟡, 1 ❌. Thứ tự làm: (1) ~~benchmark LLM trước / sau quantization #3–#4~~ xong 2026-11-11; (2) bật runner để deploy xanh #6; (3) bật Grafana, chụp dashboard #8; (4) nút Thumbs #1; (5) gộp `main`, README tái lập, kiểm link bundle #16–#17; (6) UAT #11 làm cuối cùng, trước khi viết quyển báo cáo và slide.
+
 ## A. Backend, AI Methodology & Intelligent Features
 
 | # | Hạng mục | Trạng thái | Đã có (bằng chứng) | Còn thiếu | Khả thi | Gấp |
@@ -71,6 +98,11 @@ Phiên JD "Staff Accountant" (JD trộn Việt/Anh, có câu "ít nhất 2 năm 
 ## Còn lại (cập nhật 2026-11-10)
 
 0. **Tài liệu (2026-11-11):** `docs/EVALUATION.md` thêm mục 6 (báo nhầm khi so khớp kỹ năng: 55/96, các hướng đã thử và loại), mục 7 (bước đọc CV theo nhóm), và lý do không có nhãn HR (đề tài tốt nghiệp, nhóm không có chuyên viên HR). Đo xếp hạng CV theo JD: ✅ đã đo (`python -m agent.Eval.eval_session_ranking`, mục 8 của EVALUATION.md): 12 JD thật x 60 CV thật Resume.csv, CV đúng = cùng ngành (nhãn thay thế). Như phiên: P@5 0,745, P@10 0,613, nDCG@10 0,669, MRR 0,896, AUC 0,847 (ngẫu nhiên: P 0,167, AUC 0,5). Chỉ hồ sơ đã đọc (không toàn văn): P@5 0,600, AUC 0,738. Gần giống đủ điểm 0,717; bỏ so nghĩa 0,724: lệch 0,02–0,03, chưa đủ kết luận. Kém ở JD bán hàng (P@5 0,34–0,49) và một JD đầu bếp (0,40). Nhiều CV 0 điểm (tới 51/60) nên phần dưới bảng xếp ngẫu nhiên.
+0b. **#8, #10, #14 (2026-11-11):**
+   - #8 thử tải vượt 10 người: 25 người 27,7 req/s, p50 300 ms, p95 1,9 s; 50 người 29,9 req/s, p50 990 ms, p95 3,5 s; 0 lỗi 5xx; chạm trần ~28–30 req/s; số lượt CV không tăng (11 và 9 lượt trong 6 phút) vì một lượt agent mỗi lúc. `results/load/load_u25_u50.md`. Chưa làm hàng đợi lượt chạy.
+   - #14 quy mô: `python -m embeddings.Eval.eval_scaling`, tìm top-10 hybrid p50 61 / 79 / 74 / 66 ms ở 1k / 10k / 50k / 69k tin (gần như phẳng). Quy mô theo số TIN vì Qdrant không chứa CV. Collection tạm đã xoá sau khi đo.
+   - #10: `docs/EVALUATION.md` mục 9 nêu rõ bộ nào là CV thật (Resume.csv 2.484 CV tiếng Anh, dùng cho mọi phép đo chất lượng gợi ý) và bộ nào tổng hợp, kèm lý do không thu CV tiếng Việt thật.
+   - #15 mở rộng ground truth: ✅ 19 CV mới, nhãn LLM (Claude), `python -m agent.Eval.new20_llm_labels`, mục 11 của EVALUATION.md. 324 cặp (274 mù, 50 không mù). P@5 (≥1): keyword 0,821, dense 0,863, hybrid 0,874, agent 0,916; nDCG@5 0,552 / 0,659 / 0,659 / 0,749. Cùng thứ tự với bảng 20 CV nhãn người. Chỉ tính phần chấm mù thì agent ≈ hybrid (0,89 so với 0,87) nên "agent tốt hơn" chưa chắc. Lô đầu lỡ chạy với `market=vn` (mặc định của web): CV Mỹ + việc Việt Nam cho P@5 0,474; giữ làm ghi nhận riêng. Nhãn lưu riêng, KHÔNG trộn vào `fit_labels*.csv`. CV APPAREL 10738095 bị từ chối `not_cv` (PDF ẩn danh không có liên hệ, không có khoảng ngày).
 1. Xếp hạng theo JD: ✅ (2026-11-10) sửa JD (hoặc thêm JD sau) thì CV đã chạy được so lại với toàn văn còn trong bộ nhớ (`runs.refit`, text không ghi ra đĩa / API; test trong `tests/test_sessions.py`). Giới hạn: server khởi động lại thì không còn text, các CV cũ lùi về "chỉ so hồ sơ đã đọc" (phải nộp lại); chưa thử với CV thật. Còn: chưa đo trên bộ có nhãn.
 2. **#16 Benchmark theo nhóm CV**: ✅ (2026-11-10, `python -m parsers.Eval.bench_cv_groups` từ `src/`, kết quả `src/parsers/Eval/results/cv_groups/cv_groups.md`). 150 CV tổng hợp có nhãn (diverse 48, complex 54, fake 48) chạy qua bước đọc CV THẬT của agent (đọc file / OCR → `cv2job-core` v3-8b → schema → kiểm mâu thuẫn); các report.md cũ của từng bộ chỉ kiểm chữ đọc được, không gọi LLM.
    - Theo ngôn ngữ (96 CV đọc được): số năm 45/45 cả EN và VI; kỹ năng recall EN 1,00, VI 0,95; chức danh EN 40/48, VI 48/48 (8 ca EN đều là hồ sơ 01: nhãn "Backend Developer", máy trả "Senior Backend Engineer", là chức danh công việc gần nhất trong CV: do cách chấm, không hẳn lỗi máy).

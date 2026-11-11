@@ -110,3 +110,87 @@ Vì vậy hệ thống nói "chưa thấy trong CV" thay cho "thiếu", và ngư
 - Theo ngành không đều: kế toán, giáo viên, IT tốt (P@5 0,6–1,0; AUC 0,87–1,00); bán hàng và một JD đầu bếp kém (P@5 0,34–0,49). JD bán hàng yêu cầu kỹ năng chung (giao tiếp khách hàng, CRM) mà CV nhiều ngành đều có.
 - Hoà điểm nhiều: với 6/12 JD, từ 23 đến 51 trong 60 CV được 0 điểm, nên thứ tự phía dưới bảng là ngẫu nhiên. P@k và nDCG lấy trung bình 20 lần xáo để phá hoà.
 - Giới hạn: 12 JD, 60 CV, toàn tiếng Anh; nhãn ngành thay cho nhãn phù hợp; không có khoảng tin cậy; kỹ năng JD do LLM trích một lần, chạy lại có thể khác vài mục.
+
+## 9. Dữ liệu CV dùng trong đánh giá: thật và tổng hợp
+
+Không phải toàn bộ CV là tổng hợp. CV thật dùng cho mọi phép đo chất lượng gợi ý; CV tổng hợp dùng khi cần nhãn đúng tuyệt đối hoặc cần tình huống mà dữ liệu thật không có.
+
+| Bộ | Loại | Số lượng | Dùng để đo |
+|---|---|---|---|
+| Resume.csv (Kaggle Resume dataset) | CV THẬT, tiếng Anh, đã ẩn danh sẵn (tên công ty thay bằng "Company Name"), 24 ngành | 2.484 | Nhãn fit 20 CV (mục 1–4), xếp hạng CV theo JD 60 CV (mục 8), cờ mâu thuẫn 300 CV và từ chối nhầm 2.484 CV (mục 7) |
+| `demo_cvs/` | 10 CV thật (PDF gốc của bộ trên) + CV mẫu tiếng Việt | 14 | Thử trọn luồng trên web |
+| `diverse_cv` | Tổng hợp: 12 hồ sơ (LLM viết nội dung) x Việt/Anh x 4 bố cục | 48 | Bước đọc CV theo ngôn ngữ / định dạng / bố cục |
+| `complex_cv` | Tổng hợp: ảnh, scan, 3 cột, timeline, thiếu mục | 54 | Bước đọc CV khó |
+| `fake_cv`, `fake_cv_llm` | Tổng hợp: CV cài sẵn mâu thuẫn / thao túng | 48 + 18 | Phát hiện mâu thuẫn (cần biết chắc CV sai ở đâu) |
+| `negative_cv` | Tổng hợp: file hỏng, file không phải CV | 21 | Từ chối file sai |
+| `false_missing_cases` | Tổng hợp: cặp (kỹ năng JD, câu CV) | 12 CV, 216 mục | Báo nhầm khi so khớp kỹ năng (mục 6) |
+
+**Vì sao CV tiếng Việt là tổng hợp (quyết định 2026-11-09):** nhóm không thu CV người thật tiếng Việt. Ẩn danh bằng cách xoá tên và liên hệ là không đủ: công ty, trường và mốc thời gian vẫn đủ để nhận ra một người; dùng CV thật cần sự đồng ý bằng văn bản của từng người theo quy định bảo vệ dữ liệu cá nhân, ngoài khả năng của một đề tài tốt nghiệp. Bộ tiếng Anh dùng được vì là bộ dữ liệu công khai đã ẩn danh.
+
+**Vì sao dùng CV tổng hợp cho các phép đo ở mục 6–7:** để chấm "máy có phát hiện ngày bị đảo không" hay "máy có đọc đúng tên không" cần biết chắc đáp án. Với CV tổng hợp, đáp án do chính đoạn code sinh dữ liệu ghi lại; với CV thật phải có người chấm từng file.
+
+**Hệ quả cần nêu khi trình bày:**
+- Mọi số liệu về tiếng Việt, CV scan và CV nhiều cột là trên CV dựng bằng mẫu, sạch hơn CV thật (không ảnh chân dung, không bảng lệch, không lỗi chính tả). Kết quả ngoài thực tế nhiều khả năng thấp hơn.
+- Chất lượng gợi ý việc (P@5, nDCG) chỉ đo trên CV thật tiếng Anh. Chưa có số đo chất lượng gợi ý cho CV tiếng Việt.
+
+## 10. Hạ tầng: tải nhiều người dùng và quy mô dữ liệu (2026-11-11)
+
+**Tải nhiều người dùng** (Locust, `tests/load/locustfile.py`; chi tiết: `src/agent/Eval/results/load/load_u10.md`, `load_u25_u50.md`). Máy: một laptop 8 GB RAM, GPU 4 GB.
+
+| Người dùng cùng lúc | Thời gian chạy | Request/giây | p50 | p95 | Lượt CV xong | Lỗi 5xx |
+|---|---|---|---|---|---|---|
+| 10 (2026-10-14, server chạy trực tiếp) | 15 phút | ~23 | 22 ms | 210 ms | 9 | 0 |
+| 25 (server trong Docker) | 6 phút | 27,7 | 300 ms | 1,9 s | 11 | 0 |
+| 50 (server trong Docker) | 6 phút | 29,9 | 990 ms | 3,5 s | 9 | 0 |
+
+- Không sập ở 50 người, nhưng thông lượng chạm trần khoảng 28–30 request/giây: gấp đôi người dùng chỉ thêm 8% request, thời gian phản hồi tăng khoảng ba lần.
+- Số lượt CV xong không tăng theo số người vì server chạy MỘT lượt agent mỗi lúc (giới hạn thiết kế do GPU 4 GB); thêm người chỉ kéo dài hàng chờ (chờ p50 54 s ở 25 người, 89 s ở 50 người).
+- Hàng 10 người không so trực tiếp được với hai hàng dưới (khác cách chạy server và thời lượng).
+- Muốn phục vụ nhiều người tải CV cùng lúc cần hàng đợi lượt chạy và thêm GPU / máy; chưa làm.
+
+**Quy mô dữ liệu** (`python -m embeddings.Eval.eval_scaling`, kết quả `src/embeddings/Eval/results/scaling/`). Kho Qdrant của hệ thống chứa TIN TUYỂN DỤNG (agent tìm việc cho CV), không chứa CV, nên quy mô là số tin. Các kho 1k / 10k / 50k là bản chép vector từ kho thật, cùng cấu hình. 20 câu truy vấn × 3 lượt, top-10; chỉ tính thời gian Qdrant, không gồm nhúng câu hỏi.
+
+| Số tin trong kho | Hybrid (dense + sparse) p50 | p95 | Chỉ dense p50 | p95 |
+|---|---|---|---|---|
+| 1.000 | 61 ms | 92 ms | 34 ms | 131 ms |
+| 10.000 | 79 ms | 122 ms | 30 ms | 57 ms |
+| 50.000 | 74 ms | 118 ms | 41 ms | 70 ms |
+| 69.054 (kho thật) | 66 ms | 125 ms | 29 ms | 38 ms |
+
+- Thời gian tìm gần như không đổi từ 1 nghìn đến 69 nghìn tin (hybrid p50 61–79 ms): chỉ mục HNSW làm chi phí tìm tăng rất chậm theo số tin. Chênh lệch giữa các hàng nằm trong nhiễu của phép đo (60 mẫu mỗi ô, máy đang chạy các dịch vụ khác).
+- Bước tìm trong Qdrant chiếm phần rất nhỏ của một lượt (trọn lượt 46–110 s, phần lớn là LLM), nên quy mô kho tin không phải nút cổ chai ở cỡ này.
+- Giới hạn: chưa đo trên 69 nghìn tin (không có dữ liệu lớn hơn); không đo chất lượng theo quy mô vì các kho khác nhau không dùng chung nhãn; không đo quy mô số CV vì hệ thống không lưu CV vào kho tìm kiếm.
+
+## 11. Mở rộng ground truth: 19 CV mới, nhãn LLM (2026-11-11)
+
+Bảng chính (mục 2) dựa trên 20 CV có nhãn do thành viên nhóm gán. Để kiểm kết luận trên CV khác, thêm 19 CV thật Resume.csv (1 CV / ngành, không trùng 20 CV cũ; CV thứ 20 bị bước kiểm file từ chối vì bản PDF ẩn danh không có liên hệ và không có khoảng ngày nhận ra được). `python -m agent.Eval.new20_llm_labels pool|score`, kết quả `src/agent/Eval/results/labeling_cv2job/new20_llm/`.
+
+**Nhãn là LLM-as-judge, không phải nhãn người.** Nhóm không có chuyên viên tuyển dụng; nhãn sinh viên tự gán bị đánh giá thấp hơn nhãn LLM, nên phần mở rộng dùng LLM (Claude) đọc CV và mô tả việc rồi chấm 0/1/2 theo cùng thang. Nhãn lưu riêng (`llm_labels.csv`), không trộn vào bảng mục 2. 324 cặp: 274 cặp chấm mù (không biết việc do cấu hình nào đưa ra), 50 cặp chấm sau và KHÔNG mù (việc chỉ xuất hiện trong top-5 của agent). Quy ước người chấm: CV đều là CV người Mỹ nên việc đặt tại Việt Nam tối đa 1 điểm, tin đăng bằng tiếng Việt 0 điểm.
+
+| Cấu hình (top-5, cùng kho việc) | P@5 (nhãn ≥ 1) | MRR | nDCG@5 | P@5 (nhãn ≥ 2) |
+|---|---|---|---|---|
+| B1 keyword | 0,821 | 0,912 | 0,552 | 0,379 |
+| B2 bge-m3 dense | 0,863 | 0,870 | 0,659 | 0,537 |
+| V1 hybrid | 0,874 | 0,886 | 0,659 | 0,526 |
+| **V3 agent (đa yếu tố)** | **0,916** | **0,974** | **0,749** | **0,589** |
+
+- Thứ tự các cấu hình giống bảng mục 2 (20 CV, nhãn người: P@5 0,81 / 0,86 / 0,86 / 0,92): agent đứng đầu, keyword thấp nhất. Hai bộ CV khác nhau và hai loại nhãn khác nhau cho cùng kết luận về thứ tự.
+- **Mức hơn của agent chưa chắc chắn.** Chỉ tính các việc của agent được chấm mù (45/95): tỉ lệ nhãn ≥ 1 là 0,89 và ≥ 2 là 0,56, gần bằng hybrid (0,87 và 0,53). Phần còn lại (50 việc chấm không mù) có nhãn cao hơn một chút (0,94 và 0,62), nên không loại trừ được thiên lệch của người chấm. Kết luận an toàn: agent không kém hybrid trên 19 CV này; "tốt hơn" cần nhãn mù cho toàn bộ. Không có khoảng tin cậy (19 CV).
+- **Bộ lọc thị trường quyết định kết quả với CV nước ngoài.** Lô đầu chạy với mặc định của web (`market=vn`, chỉ tin VietnamWorks / ITviec): cả 95 việc agent trả về đều ở Việt Nam, P@5 chỉ 0,474 (nhãn ≥ 1) và 0,011 (nhãn ≥ 2) theo quy ước chấm ở trên. Đây không phải lỗi xếp hạng mà là CV Mỹ tìm việc ở thị trường Việt Nam; cho thấy đánh giá đúng kịch bản mặc định cần CV người Việt, thứ nhóm không có (mục 9).
+
+## 12. LLM lõi trước / sau lượng tử hoá (2026-11-11)
+
+`python -m agent.Eval.bench_quantization` (từ `src/`), kết quả `src/agent/Eval/results/quantization/`. Cùng một bản merge Qwen2.5-3B + QLoRA 4 nhiệm vụ, xuất ba mức: FP16, Q8_0, Q4_K_M (bản agent đang dùng). Đo qua Ollama trong Docker trên máy demo (RTX 3050 Laptop 4 GB VRAM, Docker 4,3 GB RAM), bằng đúng lời gọi của agent cho nhiệm vụ trích kỹ năng tin tuyển dụng (JSON mode, temperature 0, num_ctx 4096) trên 40 JD có nhãn gold; không tính lượt nạp model.
+
+| Bản | File | Bộ nhớ khi nạp | Phần trên GPU | Nạp model | Sinh | ms/token | Một lời gọi TB / p95 | F1 exact | F1 soft |
+|---|---|---|---|---|---|---|---|---|---|
+| FP16 (chưa nén) | 6,18 GB | 7,5 GB | 3,4 GB (45%, 14/37 lớp) | 176 s | không đo được | | | | |
+| Q8_0 (8-bit) | 3,29 GB | 4,57 GB | 3,46 GB (76%) | 121 s | 6,3 token/s | 158 | 8,8 / 12,4 s | 0,354 | 0,564 |
+| **Q4_K_M (4-bit, đang dùng)** | 1,93 GB | 2,92 GB | 2,92 GB (100%) | 20 s | 45,4 token/s | 22 | 1,3 / 1,8 s | 0,346 | 0,550 |
+
+- **FP16 quá sức máy demo:** cần 7,5 GB khi nạp, máy có 4,3 GB RAM cho Docker và 4 GB VRAM. Nạp xong sau 176 s nhưng lời gọi thử đầu tiên (vài token) chưa trả sau hơn 1 phút thì dừng. Vì vậy mốc "trước" trong so sánh là Q8_0.
+- **Q8_0 → Q4_K_M:** file nhỏ hơn 41%, bộ nhớ khi nạp giảm 36%, sinh nhanh hơn 7,2 lần (158 → 22 ms/token), một lời gọi 8,8 → 1,3 s.
+- **Chênh tốc độ chủ yếu do vừa hay không vừa GPU,** không phải do bản thân phép lượng tử hoá: Q8_0 chỉ đưa được 76% lên GPU, phần còn lại chạy CPU; Q4_K_M nằm trọn trên GPU. Trên GPU đủ VRAM cho cả hai, chênh lệch sẽ nhỏ hơn nhiều. Đây là lý do chọn Q4_K_M cho máy 4 GB.
+- **Độ chính xác:** F1 soft 0,564 → 0,550 (−0,013), F1 exact 0,354 → 0,346. Khoảng tin cậy 95% của F1 soft trên 40 JD này rộng cỡ ±0,05 (`results/job_skills/job_skills.md`), nên chênh lệch nằm trong nhiễu: không thấy mất độ chính xác đo được, và cũng không kết luận được bản nào tốt hơn.
+- Giới hạn: một nhiệm vụ trong bốn (chưa đo đọc CV, giải thích, tư vấn), 40 JD, mỗi bản một lượt, một máy; nhãn gold do LLM (Claude) gán; "VRAM" là số Ollama báo, không đo đỉnh khi sinh.
+

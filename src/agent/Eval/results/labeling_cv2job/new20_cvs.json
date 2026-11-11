@@ -1,0 +1,102 @@
+[
+ {
+  "cv_id": "12780508",
+  "category": "ACCOUNTANT",
+  "pdf": "db/data/data/ACCOUNTANT/12780508.pdf"
+ },
+ {
+  "cv_id": "29177904",
+  "category": "ADVOCATE",
+  "pdf": "db/data/data/ADVOCATE/29177904.pdf"
+ },
+ {
+  "cv_id": "10738095",
+  "category": "APPAREL",
+  "pdf": "db/data/data/APPAREL/10738095.pdf"
+ },
+ {
+  "cv_id": "22182279",
+  "category": "ARTS",
+  "pdf": "db/data/data/ARTS/22182279.pdf"
+ },
+ {
+  "cv_id": "33286293",
+  "category": "BANKING",
+  "pdf": "db/data/data/BANKING/33286293.pdf"
+ },
+ {
+  "cv_id": "25813953",
+  "category": "BUSINESS-DEVELOPMENT",
+  "pdf": "db/data/data/BUSINESS-DEVELOPMENT/25813953.pdf"
+ },
+ {
+  "cv_id": "24709432",
+  "category": "CHEF",
+  "pdf": "db/data/data/CHEF/24709432.pdf"
+ },
+ {
+  "cv_id": "25656981",
+  "category": "CONSTRUCTION",
+  "pdf": "db/data/data/CONSTRUCTION/25656981.pdf"
+ },
+ {
+  "cv_id": "79570655",
+  "category": "CONSULTANT",
+  "pdf": "db/data/data/CONSULTANT/79570655.pdf"
+ },
+ {
+  "cv_id": "13774329",
+  "category": "DESIGNER",
+  "pdf": "db/data/data/DESIGNER/13774329.pdf"
+ },
+ {
+  "cv_id": "22706174",
+  "category": "DIGITAL-MEDIA",
+  "pdf": "db/data/data/DIGITAL-MEDIA/22706174.pdf"
+ },
+ {
+  "cv_id": "10985403",
+  "category": "ENGINEERING",
+  "pdf": "db/data/data/ENGINEERING/10985403.pdf"
+ },
+ {
+  "cv_id": "11490673",
+  "category": "FINANCE",
+  "pdf": "db/data/data/FINANCE/11490673.pdf"
+ },
+ {
+  "cv_id": "18767449",
+  "category": "FITNESS",
+  "pdf": "db/data/data/FITNESS/18767449.pdf"
+ },
+ {
+  "cv_id": "11378657",
+  "category": "HEALTHCARE",
+  "pdf": "db/data/data/HEALTHCARE/11378657.pdf"
+ },
+ {
+  "cv_id": "32896934",
+  "category": "HR",
+  "pdf": "db/data/data/HR/32896934.pdf"
+ },
+ {
+  "cv_id": "26746496",
+  "category": "INFORMATION-TECHNOLOGY",
+  "pdf": "db/data/data/INFORMATION-TECHNOLOGY/26746496.pdf"
+ },
+ {
+  "cv_id": "10070224",
+  "category": "PUBLIC-RELATIONS",
+  "pdf": "db/data/data/PUBLIC-RELATIONS/10070224.pdf"
+ },
+ {
+  "cv_id": "29399491",
+  "category": "SALES",
+  "pdf": "db/data/data/SALES/29399491.pdf"
+ },
+ {
+  "cv_id": "27531694",
+  "category": "TEACHER",
+  "pdf": "db/data/data/TEACHER/27531694.pdf"
+ }
+]

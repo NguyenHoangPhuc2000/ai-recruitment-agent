@@ -1,0 +1,82 @@
+[
+ {
+  "collection": "scale_1000",
+  "copy_s": 9.4,
+  "points": 1000,
+  "indexed_vectors": 1000,
+  "status": "green",
+  "wait_s": 0.3,
+  "hybrid": {
+   "p50": 60.8,
+   "p95": 92.1,
+   "mean": 63.3,
+   "n": 60
+  },
+  "dense": {
+   "p50": 34.1,
+   "p95": 131.0,
+   "mean": 47.9,
+   "n": 60
+  }
+ },
+ {
+  "collection": "scale_10000",
+  "copy_s": 145.2,
+  "points": 10000,
+  "indexed_vectors": 10000,
+  "status": "green",
+  "wait_s": 0.0,
+  "hybrid": {
+   "p50": 78.9,
+   "p95": 122.2,
+   "mean": 82.9,
+   "n": 60
+  },
+  "dense": {
+   "p50": 30.0,
+   "p95": 56.7,
+   "mean": 31.8,
+   "n": 60
+  }
+ },
+ {
+  "collection": "scale_50000",
+  "copy_s": 441.2,
+  "points": 50000,
+  "indexed_vectors": 99000,
+  "status": "green",
+  "wait_s": 0.0,
+  "hybrid": {
+   "p50": 73.9,
+   "p95": 117.8,
+   "mean": 79.6,
+   "n": 60
+  },
+  "dense": {
+   "p50": 41.4,
+   "p95": 70.3,
+   "mean": 44.3,
+   "n": 60
+  }
+ },
+ {
+  "collection": "jobs",
+  "copy_s": null,
+  "points": 69054,
+  "indexed_vectors": 150145,
+  "status": "green",
+  "wait_s": 0.1,
+  "hybrid": {
+   "p50": 66.3,
+   "p95": 125.0,
+   "mean": 72.8,
+   "n": 60
+  },
+  "dense": {
+   "p50": 28.9,
+   "p95": 37.7,
+   "mean": 29.4,
+   "n": 60
+  }
+ }
+]
