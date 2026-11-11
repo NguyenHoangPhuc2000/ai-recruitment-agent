@@ -544,6 +544,10 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
     job_skills = normalize_skills(job_skills)
     m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
     matched = [s for s, _ in m["matched"]]
+    # Mục chỉ khớp nhờ so nghĩa ("≈ cụm của CV") mà toàn văn CV không có chữ nào của nó: mức "gần giống", phần HIỂN THỊ không
+    # gọi là đã có (đo 2026-11-10: tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing").
+    # matched_skills / match_evidence / skill_cov giữ nguyên: xếp hạng và các bộ eval đã đo với chúng.
+    similar = [[s, ev[2:].rsplit(" (", 1)[0]] for s, ev in m["matched"] if ev.startswith("≈") and not text_evidence(s, cv_text)]
     # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
     # danh sách đầy đủ "missing_all" — đúng cấu hình đã đo trên nhãn fit (bộ lọc không cải thiện xếp hạng).
     missing = rank_missing(filter_requirements(m["missing"]), job)
@@ -560,7 +564,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
                 reason = str(out["summary"]).strip()
         except Exception as e:
             print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
-    return {"job_skills": job_skills, "matched_skills": matched, "match_evidence": m["matched"],
+    return {"job_skills": job_skills, "matched_skills": matched, "similar_skills": similar, "match_evidence": m["matched"],
             "missing_skills": missing, "missing_all": m["missing"], "skill_cov": _rank_cov(m), "reason": reason, "tokens": tokens, "method": method,
             "latency_s": time.perf_counter() - t0}
 

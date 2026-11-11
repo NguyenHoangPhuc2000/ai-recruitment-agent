@@ -116,3 +116,27 @@ def test_text_evidence_ation_abbreviations_and_vietnamese():
     assert text_evidence("Quản lý kho", "Phụ trách quản lý hàng tồn kho cho ba chi nhánh.")  # tiếng Việt: đủ từ, cùng dòng
     assert text_evidence("Kế toán thuế", "Kế toán tổng hợp.\nNộp tờ khai thuế hằng tháng.") is None  # khác dòng: không ghép
     assert text_evidence("Quản lý kho", "Quản lý đội bán hàng 10 người.") is None
+
+
+def test_similar_skills_are_shown_apart_from_matched():
+    """Mục chỉ khớp nhờ so nghĩa là "gần giống" ở phần hiển thị; matched_skills (xếp hạng, eval) giữ nguyên."""
+    from agent.chat import facts_text
+    from agent.explain import explain_job
+    from agent.hr_reasoning import explain_facts, template_explain
+
+    class M:
+        def match(self, skills, phrases, text, emb=None):
+            ev = {"Excel": "nguyên văn trong CV", "Payroll processing": "≈ Invoice processing (0.74)", "Lead generation": "≈ Sales (0.73)"}
+            return {"matched": [(s, ev[s]) for s in skills if s in ev], "missing": [s for s in skills if s not in ev], "text_only": []}
+
+    cv = {"title": "Accountant", "skills": ["Excel"], "years_experience": 3}
+    r = explain_job({"job_id": "1", "title": "Kế toán"}, cv, "Excel. Generated 40 leads per month. Processed invoices.", M(),
+                    job_skills=["Excel", "Payroll processing", "Lead generation", "SAP"])
+    assert r["matched_skills"] == ["Excel", "Payroll processing", "Lead generation"]  # không đổi
+    assert r["similar_skills"] == [["Payroll processing", "Invoice processing"]]  # "Generated ... leads" có chữ trong CV: không phải gần giống
+    f = explain_facts(cv, {"title": "Kế toán"}, r["match_evidence"], r["missing_skills"], r["similar_skills"])
+    assert [s for s, _ in f["matched"]] == ["Excel", "Lead generation"]
+    t = template_explain(f)
+    assert "đáp ứng 2 yêu cầu" in t and 'Gần giống, cần xem lại: Payroll processing (CV ghi "Invoice processing")' in t
+    facts = facts_text({"cv": cv, "jobs": [{"name": "Kế toán", **r}]})
+    assert "CV đáp ứng 2/4 yêu cầu kỹ năng. Đã có: Excel, Lead generation." in facts and "không tính là đã có" in facts

@@ -1,0 +1,584 @@
+{
+ "n_jd": 12,
+ "n_cv": 60,
+ "random_p": 0.167,
+ "mean": {
+  "session": {
+   "p5": 0.745,
+   "p10": 0.613,
+   "ndcg10": 0.669,
+   "mrr": 0.896,
+   "auc": 0.847
+  },
+  "no_half": {
+   "p5": 0.717,
+   "p10": 0.593,
+   "ndcg10": 0.645,
+   "mrr": 0.877,
+   "auc": 0.837
+  },
+  "parsed_only": {
+   "p5": 0.6,
+   "p10": 0.49,
+   "ndcg10": 0.556,
+   "mrr": 0.875,
+   "auc": 0.738
+  },
+  "text_only": {
+   "p5": 0.724,
+   "p10": 0.579,
+   "ndcg10": 0.639,
+   "mrr": 0.882,
+   "auc": 0.829
+  }
+ },
+ "rows": [
+  {
+   "category": "ACCOUNTANT",
+   "job_id": "3884430719",
+   "title": "Staff Accountant",
+   "skills": [
+    "Accounting",
+    "Reconciliation",
+    "Government Circulars",
+    "CFR 200",
+    "OMB A-110",
+    "OMB A-122",
+    "OMB A-133",
+    "Financial Policies",
+    "Grant Compliance",
+    "Audit Preparation"
+   ],
+   "zero_score_cvs": 29,
+   "mean_score_rel": 0.24,
+   "mean_score_other": 0.049,
+   "session": {
+    "p5": 1.0,
+    "p10": 0.755,
+    "ndcg10": 0.826,
+    "mrr": 1.0,
+    "auc": 0.96
+   },
+   "no_half": {
+    "p5": 1.0,
+    "p10": 0.72,
+    "ndcg10": 0.803,
+    "mrr": 1.0,
+    "auc": 0.954
+   },
+   "parsed_only": {
+    "p5": 0.9,
+    "p10": 0.8,
+    "ndcg10": 0.851,
+    "mrr": 1.0,
+    "auc": 0.88
+   },
+   "text_only": {
+    "p5": 0.91,
+    "p10": 0.73,
+    "ndcg10": 0.804,
+    "mrr": 1.0,
+    "auc": 0.957
+   }
+  },
+  {
+   "category": "ACCOUNTANT",
+   "job_id": "3884434097",
+   "title": "Staff Accountant",
+   "skills": [
+    "Accounting principles",
+    "Microsoft Excel",
+    "Financial statements",
+    "Bank account reconciliation",
+    "Audit assistance",
+    "Statistical analysis"
+   ],
+   "zero_score_cvs": 24,
+   "mean_score_rel": 0.392,
+   "mean_score_other": 0.11,
+   "session": {
+    "p5": 0.8,
+    "p10": 0.665,
+    "ndcg10": 0.736,
+    "mrr": 1.0,
+    "auc": 0.914
+   },
+   "no_half": {
+    "p5": 0.77,
+    "p10": 0.655,
+    "ndcg10": 0.725,
+    "mrr": 1.0,
+    "auc": 0.921
+   },
+   "parsed_only": {
+    "p5": 0.4,
+    "p10": 0.37,
+    "ndcg10": 0.454,
+    "mrr": 1.0,
+    "auc": 0.791
+   },
+   "text_only": {
+    "p5": 0.74,
+    "p10": 0.64,
+    "ndcg10": 0.673,
+    "mrr": 0.875,
+    "auc": 0.866
+   }
+  },
+  {
+   "category": "HR",
+   "job_id": "3860843120",
+   "title": "Human Resources Generalist",
+   "skills": [
+    "Microsoft Excel",
+    "Microsoft Word",
+    "Microsoft Outlook",
+    "Microsoft PowerPoint",
+    "HRIS",
+    "Payroll",
+    "Conflict Resolution"
+   ],
+   "zero_score_cvs": 23,
+   "mean_score_rel": 0.464,
+   "mean_score_other": 0.243,
+   "session": {
+    "p5": 0.52,
+    "p10": 0.365,
+    "ndcg10": 0.495,
+    "mrr": 1.0,
+    "auc": 0.686
+   },
+   "no_half": {
+    "p5": 0.56,
+    "p10": 0.435,
+    "ndcg10": 0.548,
+    "mrr": 1.0,
+    "auc": 0.716
+   },
+   "parsed_only": {
+    "p5": 0.49,
+    "p10": 0.4,
+    "ndcg10": 0.494,
+    "mrr": 1.0,
+    "auc": 0.724
+   },
+   "text_only": {
+    "p5": 0.52,
+    "p10": 0.365,
+    "ndcg10": 0.495,
+    "mrr": 1.0,
+    "auc": 0.684
+   }
+  },
+  {
+   "category": "HR",
+   "job_id": "3889712715",
+   "title": "Human Resources Generalist",
+   "skills": [
+    "HR Generalist",
+    "Pay Administration",
+    "Benefits Management",
+    "Leave Administration",
+    "Policy Enforcement",
+    "SHRM-CP Certification",
+    "Hiring Interviewing",
+    "Human Resources"
+   ],
+   "zero_score_cvs": 42,
+   "mean_score_rel": 0.281,
+   "mean_score_other": 0.018,
+   "session": {
+    "p5": 1.0,
+    "p10": 0.85,
+    "ndcg10": 0.895,
+    "mrr": 1.0,
+    "auc": 0.985
+   },
+   "no_half": {
+    "p5": 0.8,
+    "p10": 0.8,
+    "ndcg10": 0.828,
+    "mrr": 1.0,
+    "auc": 0.966
+   },
+   "parsed_only": {
+    "p5": 1.0,
+    "p10": 0.755,
+    "ndcg10": 0.832,
+    "mrr": 1.0,
+    "auc": 0.925
+   },
+   "text_only": {
+    "p5": 1.0,
+    "p10": 0.81,
+    "ndcg10": 0.869,
+    "mrr": 1.0,
+    "auc": 0.985
+   }
+  },
+  {
+   "category": "CHEF",
+   "job_id": "3885112310",
+   "title": "Sous Chef",
+   "skills": [
+    "Food Safety",
+    "Team Leadership",
+    "Sanitation Standards",
+    "Menu Preparation",
+    "Guest Service",
+    "Order Accuracy",
+    "Staff Supervision",
+    "Health Code Compliance"
+   ],
+   "zero_score_cvs": 29,
+   "mean_score_rel": 0.15,
+   "mean_score_other": 0.07,
+   "session": {
+    "p5": 0.4,
+    "p10": 0.31,
+    "ndcg10": 0.384,
+    "mrr": 0.85,
+    "auc": 0.676
+   },
+   "no_half": {
+    "p5": 0.45,
+    "p10": 0.295,
+    "ndcg10": 0.345,
+    "mrr": 0.692,
+    "auc": 0.633
+   },
+   "parsed_only": {
+    "p5": 0.0,
+    "p10": 0.015,
+    "ndcg10": 0.01,
+    "mrr": 0.081,
+    "auc": 0.404
+   },
+   "text_only": {
+    "p5": 0.4,
+    "p10": 0.36,
+    "ndcg10": 0.419,
+    "mrr": 0.85,
+    "auc": 0.735
+   }
+  },
+  {
+   "category": "CHEF",
+   "job_id": "3885113151",
+   "title": "Sous Chef",
+   "skills": [
+    "Culinary",
+    "Management",
+    "Food Safety Certification",
+    "State Food Handlers Card",
+    "Leadership Meal Budget",
+    "Direct Deposit"
+   ],
+   "zero_score_cvs": 1,
+   "mean_score_rel": 0.25,
+   "mean_score_other": 0.173,
+   "session": {
+    "p5": 0.79,
+    "p10": 0.62,
+    "ndcg10": 0.67,
+    "mrr": 0.85,
+    "auc": 0.732
+   },
+   "no_half": {
+    "p5": 0.79,
+    "p10": 0.62,
+    "ndcg10": 0.67,
+    "mrr": 0.85,
+    "auc": 0.732
+   },
+   "parsed_only": {
+    "p5": 0.45,
+    "p10": 0.265,
+    "ndcg10": 0.411,
+    "mrr": 1.0,
+    "auc": 0.508
+   },
+   "text_only": {
+    "p5": 0.79,
+    "p10": 0.62,
+    "ndcg10": 0.67,
+    "mrr": 0.85,
+    "auc": 0.732
+   }
+  },
+  {
+   "category": "TEACHER",
+   "job_id": "3884811786",
+   "title": "Elementary Music Teacher",
+   "skills": [
+    "Iowa teaching license",
+    "Music endorsement",
+    "Classroom teaching",
+    "Urban school",
+    "Highly qualified",
+    "Valid license"
+   ],
+   "zero_score_cvs": 51,
+   "mean_score_rel": 0.117,
+   "mean_score_other": 0.002,
+   "session": {
+    "p5": 1.0,
+    "p10": 0.805,
+    "ndcg10": 0.868,
+    "mrr": 1.0,
+    "auc": 0.895
+   },
+   "no_half": {
+    "p5": 0.91,
+    "p10": 0.805,
+    "ndcg10": 0.854,
+    "mrr": 1.0,
+    "auc": 0.891
+   },
+   "parsed_only": {
+    "p5": 0.88,
+    "p10": 0.715,
+    "ndcg10": 0.79,
+    "mrr": 1.0,
+    "auc": 0.841
+   },
+   "text_only": {
+    "p5": 1.0,
+    "p10": 0.575,
+    "ndcg10": 0.701,
+    "mrr": 1.0,
+    "auc": 0.75
+   }
+  },
+  {
+   "category": "TEACHER",
+   "job_id": "3888022657",
+   "title": "Infant/Toddler/Preschool Teacher",
+   "skills": [
+    "Infant care",
+    "Toddler care",
+    "Preschool education",
+    "Growth mindset",
+    "Curriculum implementation",
+    "Parent communication",
+    "Child development",
+    "Classroom management"
+   ],
+   "zero_score_cvs": 43,
+   "mean_score_rel": 0.225,
+   "mean_score_other": 0.01,
+   "session": {
+    "p5": 1.0,
+    "p10": 0.93,
+    "ndcg10": 0.954,
+    "mrr": 1.0,
+    "auc": 0.997
+   },
+   "no_half": {
+    "p5": 1.0,
+    "p10": 0.81,
+    "ndcg10": 0.874,
+    "mrr": 1.0,
+    "auc": 0.979
+   },
+   "parsed_only": {
+    "p5": 1.0,
+    "p10": 0.655,
+    "ndcg10": 0.767,
+    "mrr": 1.0,
+    "auc": 0.826
+   },
+   "text_only": {
+    "p5": 1.0,
+    "p10": 0.93,
+    "ndcg10": 0.951,
+    "mrr": 1.0,
+    "auc": 0.995
+   }
+  },
+  {
+   "category": "INFORMATION-TECHNOLOGY",
+   "job_id": "3884443193",
+   "title": "IT Support Specialist",
+   "skills": [
+    "Technical Support",
+    "Data Entry",
+    "Inventory Management",
+    "Software Applications",
+    "Hardware Systems",
+    "Network Troubleshooting",
+    "Customer Service",
+    "IT Support",
+    "Technical Guidance"
+   ],
+   "zero_score_cvs": 16,
+   "mean_score_rel": 0.322,
+   "mean_score_other": 0.131,
+   "session": {
+    "p5": 0.6,
+    "p10": 0.6,
+    "ndcg10": 0.669,
+    "mrr": 1.0,
+    "auc": 0.866
+   },
+   "no_half": {
+    "p5": 0.56,
+    "p10": 0.585,
+    "ndcg10": 0.625,
+    "mrr": 1.0,
+    "auc": 0.862
+   },
+   "parsed_only": {
+    "p5": 0.37,
+    "p10": 0.44,
+    "ndcg10": 0.473,
+    "mrr": 1.0,
+    "auc": 0.654
+   },
+   "text_only": {
+    "p5": 0.68,
+    "p10": 0.475,
+    "ndcg10": 0.599,
+    "mrr": 1.0,
+    "auc": 0.774
+   }
+  },
+  {
+   "category": "INFORMATION-TECHNOLOGY",
+   "job_id": "3885853800",
+   "title": "IT Support Specialist",
+   "skills": [
+    "Microsoft Office",
+    "Remote Support",
+    "Ticketing Systems",
+    "Active Directory",
+    "Firewalls",
+    "MFA",
+    "End User Support",
+    "IT Support",
+    "Help Desk"
+   ],
+   "zero_score_cvs": 18,
+   "mean_score_rel": 0.294,
+   "mean_score_other": 0.078,
+   "session": {
+    "p5": 1.0,
+    "p10": 0.75,
+    "ndcg10": 0.82,
+    "mrr": 1.0,
+    "auc": 0.92
+   },
+   "no_half": {
+    "p5": 1.0,
+    "p10": 0.75,
+    "ndcg10": 0.82,
+    "mrr": 1.0,
+    "auc": 0.918
+   },
+   "parsed_only": {
+    "p5": 0.81,
+    "p10": 0.45,
+    "ndcg10": 0.6,
+    "mrr": 1.0,
+    "auc": 0.632
+   },
+   "text_only": {
+    "p5": 1.0,
+    "p10": 0.76,
+    "ndcg10": 0.834,
+    "mrr": 1.0,
+    "auc": 0.923
+   }
+  },
+  {
+   "category": "SALES",
+   "job_id": "3884436765",
+   "title": "Sales Representative",
+   "skills": [
+    "Sales",
+    "Client relationships",
+    "Negotiation",
+    "Proposal presentation",
+    "Lead generation",
+    "Contract preparation"
+   ],
+   "zero_score_cvs": 8,
+   "mean_score_rel": 0.417,
+   "mean_score_other": 0.238,
+   "session": {
+    "p5": 0.49,
+    "p10": 0.355,
+    "ndcg10": 0.365,
+    "mrr": 0.5,
+    "auc": 0.804
+   },
+   "no_half": {
+    "p5": 0.48,
+    "p10": 0.33,
+    "ndcg10": 0.346,
+    "mrr": 0.5,
+    "auc": 0.782
+   },
+   "parsed_only": {
+    "p5": 0.4,
+    "p10": 0.62,
+    "ndcg10": 0.573,
+    "mrr": 0.75,
+    "auc": 0.841
+   },
+   "text_only": {
+    "p5": 0.31,
+    "p10": 0.335,
+    "ndcg10": 0.316,
+    "mrr": 0.46,
+    "auc": 0.806
+   }
+  },
+  {
+   "category": "SALES",
+   "job_id": "3884931298",
+   "title": "Sales Representative",
+   "skills": [
+    "Sales",
+    "Training",
+    "Commission-based",
+    "W-2 employment",
+    "Medical coverage",
+    "Dental coverage",
+    "Vision coverage",
+    "401K plan"
+   ],
+   "zero_score_cvs": 4,
+   "mean_score_rel": 0.212,
+   "mean_score_other": 0.15,
+   "session": {
+    "p5": 0.34,
+    "p10": 0.35,
+    "ndcg10": 0.343,
+    "mrr": 0.551,
+    "auc": 0.726
+   },
+   "no_half": {
+    "p5": 0.29,
+    "p10": 0.315,
+    "ndcg10": 0.301,
+    "mrr": 0.487,
+    "auc": 0.692
+   },
+   "parsed_only": {
+    "p5": 0.5,
+    "p10": 0.4,
+    "ndcg10": 0.414,
+    "mrr": 0.667,
+    "auc": 0.833
+   },
+   "text_only": {
+    "p5": 0.34,
+    "p10": 0.35,
+    "ndcg10": 0.343,
+    "mrr": 0.551,
+    "auc": 0.738
+   }
+  }
+ ]
+}

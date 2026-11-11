@@ -42,12 +42,15 @@ def _lines(items: Iterable[str]) -> str:
 _SCORE_TAIL = re.compile(r"\s*\(\d[.,]\d+\)\s*$")
 
 
-def explain_facts(cv: Dict, job: Dict, matched: Sequence, missing: Sequence[str]) -> Dict:
-    """matched: [(kỹ năng job, bằng chứng)] như explain.explain_job()['match_evidence']."""
+def explain_facts(cv: Dict, job: Dict, matched: Sequence, missing: Sequence[str], similar: Sequence = ()) -> Dict:
+    """matched: [(kỹ năng job, bằng chứng)] như explain.explain_job()['match_evidence']; similar: [(kỹ năng job, cụm của CV)]
+    như 'similar_skills' (chỉ gần nghĩa): tách khỏi "đã đáp ứng", nêu riêng."""
+    near = {s for s, _ in similar}
     return {"cv_title": cv.get("title") or "", "cv_years": cv.get("years_experience"),
             "cv_skills": list(cv.get("skills") or [])[:15],
             "job_title": job.get("title") or job.get("name") or "", "job_level": job.get("experience") or job.get("experience_level") or "",
-            "matched": [[s, _SCORE_TAIL.sub("", str(e))] for s, e in matched], "missing": list(missing)}
+            "matched": [[s, _SCORE_TAIL.sub("", str(e))] for s, e in matched if s not in near],
+            "similar": [list(x) for x in similar], "missing": list(missing)}
 
 
 def render_explain(f: Dict) -> str:
@@ -65,7 +68,7 @@ def career_facts(cv: Dict, advice: Dict, jobs: Sequence[Dict]) -> Dict:
     gaps = [{"skill": g["skill"], "n_jobs": g["n_jobs"], "of": len(jobs),
              "jobs": [str((jobs[i].get("title") or jobs[i].get("name") or "")) for i in g.get("jobs", []) if i < len(jobs)][:3]}
             for g in advice.get("skill_gaps") or []]
-    paths = [{"title": p["title"], "has": list(p.get("matched_skills") or [])[:6], "needs": list(p.get("missing_skills") or [])[:6]}
+    paths = [{"title": p["title"], "has": [s for s in p.get("matched_skills") or [] if s not in {x[0] for x in p.get("similar_skills") or []}][:6], "needs": list(p.get("missing_skills") or [])[:6]}
              for p in advice.get("paths") or []]
     return {"cv_title": cv.get("title") or "", "cv_years": cv.get("years_experience"),
             "cv_skills": list(cv.get("skills") or [])[:15], "current_level": advice.get("current_level") or "",
@@ -154,6 +157,8 @@ def template_explain(f: Dict) -> str:
     # không ghi "k/n": n sau khi lọc mục không phải kỹ năng khác số mục người đọc thấy trích từ JD (LLM-as-judge v2)
     parts = [f"Bạn đáp ứng {len(matched)} yêu cầu của vị trí {f['job_title']}"
              + (f", gồm {_lines(matched[:4])}." if matched else ".")]
+    if f.get("similar"):
+        parts.append("Gần giống, cần xem lại: " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in f["similar"][:3]) + ".")
     if f["missing"]:
         parts.append(f"Chưa thấy trong CV: {_lines(f['missing'][:4])}.")
     if f.get("cv_years") is not None and f.get("job_level"):

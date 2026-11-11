@@ -460,13 +460,16 @@ function renderResult(run, partial = false) {
       node.querySelector(".company").textContent = job.company || "";
       node.querySelector(".level").textContent = (job.experience_level || "")
         + (job.n_similar ? ` · +${job.n_similar} tin tương tự đã gộp` : "");
-      const met = job.matched_skills || [], missing = job.missing_skills || [], total = met.length + missing.length;
+      // similar_skills: [kỹ năng của tin, cụm của CV] máy chỉ thấy gần nghĩa, không thấy đúng chữ -> mức riêng, không tính là đã có
+      const near = new Map(job.similar_skills || []);
+      const met = (job.matched_skills || []).filter((s) => !near.has(s)), missing = job.missing_skills || [];
+      const total = met.length + near.size + missing.length;
       const strip = node.querySelector(".strip");
-      strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu`);
-      [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok], j) => {
+      strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu` + (near.size ? `, ${near.size} gần giống` : ""));
+      [...met.map((s) => [s, "met"]), ...[...near.keys()].map((s) => [s, "near"]), ...missing.map((s) => [s, ""])].forEach(([s, kind], j) => {
         const c = document.createElement("i");
-        c.className = ok ? "cell met" : "cell";
-        c.title = ok ? `Có: ${s}` : `Chưa thấy trong CV: ${s}`;
+        c.className = kind ? `cell ${kind}` : "cell";
+        c.title = kind === "met" ? `Có: ${s}` : kind === "near" ? `Gần giống: ${s} (CV ghi "${near.get(s)}")` : `Chưa thấy trong CV: ${s}`;
         c.style.setProperty("--i", j);
         c.style.setProperty("--j", i);
         strip.append(c);
@@ -484,6 +487,12 @@ function renderResult(run, partial = false) {
           w.textContent = why[s].replace("≈", "gần với").replace(/\((\d)\.(\d+)\)/, "(độ giống $1,$2)");
           li.append(w);
         }
+        return li;
+      }));
+      node.querySelector(".ev-near-col").hidden = !near.size;
+      node.querySelector(".ev-near").replaceChildren(...[...near].map(([s, like]) => {
+        const li = Object.assign(document.createElement("li"), { textContent: s });
+        li.append(Object.assign(document.createElement("span"), { className: "why", textContent: `CV ghi "${like}"` }));
         return li;
       }));
       node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Mọi yêu cầu đều đã thấy trong CV"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
@@ -532,15 +541,15 @@ function renderResult(run, partial = false) {
   $("results").focus();
 }
 
-function fitStrip(met, missing) {
+function fitStrip(met, missing, near = new Map()) {
   const strip = document.createElement("span");
   strip.className = "strip";
   strip.setAttribute("role", "img");
-  strip.setAttribute("aria-label", `Đã có ${met.length} trên ${met.length + missing.length} yêu cầu`);
-  [...met.map((s) => [s, true]), ...missing.map((s) => [s, false])].forEach(([s, ok]) => {
+  strip.setAttribute("aria-label", `Đã có ${met.length} trên ${met.length + near.size + missing.length} yêu cầu` + (near.size ? `, ${near.size} gần giống` : ""));
+  [...met.map((s) => [s, "met"]), ...[...near.keys()].map((s) => [s, "near"]), ...missing.map((s) => [s, ""])].forEach(([s, kind]) => {
     const c = document.createElement("i");
-    c.className = ok ? "cell met" : "cell";
-    c.title = ok ? `Có: ${s}` : `Chưa thấy trong CV: ${s}`;
+    c.className = kind ? `cell ${kind}` : "cell";
+    c.title = kind === "met" ? `Có: ${s}` : kind === "near" ? `Gần giống: ${s} (CV ghi "${near.get(s)}")` : `Chưa thấy trong CV: ${s}`;
     strip.append(c);
   });
   return strip;
@@ -749,13 +758,17 @@ function renderCareer(r) {
     org.textContent = [p.company, p.n_similar > 1 ? `${p.n_similar} tin cùng chức danh` : ""].filter(Boolean).join(" · ");
     const fit = document.createElement("div");
     fit.className = "fit";
-    const met = p.matched_skills || [], missing = p.missing_skills || [];
-    fit.append(fitStrip(met, missing), Object.assign(document.createElement("span"), {
-      className: "fit-text", textContent: met.length + missing.length ? `Đã có ${met.length}/${met.length + missing.length} yêu cầu` : "Chưa trích được yêu cầu" }));
+    const near = new Map(p.similar_skills || []);
+    const met = (p.matched_skills || []).filter((s) => !near.has(s)), missing = p.missing_skills || [];
+    const total = met.length + near.size + missing.length;
+    fit.append(fitStrip(met, missing, near), Object.assign(document.createElement("span"), {
+      className: "fit-text", textContent: total ? `Đã có ${met.length}/${total} yêu cầu` : "Chưa trích được yêu cầu" }));
     const lists = document.createElement("div");
     lists.className = "path-lists";
     if (met.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Đã có:</b> " }));
     if (met.length) lists.lastChild.append(met.join(", "));
+    if (near.size) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Gần giống, cần xem lại:</b> " }));
+    if (near.size) lists.lastChild.append([...near].map(([s, like]) => `${s} (CV ghi "${like}")`).join("; "));
     if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Chưa thấy trong CV:</b>" }));
     if (missing.length) lists.lastChild.append(missing.join(", "));
     row.append(title, org, fit, lists);

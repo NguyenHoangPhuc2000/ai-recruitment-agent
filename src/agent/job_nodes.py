@@ -360,7 +360,7 @@ def explain_jobs_node(state: AgentState) -> Dict:
         report.append({"id": j["job_id"], "name": j["title"], "company": j.get("company"),
                        "experience_level": j.get("experience"), "score": round(j.get("hybrid_score", 0.0), 4),
                        "rerank_score": round(j.get("rerank_score", 0.0), 4), "job_skills": r["job_skills"], "matched_skills": r["matched_skills"],
-                       "match_evidence": r["match_evidence"], "missing_skills": r["missing_skills"], "reason": reason,
+                       "match_evidence": r["match_evidence"], "similar_skills": r["similar_skills"], "missing_skills": r["missing_skills"], "reason": reason,
                        "n_similar": len(j.get("duplicates") or [])})
     n_fb = sum(r["method"] != "llm" for r in results)
     return {"final_ranking_report": report, "token_usage": tokens,

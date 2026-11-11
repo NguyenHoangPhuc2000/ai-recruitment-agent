@@ -199,7 +199,7 @@ def verify_explanations_node(state: AgentState) -> Dict:
         for r in report:
             x = redo.get(str(r["id"]))
             if x and x["job_skills"]:
-                r.update(job_skills=x["job_skills"], matched_skills=x["matched_skills"], match_evidence=x["match_evidence"],
+                r.update(job_skills=x["job_skills"], matched_skills=x["matched_skills"], match_evidence=x["match_evidence"], similar_skills=x["similar_skills"],
                          missing_skills=x["missing_skills"], reason=x["reason"])
                 fixed += 1
         decisions = decisions + [{"node": "explain_jobs", "action": "re_extract",
@@ -221,7 +221,7 @@ def verify_explanations_node(state: AgentState) -> Dict:
     cv = state.get("parsed_cv") or {}
     for r in report:
         j = jobs.get(str(r["id"])) or {"title": r.get("name"), "experience": r.get("experience_level")}
-        r["hr_facts"] = explain_facts(cv, j, r.get("match_evidence") or [], r.get("missing_skills") or [])
+        r["hr_facts"] = explain_facts(cv, j, r.get("match_evidence") or [], r.get("missing_skills") or [], r.get("similar_skills") or [])
     if dropped:
         decisions = decisions + [{"node": "explain_jobs", "action": "drop_ungrounded",
                                   "reason": f"bỏ {dropped} mục 'còn thiếu' không có căn cứ trong JD", "t": round(time.time(), 1)}]

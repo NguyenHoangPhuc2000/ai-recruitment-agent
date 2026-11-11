@@ -52,9 +52,16 @@ def direct_best(result: Dict[str, Any], question: str):
     if not jobs or not _BEST.search(question):
         return None
     j = jobs[0]
-    met, miss = j.get("matched_skills") or [], j.get("missing_skills") or []
-    return (f"Việc hợp nhất là {j.get('name')} - {j.get('company') or 'công ty chưa rõ'}: CV đáp ứng {len(met)}/{len(met) + len(miss)} "
-            f"yêu cầu kỹ năng. Đã có: {_skills(met, 8)}. Chưa thấy trong CV: {_skills(miss, 8)}.")
+    return f"Việc hợp nhất là {j.get('name')} - {j.get('company') or 'công ty chưa rõ'}: {_job_fit(j)}"
+
+
+def _job_fit(j: Dict[str, Any]) -> str:
+    """Ba mức như trang kết quả: mục chỉ gần nghĩa ('similar_skills') không tính là đã có."""
+    sim = j.get("similar_skills") or []
+    met, miss = [s for s in j.get("matched_skills") or [] if s not in {x[0] for x in sim}], j.get("missing_skills") or []
+    near = (" Gần giống, cần xem lại (không tính là đã có): " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in sim[:8]) + "." if sim else "")
+    return (f"CV đáp ứng {len(met)}/{len(met) + len(sim) + len(miss)} yêu cầu kỹ năng. Đã có: {_skills(met, 8)}.{near} "
+            f"Chưa thấy trong CV: {_skills(miss, 8)}.")
 
 
 def _skills(xs, n: int = 10) -> str:
@@ -74,9 +81,8 @@ def facts_text(result: Dict[str, Any]) -> str:
                  f"dấu hiệu thao túng: {', '.join(others) or 'không'}; mâu thuẫn: {'; '.join(flags) or 'không'}; "
                  f"trường thiếu / sai: {', '.join(integ.get('cv_issues') or []) or 'không'}.")
     for i, j in enumerate(result.get("jobs") or [], 1):
-        met, miss = j.get("matched_skills") or [], j.get("missing_skills") or []
         lines.append(f"Việc {i}: {j.get('name')} - {j.get('company') or 'công ty chưa rõ'} ({j.get('experience_level') or 'cấp chưa rõ'}). "
-                     f"CV đáp ứng {len(met)}/{len(met) + len(miss)} yêu cầu kỹ năng. Đã có: {_skills(met, 8)}. Chưa thấy trong CV: {_skills(miss, 8)}.")
+                     + _job_fit(j))
     return "\n".join(lines)
 
 

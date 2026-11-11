@@ -252,7 +252,9 @@ summary { cursor: pointer; }
 .evidence li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 10px; height: 10px; }
 .ev-met li::before { background: var(--pen); }
 .ev-missing li::before { border: 1.5px solid var(--ink); }
-.ev-met li .why { display: block; color: var(--ink-2); }
+.ev-met li .why, .ev-near li .why { display: block; color: var(--ink-2); }
+.ev-near-col { grid-column: 1 / -1; }
+.ev-near li::before { border: 1.5px solid var(--pen); background: linear-gradient(135deg, var(--pen) 50%, transparent 50%); }
 .reason { grid-column: 1 / -1; color: var(--ink-2); font-size: var(--step--1); max-width: 70ch; }
 
 /* Laptop 1280px: ô nhỏ lại để dải tới 11 yêu cầu vẫn nằm trên một hàng */

@@ -143,7 +143,7 @@ def next_paths(query: str, level: str, cv: Dict, cv_text: str, exclude_titles: L
         tokens.update(r["tokens"])
     paths = [{"title": j["title"], "level": level, "job_id": j["job_id"], "company": j.get("company"),
               "n_similar": counts[_base_title(j["title"])], "matched_skills": r["matched_skills"],
-              "missing_skills": r["missing_skills"]} for j, r in zip(picked, exp)]
+              "similar_skills": r["similar_skills"], "missing_skills": r["missing_skills"]} for j, r in zip(picked, exp)]
     # Tin chỉ trích được 1-2 yêu cầu ("Đã có 0/1") ít thông tin -> xếp sau, giữ thứ tự gần CV trong mỗi nhóm
     paths.sort(key=lambda p: len(p["matched_skills"]) + len(p["missing_skills"]) < MIN_REQS)
     return {"paths": paths[:MAX_PATHS], "tokens": dict(tokens)}

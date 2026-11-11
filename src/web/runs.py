@@ -85,7 +85,7 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
     jobs = []
     for r in state.get("final_ranking_report") or []:
         jobs.append({k: r.get(k) for k in ("id", "name", "company", "experience_level", "rerank_score", "score",
-                                           "matched_skills", "match_evidence", "missing_skills", "reason", "n_similar",
+                                           "matched_skills", "match_evidence", "similar_skills", "missing_skills", "reason", "n_similar",
                                            "hr_facts", "job_skills")})
     return {"cv": {k: cv.get(k) for k in ("name", "title", "years_experience", "education", "skills")},
             "cv_meta": state.get("cv_meta") or {},
@@ -355,7 +355,7 @@ def get_batch(batch_id: str) -> Optional[Dict[str, Any]]:
         res = run.get("result") or {}
         rows.append({"id": rid, "filename": run.get("filename"), "status": run["status"], "error": run.get("error"),
                      "error_code": run.get("error_code"), "seconds": run.get("seconds"), "cv": res.get("cv") or {},
-                     "jobs": [{"name": j["name"], "company": j.get("company"), "matched": len(j.get("matched_skills") or []),
+                     "jobs": [{"name": j["name"], "company": j.get("company"), "matched": len(j.get("matched_skills") or []) - len(j.get("similar_skills") or []),
                                "total": len(j.get("matched_skills") or []) + len(j.get("missing_skills") or [])}
                               for j in res.get("jobs") or []]})
     done = sum(r["status"] in ("done", "error") for r in rows)

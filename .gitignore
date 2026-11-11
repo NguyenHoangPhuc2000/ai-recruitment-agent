@@ -81,3 +81,6 @@ wheels*.zip
 
 # graphify chạy bên vault (CVmatching), không lưu trong repo
 graphify-out/
+
+# toàn văn 60 CV Resume.csv (eval_session_ranking tự sinh lại); Resume.csv cũng không nằm trong repo
+src/agent/Eval/results/session_ranking/cvs.jsonl
