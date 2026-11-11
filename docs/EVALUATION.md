@@ -180,17 +180,29 @@ Bảng chính (mục 2) dựa trên 20 CV có nhãn do thành viên nhóm gán. 
 
 ## 12. LLM lõi trước / sau lượng tử hoá (2026-11-11)
 
-`python -m agent.Eval.bench_quantization` (từ `src/`), kết quả `src/agent/Eval/results/quantization/`. Cùng một bản merge Qwen2.5-3B + QLoRA 4 nhiệm vụ, xuất ba mức: FP16, Q8_0, Q4_K_M (bản agent đang dùng). Đo qua Ollama trong Docker trên máy demo (RTX 3050 Laptop 4 GB VRAM, Docker 4,3 GB RAM), bằng đúng lời gọi của agent cho nhiệm vụ trích kỹ năng tin tuyển dụng (JSON mode, temperature 0, num_ctx 4096) trên 40 JD có nhãn gold; không tính lượt nạp model.
+`python -m agent.Eval.bench_quantization` (từ `src/`), kết quả `src/agent/Eval/results/quantization/`. Cùng một bản merge Qwen2.5-3B + QLoRA 4 nhiệm vụ, xuất ba mức: FP16, Q8_0, Q4_K_M (bản agent đang dùng). Đo qua Ollama trong Docker trên máy demo (RTX 3050 Laptop 4 GB VRAM, Docker 4,3 GB RAM), bằng đúng prompt và tham số của agent (JSON mode, temperature 0, num_ctx 4096) cho hai nhiệm vụ agent thật sự gọi LLM khi chạy: trích kỹ năng tin tuyển dụng (40 JD có nhãn gold) và đọc CV thành hồ sơ (12 CV tổng hợp có nhãn của `diverse_cv`, DOCX 1 cột, 12 nghề, 6 tiếng Anh + 6 tiếng Việt). Mỗi bản chạy 3 lượt trên cả hai bộ; không tính lượt nạp model. Giải thích từng job là câu mẫu từ code và tư vấn nghề mặc định cũng là câu mẫu (mục C của TODO), nên lượng tử hoá không ảnh hưởng hai phần đó.
 
-| Bản | File | Bộ nhớ khi nạp | Phần trên GPU | Nạp model | Sinh | ms/token | Một lời gọi TB / p95 | F1 exact | F1 soft |
-|---|---|---|---|---|---|---|---|---|---|
-| FP16 (chưa nén) | 6,18 GB | 7,5 GB | 3,4 GB (45%, 14/37 lớp) | 176 s | không đo được | | | | |
-| Q8_0 (8-bit) | 3,29 GB | 4,57 GB | 3,46 GB (76%) | 121 s | 6,3 token/s | 158 | 8,8 / 12,4 s | 0,354 | 0,564 |
-| **Q4_K_M (4-bit, đang dùng)** | 1,93 GB | 2,92 GB | 2,92 GB (100%) | 20 s | 45,4 token/s | 22 | 1,3 / 1,8 s | 0,346 | 0,550 |
+**Bộ nhớ**
+
+| Bản | File | Bộ nhớ khi nạp | Phần trên GPU | Đỉnh VRAM khi sinh (tăng so với trước khi nạp) | Nạp model |
+|---|---|---|---|---|---|
+| FP16 (chưa nén) | 6,18 GB | 7,5 GB | 3,4 GB (45%, 14/37 lớp) | không đo được | 176 s |
+| Q8_0 (8-bit) | 3,29 GB | 4,57 GB | 3,46 GB (76%) | 3.004 MB | 96 s |
+| **Q4_K_M (4-bit, đang dùng)** | 1,93 GB | 2,92 GB | 2,92 GB (100%) | 2.399 MB | 24 s |
+
+**Tốc độ và độ chính xác**
+
+| Nhiệm vụ | Bản | Sinh | ms/token (min–max 3 lượt) | Một lời gọi TB / p95 | Độ chính xác |
+|---|---|---|---|---|---|
+| Trích kỹ năng JD (40 JD) | Q8_0 | 5,6 token/s | 180 (146–225) | 9,9 / 15,3 s | F1 exact 0,354, F1 soft 0,564 |
+| | **Q4_K_M** | 40,6 token/s | 24,6 (23,9–25,5) | 1,4 / 1,9 s | F1 exact 0,346, F1 soft 0,550 |
+| Đọc CV (12 CV) | Q8_0 | 5,0 token/s | 200 (152–276) | 26,4 / 40,9 s | tên 12/12, chức danh 12/12, số năm 12/12, recall kỹ năng 0,981 |
+| | **Q4_K_M** | 44,7 token/s | 22,4 (22,2–22,6) | 2,8 / 3,4 s | tên 12/12, chức danh 11/12, số năm 12/12, recall kỹ năng 0,870 |
 
 - **FP16 quá sức máy demo:** cần 7,5 GB khi nạp, máy có 4,3 GB RAM cho Docker và 4 GB VRAM. Nạp xong sau 176 s nhưng lời gọi thử đầu tiên (vài token) chưa trả sau hơn 1 phút thì dừng. Vì vậy mốc "trước" trong so sánh là Q8_0.
-- **Q8_0 → Q4_K_M:** file nhỏ hơn 41%, bộ nhớ khi nạp giảm 36%, sinh nhanh hơn 7,2 lần (158 → 22 ms/token), một lời gọi 8,8 → 1,3 s.
-- **Chênh tốc độ chủ yếu do vừa hay không vừa GPU,** không phải do bản thân phép lượng tử hoá: Q8_0 chỉ đưa được 76% lên GPU, phần còn lại chạy CPU; Q4_K_M nằm trọn trên GPU. Trên GPU đủ VRAM cho cả hai, chênh lệch sẽ nhỏ hơn nhiều. Đây là lý do chọn Q4_K_M cho máy 4 GB.
-- **Độ chính xác:** F1 soft 0,564 → 0,550 (−0,013), F1 exact 0,354 → 0,346. Khoảng tin cậy 95% của F1 soft trên 40 JD này rộng cỡ ±0,05 (`results/job_skills/job_skills.md`), nên chênh lệch nằm trong nhiễu: không thấy mất độ chính xác đo được, và cũng không kết luận được bản nào tốt hơn.
-- Giới hạn: một nhiệm vụ trong bốn (chưa đo đọc CV, giải thích, tư vấn), 40 JD, mỗi bản một lượt, một máy; nhãn gold do LLM (Claude) gán; "VRAM" là số Ollama báo, không đo đỉnh khi sinh.
-
+- **Q8_0 → Q4_K_M:** file nhỏ hơn 41%, bộ nhớ khi nạp giảm 36%, đỉnh VRAM giảm 605 MB (3.004 → 2.399 MB), sinh nhanh hơn 7,3 lần (trích kỹ năng JD) và 8,9 lần (đọc CV); một lượt đọc CV 26,4 → 2,8 s.
+- **Chênh tốc độ chủ yếu do vừa hay không vừa GPU,** không phải do bản thân phép lượng tử hoá: Q8_0 chỉ đưa được 76% lên GPU, phần còn lại chạy CPU; Q4_K_M nằm trọn trên GPU. Trên GPU đủ VRAM cho cả hai, chênh lệch sẽ nhỏ hơn nhiều. Đây là lý do chọn Q4_K_M cho máy 4 GB. Q8_0 còn dao động mạnh giữa các lượt (146–276 ms/token), Q4_K_M gần như không (22–26).
+- **Trích kỹ năng JD: không thấy mất độ chính xác.** F1 soft 0,564 → 0,550 (−0,013). Khoảng tin cậy 95% của F1 soft trên 40 JD này rộng cỡ ±0,05 (`results/job_skills/job_skills.md`), nên chênh lệch nằm trong nhiễu.
+- **Đọc CV: Q4_K_M kém hơn ở 2 trong 6 CV tiếng Việt,** 10 CV còn lại (cả 6 CV tiếng Anh) hai bản cho cùng điểm. CV đầu bếp: Q4_K_M trả kỹ năng bằng tiếng Anh ("Culinary", "Kitchen Management"...) và để trống chức danh, nên bước lọc căn cứ (`ground_fields`) bỏ hết, recall 0/8; Q8_0 chép đúng 8/8 bằng tiếng Việt. CV nhân sự: Q4_K_M bỏ sót hai kỹ năng và thêm "Viết báo cáo" (bị bước lọc căn cứ loại), recall 0,44 so với 0,78. Kết quả lặp lại y hệt qua cả 3 lượt (temperature 0), nhưng chỉ có 12 CV: một CV là 8 điểm phần trăm, chưa đủ để nói Q4_K_M kém hơn nói chung. Trên 48 CV tiếng Việt của mục 7, Q4_K_M đạt recall kỹ năng 0,95.
+- Cả hai bản trả lời giống hệt nhau giữa 3 lượt (0/40 JD và 0/12 CV đổi), nên 3 lượt chỉ cho biết độ dao động của tốc độ, không phải của độ chính xác.
+- Giới hạn: một máy; nhãn gold JD do LLM (Claude) gán; CV là CV tổng hợp dựng bằng mẫu, sạch hơn CV thật; không đo ô chat (không có bộ nhãn); đỉnh VRAM là mức của cả GPU theo `nvidia-smi` trừ mức trước khi nạp, lấy mẫu mỗi 0,5 s.
