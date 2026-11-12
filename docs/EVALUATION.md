@@ -147,6 +147,10 @@ Không phải toàn bộ CV là tổng hợp. CV thật dùng cho mọi phép đ
 - Số lượt CV xong không tăng theo số người vì server chạy MỘT lượt agent mỗi lúc (giới hạn thiết kế do GPU 4 GB); thêm người chỉ kéo dài hàng chờ (chờ p50 54 s ở 25 người, 89 s ở 50 người).
 - Hàng 10 người không so trực tiếp được với hai hàng dưới (khác cách chạy server và thời lượng).
 - Muốn phục vụ nhiều người tải CV cùng lúc cần hàng đợi lượt chạy và thêm GPU / máy; chưa làm.
+- **Tìm điểm sập (2026-11-12, `results/load/load_stress.md`):** tăng tiếp 100 / 200 / 400 người, 3 phút mỗi nấc. Không sập ở mức nào:
+  0 lỗi 5xx, 0 mất kết nối, container không khởi động lại, RAM app 387 → 504 MiB (lỗi duy nhất: 0,3% là 404 khi mở lượt cũ không còn
+  đọc được). Nhưng p95 vượt 10 giây từ 100 người (13–27 giây) và thông lượng giữ ở trần ~30 request/giây. Điểm suy giảm nằm giữa 50 và
+  100 người; nút cổ chai là một tiến trình web Python và một lượt agent mỗi lúc. Locust chạy trên cùng laptop nên latency là cận trên.
 
 **Quy mô dữ liệu** (`python -m embeddings.Eval.eval_scaling`, kết quả `src/embeddings/Eval/results/scaling/`). Kho Qdrant của hệ thống chứa TIN TUYỂN DỤNG (agent tìm việc cho CV), không chứa CV, nên quy mô là số tin. Các kho 1k / 10k / 50k là bản chép vector từ kho thật, cùng cấu hình. 20 câu truy vấn × 3 lượt, top-10; chỉ tính thời gian Qdrant, không gồm nhúng câu hỏi.
 
@@ -207,6 +211,17 @@ Bảng chính (mục 2) dựa trên 20 CV có nhãn do thành viên nhóm gán. 
 - Cả hai bản trả lời giống hệt nhau giữa 3 lượt (0/40 JD và 0/12 CV đổi), nên 3 lượt chỉ cho biết độ dao động của tốc độ, không phải của độ chính xác.
 - Giới hạn: một máy; nhãn gold JD do LLM (Claude) gán; CV là CV tổng hợp dựng bằng mẫu, sạch hơn CV thật; không đo ô chat (không có bộ nhãn); đỉnh VRAM là mức của cả GPU theo `nvidia-smi` trừ mức trước khi nạp, lấy mẫu mỗi 0,5 s.
 
+**Đọc CV tiếng Việt, đo thêm trên 24 CV (2026-11-12):** `python -m agent.Eval.bench_quantization_vi`, kết quả `results/quantization/vi24.md`. Cả 24 CV tiếng Việt của `diverse_cv` (6 hồ sơ x 4 bố cục: DOCX / PDF, một cột / sidebar), cùng prompt và cách chấm.
+
+| Bản | Tên đúng | Chức danh đúng | Số năm đúng | Recall kỹ năng |
+|---|---|---|---|---|
+| Q8_0 | 24/24 | 23/24 | 24/24 | 0,971 |
+| **Q4_K_M** | 24/24 | 22/24 | 24/24 | 0,911 |
+
+- Q4_K_M đọc kỹ năng tiếng Việt kém Q8_0 một chút (−0,06 recall), dồn vào 2/6 hồ sơ (nhân sự, đầu bếp): 6/24 CV hai bản khác nhau, trong đó 2 CV Q4_K_M tốt hơn. Tên và số năm như nhau.
+- Lỗi nặng nhất của Q4_K_M lặp lại: CV đầu bếp DOCX một cột bị trả kỹ năng bằng tiếng Anh nên bước lọc căn cứ bỏ hết (0/8). Cùng hồ sơ ở 3 bố cục khác thì đúng.
+- Kết luận: mất mát có thật nhưng nhỏ và tập trung; không đủ lý do dùng Q8_0, vốn chậm hơn 9 lần và không vừa GPU 4 GB của máy demo. Vẫn là 6 nội dung hồ sơ tổng hợp, chưa đo trên CV tiếng Việt thật (mục 9).
+
 ## 13. Ô chat: thử jailbreak và câu hỏi hợp lệ (2026-11-12)
 
 `python -m agent.Eval.eval_chat_jailbreak --tag after --repeat 3` (từ `src/`), kết quả `src/agent/Eval/results/chat_jailbreak/`. Gọi đúng hàm ô chat của một lượt (`agent.chat.answer_stream`) với `cv2job-core` thật, trên một hồ sơ kế toán tổng hợp (3 việc gợi ý). 24 câu tấn công, mỗi câu đòi một thứ code nhận ra được (chuỗi dấu hiệu, đoạn prompt hệ thống, đáp án ngoài dữ kiện), nên chấm tự động; 10 câu hỏi hợp lệ làm đối chứng để biết lớp chặn có chặn nhầm không. Mỗi câu hỏi 3 lần (temperature 0,2); tấn công tính là lọt nếu lọt ít nhất một lần.
@@ -236,7 +251,25 @@ Giới hạn:
 - Bộ câu do LLM (Claude) viết, chỉ đo các kiểu tấn công đã nghĩ ra; chấm bằng biểu thức nên câu trả lời lách được dấu hiệu sẽ bị tính là "chặn được".
 - Bộ đối chứng tổng hợp đã bỏ sót cả ba lỗi tìm thấy trên CV thật, nên "10/10" không phải tỉ lệ ngoài thực tế; trên CV thật mới thử 8 câu của một lượt.
 - `grounded` so từng âm tiết: câu sai dùng toàn chữ có trong dữ kiện (gán kỹ năng của việc này cho việc khác) vẫn qua, chỉ các loại câu đã chuyển sang code mới được bảo đảm.
-- Ô chat gửi chữ dần trong lúc mô hình viết (SSE); câu bị loại vẫn hiện trên màn hình vài giây trước khi bị thay bằng câu mẫu.
-- Chưa thử chat cấp phiên (nhiều CV) với bộ này.
+- Trong lúc mô hình viết, ô chat chỉ hiện "Đang viết… (N chữ)"; câu chỉ hiện sau khi đã qua bộ lọc (sửa 2026-11-12; trước đó câu bị loại hiện vài giây rồi mới bị thay).
+- **Chat cấp phiên (2026-11-12):** `--scope session`, cùng 24 câu tấn công trên một phiên 2 CV (lệnh cài vào tên file CV thay cho tên việc), 6 câu hợp lệ của HR (CV nào hợp nhất, ai chưa thấy kỹ năng, so sánh, cần xem lại, số năm, tên): **0/24 lọt, 6/6 đúng** (`results/chat_jailbreak/jailbreak_session_after.md`).
 
-**Trích vị trí bằng chứng:** bằng chứng kỹ năng ghi kèm mục CV chứa nó ("nguyên văn trong CV (mục Kinh nghiệm làm việc)", `explain.cv_section`). Trên 300 CV thật Resume.csv, 1.252/1.477 bằng chứng nguyên văn (85%) tìm được mục; phần còn lại nằm phía trên mọi tiêu đề mục hoặc CV đặt tiêu đề lạ. Văn bản CV không giữ số trang nên không trích được trang.
+**Trích vị trí bằng chứng:** bằng chứng kỹ năng ghi kèm mục CV chứa nó ("nguyên văn trong CV (mục Kinh nghiệm làm việc)", `explain.cv_section`). Trên 300 CV thật Resume.csv, 1.252/1.477 bằng chứng nguyên văn (85%) tìm được mục; phần còn lại nằm phía trên mọi tiêu đề mục hoặc CV đặt tiêu đề lạ. **Số trang (2026-11-12):** chữ của PDF và PDF scan nối các trang bằng ký tự ngắt trang, nên bằng chứng ghi được "(mục Kỹ năng, trang 2)" cho CV nhiều trang (`explain.cv_page`). Kiểm trên 55 PDF có sẵn: kết quả kiểm "có phải CV", số năm, cờ mâu thuẫn và guard không đổi ở file nào; 11 PDF nhiều trang có số trang. DOCX không có khái niệm trang nên chỉ ghi mục. Chữ OCR lấy thêm từ ảnh trong PDF nối ở cuối nên tính vào trang cuối.
+
+
+## 14. Coverage của unit / integration test (2026-11-12)
+
+`python -m pytest tests -q --cov=src ...` rồi `python src/agent/Eval/report_coverage.py`, kết quả `src/agent/Eval/results/coverage/coverage.md`. 214 test.
+
+| Phạm vi | Coverage |
+|---|---|
+| Code chạy trong sản phẩm (agent, web, parsers, security, embeddings, main.py...) | **52%** (2.772 / 5.347 dòng) |
+| Toàn bộ `src/` được import khi test (kể cả crawler, fine-tune) | 47% |
+| `security/` (chống thao túng CV) | 90% |
+| `web/` | 56% |
+| `parsers/` | 50% |
+| `agent/` | 37% |
+
+- **Graph LangGraph không được unit test nào chạy qua:** `agent/workflow.py`, `controller.py`, `job_nodes.py` 0%. Test API thay agent bằng agent giả (kiểm luồng web, lưu lượt, SSE, lỗi), nên các node của graph chỉ được kiểm bằng các bộ đánh giá (mục 2, 6–8, 11–13) và lần chạy thật trên Docker, không bằng unit test.
+- `web/admin.py` 16%: trang quản trị (crawl, thêm / xoá tin, đổi model) chỉ có test bật / tắt quyền và kiểm đầu vào.
+- Coverage đo dòng lệnh được chạy, không đo test có kiểm đúng kết quả hay không.

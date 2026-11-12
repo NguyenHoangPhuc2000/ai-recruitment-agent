@@ -342,7 +342,7 @@ def extract_pdf(path: str, cfg: GuardConfig) -> Tuple[str, str, List[Dict[str, A
     rendered.close()
 
     ratio = hidden_chars / total_chars if total_chars else 0.0
-    return "\n".join(visible_pages), "\n".join(hidden_parts), findings, ratio
+    return "\f\n".join(visible_pages), "\n".join(hidden_parts), findings, ratio  # \f: ranh giới trang (explain.cv_page)
 
 
 _WHITE_THEMES = {"BACKGROUND_1", "LIGHT_1"}

@@ -161,6 +161,7 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: cv2job_prometheus
+    restart: unless-stopped        # Docker khởi động lại thì tự bật lại (2026-11-12: tắt 44 phút không ai biết)
     profiles: ["monitoring"]
     ports:
       - "9090:9090"
@@ -170,6 +171,7 @@ services:
   grafana:
     image: grafana/grafana:11.3.0
     container_name: cv2job_grafana
+    restart: unless-stopped        # Docker khởi động lại thì tự bật lại (2026-11-12: tắt 44 phút không ai biết)
     profiles: ["monitoring"]
     ports:
       - "3000:3000"

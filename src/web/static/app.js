@@ -656,7 +656,7 @@ async function askChat(q) {
   const bot = turn("bot wait", "Trợ lý", "Đang đọc dữ kiện…"), text = bot.querySelector(".turn-text");
   let res = null;
   try {
-    res = await streamLLM(`/api/runs/${chatRun}/chat`, (t) => { bot.classList.remove("wait"); text.textContent = t; },
+    res = await streamLLM(`/api/runs/${chatRun}/chat`, (t) => { bot.classList.remove("wait"); text.textContent = `Đang viết… (${t.split(/\s+/).length} chữ)`;  /* câu chỉ hiện sau khi đã qua bộ lọc */ },
                           { question: q, history: chatHist.slice(-12) });
   } catch (e) { res = null; }
   bot.classList.remove("wait");

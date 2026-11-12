@@ -152,3 +152,12 @@ def test_cv_section_cites_heading_above_evidence():
     assert cv_section("Python", cv) is None
     # Resume.csv: tiêu đề mục tách bằng >= 3 dấu cách, không xuống dòng
     assert cv_section("QuickBooks", "ACCOUNTANT   Summary   Detail oriented   Skills   QuickBooks, Excel") == "Skills"
+
+
+def test_evidence_cites_page_for_multi_page_pdf_text():
+    from agent.explain import _at, cv_page
+
+    cv = "An\nKinh nghiệm\nKế toán tổng hợp\f\nKỹ năng\nExcel, SAP"
+    assert cv_page("SAP", cv) == 2 and cv_page("Kế toán tổng hợp", cv) == 1
+    assert _at("SAP", cv) == " (mục Kỹ năng, trang 2)"
+    assert cv_page("SAP", cv.replace("\f", "")) is None  # CV một trang / DOCX: không ghi trang

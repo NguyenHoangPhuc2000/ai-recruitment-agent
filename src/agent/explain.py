@@ -245,8 +245,21 @@ def cv_section(phrase: str, cv_text: str) -> Optional[str]:
     return None
 
 
+def cv_page(phrase: str, cv_text: str) -> Optional[int]:
+    """Trang (1, 2, ...) chứa lần xuất hiện đầu của `phrase` khi text có ranh giới trang "\f" (PDF nhiều trang); None nếu
+    CV một trang / DOCX / không thấy. shortcut: chữ OCR thêm từ ảnh trong PDF (_ocr_missing) nối ở cuối nên tính vào trang
+    cuối; cần ghi trang theo từng vùng ảnh nếu muốn đúng hẳn."""
+    words = _WORD.findall(phrase or "")
+    if "\f" not in (cv_text or "") or not words:
+        return None
+    m = re.search(r"(?<!\w)" + r"\W+".join(map(re.escape, words)) + r"(?!\w)", cv_text, re.I)
+    return cv_text.count("\f", 0, m.start()) + 1 if m else None
+
+
 def _at(phrase: str, cv_text: str) -> str:
-    return f" (mục {sec})" if (sec := cv_section(phrase, cv_text)) else ""
+    where = [f"mục {sec}"] if (sec := cv_section(phrase, cv_text)) else []
+    where += [f"trang {pg}"] if (pg := cv_page(phrase, cv_text)) else []
+    return f" ({', '.join(where)})" if where else ""
 
 
 def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:

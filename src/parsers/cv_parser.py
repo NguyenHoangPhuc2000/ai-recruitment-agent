@@ -85,7 +85,7 @@ def ocr_pages(path: Path, max_pages: int = 3, dpi: int = 150) -> str:
         pages = [pdf[i].render(scale=dpi / 72).to_pil().convert("RGB") for i in range(min(len(pdf), max_pages))]
     finally:
         pdf.close()
-    return "\n\n".join(_ocr_engine().text(p) for p in pages)
+    return "\f\n".join(_ocr_engine().text(p) for p in pages)  # \f: ranh giới trang (explain.cv_page)
 
 
 def _garbled(text: str) -> bool:

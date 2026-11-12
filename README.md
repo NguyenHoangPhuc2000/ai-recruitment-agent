@@ -115,11 +115,14 @@ export OLLAMA_URL=http://localhost:11435/api/generate RETRIEVAL_URL=http://local
 | Đọc CV theo nhóm, 150 CV (7) | `python -m parsers.Eval.bench_cv_groups` | `parsers/Eval/results/cv_groups/` | ~30 phút |
 | Xếp hạng CV theo JD, 12 JD x 60 CV (8) | `python -m agent.Eval.eval_session_ranking` | `agent/Eval/results/session_ranking/` | ~20 phút |
 | Tải 25 / 50 người (10) | `locust -f tests/load/locustfile.py --host http://127.0.0.1:8000 --headless -u 25 -r 5 -t 6m --html u25.html` (từ gốc repo) | `agent/Eval/results/load/` | 6 phút / lần |
+| Tìm điểm sập 100 / 200 / 400 người (10) | như trên với `-u 100 -r 20 -t 3m` (rồi 200, 400) | `agent/Eval/results/load/load_stress.md` | 3 phút / nấc |
 | Quy mô kho tin 1k–69k (10) | `python -m embeddings.Eval.eval_scaling` | `embeddings/Eval/results/scaling/` | ~10 phút |
 | 19 CV mới, nhãn LLM (11) | `python -m agent.Eval.new20_llm_labels score` | `agent/Eval/results/labeling_cv2job/new20_llm/` | ~2 phút (nhãn có sẵn) |
 | LLM trước / sau lượng tử hoá (12) | `python -m agent.Eval.bench_quantization` (cần model `cv2job-core-q8` trong Ollama) | `agent/Eval/results/quantization/` | ~45 phút |
+| Đọc CV tiếng Việt Q8 / Q4, 24 CV (12) | `python -m agent.Eval.bench_quantization_vi` | `agent/Eval/results/quantization/vi24.md` | ~15 phút |
 | Jailbreak ô chat (13) | `python -m agent.Eval.eval_chat_jailbreak --tag after --repeat 3` | `agent/Eval/results/chat_jailbreak/` | ~10 phút |
-| Unit / integration test, coverage | `python -m pytest tests -q --cov=src --cov-report=json:src/agent/Eval/results/coverage/coverage.json` rồi `python src/agent/Eval/report_coverage.py` (từ gốc repo) | `agent/Eval/results/coverage/` | ~40 giây |
+| Jailbreak chat cấp phiên (13) | `python -m agent.Eval.eval_chat_jailbreak --scope session --tag after --repeat 3` | `agent/Eval/results/chat_jailbreak/` | ~8 phút |
+| Unit / integration test, coverage (14) | `python -m pytest tests -q --cov=src --cov-report=json:src/agent/Eval/results/coverage/coverage.json` rồi `python src/agent/Eval/report_coverage.py` (từ gốc repo) | `agent/Eval/results/coverage/` | ~40 giây |
 
 Kết quả có dùng LLM chạy temperature 0 (riêng ô chat 0,2): chạy lại trên cùng model cho cùng câu trả lời, nhưng thời
 gian (ms/token, p95) phụ thuộc máy và việc khác đang chạy. Nhãn của mục 11 và gold kỹ năng JD là LLM-as-judge (Claude),
