@@ -28,6 +28,7 @@
 \usepackage{setspace}
 \usepackage{parskip}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 \usepackage{fvextra}
@@ -733,7 +734,35 @@ Full re-embedding time & $\approx$ 79 min on RTX 3050 ($\approx$ 69 ms/job, dens
 
 \subsection{Ranking features}
 
-The reranker combines three per-job features: the hybrid retrieval score; \emph{skill coverage}, the share of the job's required skills (extracted by the core LLM and cached) that match the CV by BGE-M3 similarity of skill phrases; and \emph{seniority match} between the CV level and the job level. The CV query is the raw CV text (first 2{,}000 characters), which outperformed queries rebuilt from parsed fields.
+\subsubsection{Hybrid retrieval}
+
+The query $q$ is the raw CV text, first 2{,}000 characters; it outperformed queries rebuilt from the parsed fields (title, skills, education). One BGE-M3 forward pass returns a dense vector $\mathbf{e}(q) \in \mathbb{R}^{1024}$ and a sparse vector $\mathbf{s}(q)$ of learned lexical weights, one weight per token of the query. Every job $j$ is stored with the same two vectors computed from its text. Each branch retrieves a pool of $P = \max(100, k)$ jobs from Qdrant: the dense branch by cosine similarity on the HNSW index ($m = 16$, $ef = 128$, int8 scalar quantisation), the sparse branch by the dot product of sparse vectors. Results are grouped by job identifier, so a job appears once per branch.
+
+Scores of the two branches are not on the same scale, so each is min--max normalised over its own pool $\mathcal{P}_b$:
+\begin{equation}
+\hat{d}(j) = \frac{d(j) - \min_{\mathcal{P}_d} d}{\max_{\mathcal{P}_d} d - \min_{\mathcal{P}_d} d}, \qquad
+\hat{s}(j) = \frac{s(j) - \min_{\mathcal{P}_s} s}{\max_{\mathcal{P}_s} s - \min_{\mathcal{P}_s} s},
+\end{equation}
+with $\hat{d}(j) = 0$ or $\hat{s}(j) = 0$ when $j$ is absent from that branch's pool. The hybrid score is
+\begin{equation}
+h(j) = w\,\hat{d}(j) + (1 - w)\,\hat{s}(j), \qquad w = 0.9,
+\end{equation}
+and the ten jobs with the highest $h$ go to reranking. The weight was chosen by sweeping $w \in \{1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.3, 0\}$ on the fit labels: P@5 stays at 0.83 from $w = 1$ down to $0.7$, falls to 0.79 at $0.6$ and to 0.61 at $0.5$. The value 0.9 lies in the flat region, away from the drop. Reciprocal Rank Fusion \cite{cormack2009rrf} is kept in the code for comparison but is not used. User filters (market, language, seniority, posting age, employment type, work mode, education, salary) are applied inside both Qdrant queries as payload filters, so filtered-out jobs never enter the pool.
+
+\subsubsection{Multi-factor reranking}
+
+For the ten candidates of one CV, three features are computed per job $j$:
+\begin{itemize}[nosep]
+    \item \textbf{Retrieval rank} $r_j$: the position in the hybrid list, coded $n$ for the first job down to 1 for the last, so that a higher value is better.
+    \item \textbf{Skill coverage} $c_j = |M_j| / |R_j|$, where $R_j$ is the set of at most 12 required skills that the core LLM extracts from the job description (cached per job), and $M_j \subseteq R_j$ are the skills that pass test 1 or test 2 of Section~\ref{sec:method-explain} against the CV.
+    \item \textbf{Seniority fit} $e_j = \max\bigl(0,\, 1 - 0.2\,\delta(y, L_j)\bigr)$, where $y$ is the CV's years of experience and $\delta$ is the distance in years from $y$ to the plausible range of the job's level $L_j$ (Internship 0--1, Entry 0--2, Associate 1--5, Mid-Senior 3--15, Director 8--40, Executive 10--40); $e_j = 0.5$ when either value is unknown.
+\end{itemize}
+Each feature is standardised within the CV's list, $z(x)_j = (x_j - \bar{x}) / \sigma_x$, so that features with different ranges contribute comparably, and the final score is
+\begin{equation}
+\text{score}(j) = w_r\,z(r)_j + w_c\,z(c)_j + w_e\,z(e)_j .
+\end{equation}
+
+\textbf{Weight selection.} The weights were chosen by leave-one-CV-out cross-validation on the 20 labelled CVs. With $w_r = 1$ fixed, the grid is $w_c \in \{0, 0.25, 0.5, 1, 2\}$ and $w_e \in \{0, 0.25, 0.5, 1\}$ (20 combinations). For each held-out CV, the combination with the highest mean nDCG@5 (relevance = label $\geq 1$) on the other 19 CVs is applied to the held-out CV, whose score is recorded. All 20 folds selected $(w_r, w_c, w_e) = (1, 2, 0)$, which is the deployed configuration. Seniority fit is therefore computed and stored but carries no weight: on these labels it added nothing once skill coverage was present. Duplicate postings returned in the top-5 are merged before display.
 
 \subsection{Skill evidence and explanation}\label{sec:method-explain}
 
@@ -754,6 +783,26 @@ A hiring session holds one job description and the CVs submitted to it. The core
 \text{score}(\text{CV}) = \frac{|\text{found}| + 0.5\,|\text{similar}|}{|\text{skills of the JD}|}.
 \end{equation}
 Similar items count half because they are less certain than found items (Section~\ref{sec:res-skillmatch}). CVs are ordered by this score; years of experience and inconsistency flags are displayed but not scored. CV text is kept in memory only, not written to disk, so a session edited after a server restart falls back to the parsed profile and marks the affected rows.
+
+\section{CV Reading Pipeline}\label{sec:method-cvread}
+
+CV reading turns an uploaded file into a validated profile. Only one step uses the LLM; the others are rules whose behaviour can be stated exactly.
+
+\textbf{Text extraction.} A DOCX file is read from its document XML. A PDF's text layer is accepted when it holds at least 200 characters and at most 5\% of them are glyphs without a Unicode mapping (\texttt{(cid:n)} codes or private-use characters); otherwise the first three pages are rendered at 150 dpi and passed to OCR. When an accepted text layer coexists with images (a photograph, a sidebar rendered as an image), each image region covering at least 8\% of a page with at most 20 characters of text layer on it is also passed to OCR, and the recognised lines that are not already in the text are appended. Images are passed to OCR directly. OCR uses RapidOCR for detection and recognition. Text columns are separated before lines are joined, so that the lines of a two-column CV are not interleaved. When a page contains at least two distinct letters specific to Vietnamese, every detected line is recognised again with EasyOCR's Vietnamese model, keeping RapidOCR's boxes, because the general recogniser drops diacritics. Pasted text is used as it is. In every case \texttt{cv\_guard} then keeps only the text a reader can see.
+
+\textbf{LLM extraction.} The visible text, cut at 6{,}000 characters and wrapped as untrusted data, is sent to the core LLM in JSON mode with the prompt of Appendix~\ref{app:prompts}. The answer is normalised and validated against a Pydantic schema; a field that fails validation is emptied and reported, not repaired by guessing.
+
+\textbf{Grounding.} The LLM's title, education and skills must occur in the CV text: either verbatim after case and diacritic folding, or with a fuzzy match score of at least 90/100 to tolerate OCR errors. A title that does not occur is cleared; an education value that does not occur is replaced by the degree line found in the text, or cleared if there is none; skills that do not occur are dropped. Every change is recorded with the LLM's original value. This rule exists because the fine-tuned model returned the example degree of its own prompt (``Bachelor of Science in Nursing'') for 8 two-column CVs that listed an MBA or an associate degree. A name the LLM returned without Vietnamese diacritics is replaced by the phrase of the CV that matches it after folding (Section~\ref{sec:res-cvgroups}).
+
+\textbf{Years of experience} are computed by code in this order: (1) an explicit statement such as ``8+ years of professional experience'' or its Vietnamese equivalent, accepted if between 1 and 50; (2) otherwise, the employment date ranges are parsed, overlapping ranges are merged so that parallel jobs are not counted twice, and their total length is used; (3) only if neither exists, the LLM's value. The LLM is last because it tended to add up every date in the CV, including education (a CV stating ``2 years'' was read as 25).
+
+\section{Agent Control Flow}\label{sec:method-agent}
+
+The LangGraph agent (Figure~\ref{fig:flow}) has two decision points besides the main path.
+
+\textbf{After parsing.} If the LLM call failed and the rule-based fallback was used, or the profile has no title and no skills, the CV is parsed once more; when the PDF text layer was nearly empty, the second attempt forces OCR. After at most one retry the profile goes to review, where the user can correct it. The graph pauses at review and resumes from a checkpoint when the user confirms, so no GPU work is held while the user reads.
+
+\textbf{After retrieval.} The retrieval node reports \emph{ok}, \emph{weak} (the best job's dense cosine is below 0.60), \emph{empty} or \emph{error}. A database error is retried with the same query; a weak or empty result is retried once with a query rebuilt from the confirmed profile (title, skills, education). After at most three attempts the agent continues with what it has and records the reason, so a run always ends with a result or an explanation.
 
 \section{Input Validation and Guardrails}\label{sec:method-guard}
 
@@ -804,6 +853,17 @@ Seed & Bootstrap CI: seed 42, 5{,}000 resamples, paired by CV \\
 
 The core LLM \texttt{cv2job-core} is Qwen2.5-3B-Instruct fine-tuned with QLoRA on four tasks (CV parsing, job-skill extraction, explanation, career advice): 1 epoch, learning rate $2\times10^{-4}$, rank $r = 16$, maximum length 1{,}280 tokens, on a Colab T4 GPU. Job-skill and HR-reasoning targets are distilled offline from a larger teacher; the teacher is never used at runtime. The merged model is exported to GGUF Q4\_K\_M (1.93 GB) and served by Ollama as the single LLM for every agent step, so the GPU never swaps models.
 
+\textbf{Training data.} Each task uses the exact prompt of the agent (Appendix~\ref{app:prompts}), so the fine-tuned model replaces the base model without changes to the agent.
+\begin{itemize}[nosep]
+    \item \textbf{CV parsing.} Synthetic CVs are generated with known fields (name, contact, title, years, education, skills), so the target JSON is correct by construction and needs no LLM. Part of the training examples receive OCR-style noise (merged words, substituted characters, broken lines) so that the model tolerates text from scanned CVs; the noise is applied after the train / validation split and only to the training part.
+    \item \textbf{Job-skill extraction.} The teacher labels 1{,}600 job descriptions that are disjoint from every evaluation set. A teacher skill is kept only if its content words occur in the job description, which removes skills the teacher invented, and jobs left with fewer than three skills are dropped. 150 jobs are held out for evaluation.
+    \item \textbf{Explanation and career advice.} The facts (found and missing skills, levels) are computed by the agent's own code for pairs of a synthetic CV with its nearest job (a fitting case) and a random job (a non-fitting case); the teacher writes the sentence. These two tasks are no longer called at runtime (Section~\ref{sec:method-explain}).
+\end{itemize}
+
+\textbf{QLoRA configuration.} The base model is loaded in 4-bit NF4 with double quantisation and 16-bit compute. LoRA adapters of rank $r = 16$, scaling $\alpha = 32$ and dropout 0.05 are attached to all attention and MLP projections (\texttt{q, k, v, o, gate, up, down}). Training uses a batch of 4 with 4 accumulation steps (effective batch 16), learning rate $2\times10^{-4}$ with a cosine schedule, one epoch and sequences of at most 1{,}280 tokens.
+
+\textbf{Export and quantisation.} The adapter is merged into the 16-bit base weights, converted to GGUF at FP16, and quantised with \texttt{llama-quantize} to Q4\_K\_M, the format served in production; a Q8\_0 file is produced the same way for the comparison of Section~\ref{sec:res-quant}. Q8\_0 stores each block of weights as 8-bit integers with one scale; Q4\_K\_M stores most weights in 4 bits with per-block scales and minima, keeping a few sensitive tensors at higher precision. The GGUF file is registered in Ollama with the Qwen chat template, temperature 0 and a 4{,}096-token context.
+
 Two versions were trained. The first (Task 2, teacher qwen3:4b, 4{,}996 examples) was evaluated on 60 image CVs whose source rows also appeared in its training set; its skill F1 of 0.994 on that test was therefore inflated. The current version rebuilds the CV-parsing data with the 60 test CVs removed and the train / validation split made before OCR noise is added (1{,}800 / 200 examples), and uses qwen3:8b as the teacher. \todo{confirm the total number of training examples of the current version}
 On the clean 60-CV test the current version reaches skill F1 0.949 (precision 0.994, recall 0.907), field accuracy 0.994 and fully correct records 0.967.
 
@@ -823,6 +883,23 @@ On the clean 60-CV test the current version reaches skill F1 0.949 (precision 0.
     \item \textbf{Recruiter mode (RQ7):} P@5, P@10, nDCG@10, MRR and AUC of ranking 60 CVs for each JD, with same-occupation CVs as relevant.
     \item \textbf{Usability:} the System Usability Scale \cite{brooke1996sus} (ten items, score 0--100) and one customer-satisfaction (CSAT) item, collected in the user acceptance test (Section~\ref{sec:res-uat}).
 \end{itemize}
+
+\subsection{Metric definitions}
+
+For one CV, let $j_1, \dots, j_K$ be the top-$K$ jobs ($K = 5$ unless stated), $l_i \in \{0, 1, 2\}$ the fit label of $j_i$ (an unlabelled job counts as 0), and $\text{rel}_i = \mathbb{1}[l_i \geq \tau]$ with threshold $\tau = 1$ (relevant) or $\tau = 2$ (strict). Every metric is computed per CV and averaged over CVs.
+\begin{align}
+\text{P@}K &= \frac{1}{K}\sum_{i=1}^{K} \text{rel}_i, \qquad
+\text{MRR} = \frac{1}{\min\{i : \text{rel}_i = 1\}} \;\; (0 \text{ if no relevant job in the top-}K), \\
+\text{nDCG@}K &= \frac{\text{DCG@}K}{\text{IDCG@}K}, \qquad
+\text{DCG@}K = \sum_{i=1}^{K} \frac{2^{l_i} - 1}{\log_2(i + 1)} .
+\end{align}
+IDCG@$K$ is the DCG of the $K$ highest labels among \emph{all} labelled jobs of that CV, not only those retrieved, so a system is penalised for missing good jobs that another system found. Hit@$K$ is 1 if any of the top-$K$ is relevant. Judged@$K$, the share of the top-$K$ that carries a label, is reported to show that unlabelled jobs do not distort a comparison; every system in the ablation reaches judged@5 = 1.0.
+
+\textbf{Pair classification.} AUC is the probability that a randomly chosen relevant pair receives a higher score than a randomly chosen non-relevant pair (the Mann--Whitney statistic). In the recruiter-mode evaluation, ties in the CV score are broken at random and P@$k$ and nDCG are averaged over 20 random tie orders.
+
+\textbf{Skill extraction.} Predicted and gold skills are normalised (lower case, punctuation removed) and matched one-to-one greedily, most similar pair first. Exact F1 counts a pair only if the normalised strings are equal; soft F1 also accepts a pair whose BGE-M3 cosine is at least 0.72. Precision, recall and F1 are micro-averaged over all job descriptions.
+
+\textbf{Confidence intervals.} Differences between two systems are reported with a paired bootstrap over CVs: the 20 CVs are resampled with replacement 5{,}000 times (seed 42), the mean per-CV difference is computed for each resample, and the 2.5th and 97.5th percentiles form the 95\% interval. Resampling CVs rather than jobs respects the fact that the ten jobs of one CV are not independent. With 20 CVs the intervals are wide (about $\pm$0.14 on P@5), so a difference is called significant only when its interval excludes zero.
 
 \section{Implementation Plan}
 
