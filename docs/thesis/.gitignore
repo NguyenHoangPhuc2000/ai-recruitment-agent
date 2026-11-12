@@ -1,0 +1,10 @@
+# file sinh ra khi biên dịch (xelatex / bibtex)
+*.aux
+*.log
+*.out
+*.toc
+*.lot
+*.lof
+*.bbl
+*.blg
+main.pdf
