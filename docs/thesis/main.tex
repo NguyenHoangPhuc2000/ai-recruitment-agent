@@ -28,6 +28,9 @@
 \usepackage{setspace}
 \usepackage{parskip}
 \usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{fvextra}
 \usepackage[numbers,sort&compress]{natbib}
 \bibliographystyle{ieeetr}
 
@@ -863,9 +866,15 @@ API Gateway / Frontend & \texttt{Dockerfile} (8000) & FastAPI with the candidate
 \caption{Micro-services}
 \end{table}
 
+\input{fig_architecture}
+
 Only the Retrieval service holds BGE-M3 because the 4 GB GPU cannot hold two copies next to the LLM (1.93 GB + $\approx$ 2.2 GB); the API and Ingestion services call \texttt{/embed} over HTTP, so their images have no PyTorch and weigh 2.06 GB (Retrieval 10.7 GB with CUDA PyTorch; LLM 4.92 GB). Results over HTTP are identical to in-process runs (same top-10, zero score difference).
 
 \section{Data Flow and Processing}
+
+Figure~\ref{fig:flow} shows the steps for one CV; the list below describes them.
+
+\input{fig_flow}
 
 \begin{enumerate}[nosep]
     \item \textbf{Ingestion:} postings are cleaned, de-duplicated, split into sections with metadata, embedded once (dense + sparse) and upserted into Qdrant collection \texttt{jobs}: 69{,}052 points, $\approx$ 294 MB; dense vector 1{,}024-d (cosine, HNSW $m = 16$, $ef = 128$, int8 scalar quantisation in RAM, originals on disk) and a sparse vector; payload with 11 indexed filter fields (market, language, seniority, employment type, work mode, education, posting date, salary currency, job id, section, metadata version).
@@ -877,6 +886,22 @@ Only the Retrieval service holds BGE-M3 because the 4 GB GPU cannot hold two cop
     \item \textbf{Chat:} questions about a run or a session go through the guardrails of Section~\ref{sec:method-guard}; answers stream to the browser as server-sent events, but the page shows only a progress counter until the checked answer arrives.
     \item \textbf{Logging and feedback:} each finished run is stored as a JSON record; user edits to the profile are recorded as feedback for future SFT data, and the ``fits / does not fit'' buttons on each job are stored with the run and counted in Prometheus.
 \end{enumerate}
+
+\section{User Interface}\label{sec:ui}
+
+The web application has three pages: the candidate page (\texttt{/}), the recruiter page (\texttt{/sessions}) and the administrator page (\texttt{/admin}). The interface is in Vietnamese. The screenshots below were taken on the deployed stack with a CV written by the team for testing.
+
+On the candidate page each recommended job shows a strip of squares, one per requirement of the job: a filled square is found in the CV, a half-filled square is only similar, an empty square is not seen. Opening the evidence (Figure~\ref{fig:images/ui_result.png}) lists every found requirement with the CV section it was found in, every similar requirement with the CV phrase the comparison relied on, and the requirements not seen. The sentence below the lists is filled from the same data by a template, and states so. The ``fits / does not fit'' buttons record the user's judgement of the job.
+
+\fig[0.82\linewidth]{images/ui_result.png}{Evidence for one recommended job. Left: requirements found in the CV, with the CV section; below: requirements that are only similar, with the CV phrase; right: requirements not seen in the CV. The sentence is a template filled from the lists.}
+
+The chat box below the results answers questions about the run (Figure~\ref{fig:images/ui_chat.png}). Each answer states its source: taken directly from the run's data, written by the language model from the data, or a fixed sentence when the model's answer was rejected.
+
+\fig[0.82\linewidth]{images/ui_chat.png}{Chat over one run. The first answer comes from the run's data without the language model; the second question is an injection attempt, answered with the fixed sentence.}
+
+On the recruiter page (Figure~\ref{fig:images/ui_session.png}) a session shows the skills extracted from its job description and the submitted CVs ranked by the score of Section~\ref{sec:method-session}. Each row lists the similar requirements with the CV phrase and the requirements not seen. CVs with equal scores share a rank.
+
+\fig[0.62\linewidth]{images/ui_session.png}{Recruiter page: five CVs ranked against a Staff Accountant job description with 12 required skills. Squares follow the same convention as the candidate page.}
 
 \section{Deployment Strategy}
 
@@ -1076,6 +1101,8 @@ Concrete task, no shared word, Vietnamese & 12 & 12 \\
 \caption{False ``not seen'' reports by phrasing type (synthetic pairs, correct by construction)}\label{tab:falsemissing}
 \end{table}
 
+\fig[0.95\linewidth]{images/fig_notseen.png}{Met requirements reported as not seen, by phrasing type (96 synthetic pairs). Every pair is a requirement the CV does meet; orange is the error.}
+
 Three faults were found and fixed: the stemmer did not join \emph{-ation} with \emph{-ated}, abbreviations had no table, and the word index ignored Vietnamese letters with diacritics. The two rows that fell to zero were fixed on this same set, so they are not an independent measurement. The remaining 55 pairs all need an understanding of meaning: a concrete task that implies a skill, a tool that implies a skill, or a different language.
 
 The opposite error, an absent skill reported as met, does not occur for skills of other occupations (0/60). For absent skills of the same occupation, word matching alone gives 0/60, but the semantic step at cosine 0.72 accepts 1/60 when the parsed profile lists only tool names and up to 10/60 when it lists every skill of the CV. All ten share one pattern: the same head or tail word with a different object (``Payroll processing'' $\approx$ ``Invoice processing'', cosine 0.72--0.84). The semantic step therefore adds 4 correct matches out of 96 while adding up to 10 wrong ones out of 60. This is why the interface separates \emph{similar} items and the recruiter score counts them half (Section~\ref{sec:method-session}).
@@ -1240,6 +1267,8 @@ CV reading, Vietnamese (24 CVs) & Q8\_0 & -- & -- & title 23/24, skill recall 0.
 \caption{Speed and accuracy of Q8\_0 and Q4\_K\_M}\label{tab:quant}
 \end{table}
 
+\fig[0.95\linewidth]{images/fig_quant.png}{Q8\_0 against Q4\_K\_M on the demonstration machine. (a) Mean generation time per token over three passes. (b) Model file, memory when loaded and peak VRAM during generation (*peak VRAM measured by \texttt{nvidia-smi} in MiB: 3{,}004 and 2{,}399). FP16 is absent because it could not run.}
+
 FP16 needs 7.5 GB when loaded, more than the 7.4 GB RAM of the whole machine; it loaded after 176 s but did not answer a short test prompt within a minute, so Q8\_0 is the ``before'' point. From Q8\_0 to Q4\_K\_M the file shrinks by 41\%, loaded memory by 36\% and peak VRAM by 605 MB, and generation becomes 7.3 times faster for job skills and 8.9 times for CV reading. Most of this speed-up comes from fitting the GPU: Q8\_0 keeps a quarter of the model on the CPU, which also makes its speed vary between passes. On a GPU large enough for both, the gap would be much smaller.
 
 For job skills the accuracy loss (soft F1 $-$0.013) is within the noise of 40 JDs, whose 95\% interval is about $\pm$0.05. For CV reading the loss is real but concentrated: on 24 Vietnamese CVs (six profiles in four layouts) skill recall falls from 0.971 to 0.911, the difference comes from two of the six profiles, and Q4\_K\_M is better than Q8\_0 on two CVs. The worst case repeats: for one profile in one layout, Q4\_K\_M returned the skills in English, and the parser dropped them all because they do not occur in the Vietnamese CV. Both precisions returned identical answers across the three passes. Given a 9-fold speed-up and the 4 GB GPU, the loss does not justify Q8\_0, but it is a known weakness on Vietnamese CVs.
@@ -1267,6 +1296,8 @@ Load was generated with Locust: nine in ten simulated users browse and type into
 \end{table}
 {\small $^{*}$14/10/2026, server run natively with \texttt{python main.py}; the other rows ran on the Docker stack (11--12/11/2026), so the first row is not directly comparable.}
 
+\fig[0.95\linewidth]{images/fig_load.png}{Latency and throughput from 25 to 400 concurrent users on the Docker stack. The dip at 100 users coincides with an agent run on the shared machine (see text).}
+
 The server did not fail at any level up to 400 users: no server errors, no dropped connections, no container restart, and the web process grew from 387 to 504 MiB. The only failures were 404 responses when reopening old runs whose records could not be read, not server errors. Throughput, however, stays at about 30 requests/s, and above 50 users latency grows instead: p95 exceeds 10 s from 100 users, and autocomplete takes 2.9 s at 100 users and 11 s at 400, too slow to follow typing. The 100-user level performed worse than 200 because an agent run coincided with it on the shared machine; the conclusion, a ceiling near 30 requests/s and clear slow-down above 50 users, does not depend on that ordering. The bottlenecks are one Python web process (about one CPU core) and one agent run at a time, so at most two CVs finished in any 3-minute level.
 
 Data scale was tested by copying the vectors of the production collection into Qdrant collections of 1{,}000, 10{,}000 and 50{,}000 jobs with the same configuration. Hybrid top-10 search took 61, 79, 74 and 66 ms (p50) at 1k, 10k, 50k and 69k jobs, a flat curve within the noise of 60 queries, as expected from an HNSW index. Search is a small part of a run that takes 13--60 s, most of it in the LLM, so the size of the job index is not the bottleneck at this scale. Qdrant stores jobs, not CVs, so the number of CVs was not scaled.
@@ -1277,7 +1308,7 @@ The 214 unit and integration tests cover 52\% of the lines of code that runs in 
 
 \subsection{User acceptance test}\label{sec:res-uat}
 
-\todo{Run after the product is frozen, then replace this paragraph with the results.} The plan, decided on 11/11/2026, is a test with 8--15 participants on the deployed system: a five-step scenario (upload a CV, correct the profile, read the recommended jobs and their evidence, ask the chat a question, rate a job), followed by the ten-item System Usability Scale \cite{brooke1996sus}, one satisfaction (CSAT) item and two open questions. CVs used in the sessions are the team's own.
+\todo{Run after the product is frozen, then replace this paragraph with the results.} The plan, decided on 11/11/2026, is a test with 8--15 participants on the deployed system: a five-step scenario (upload a CV, correct the profile, read the recommended jobs and their evidence, ask the chat a question, rate a job), followed by the ten-item System Usability Scale \cite{brooke1996sus}, one satisfaction (CSAT) item and two open questions (Appendix~\ref{app:uat}). CVs used in the sessions are the team's own.
 
 \subsection{Feasibility}
 
@@ -1401,8 +1432,10 @@ Tests and coverage & \texttt{python -m pytest tests -q --cov=src} and \texttt{re
 
 LLM steps run at temperature 0 (chat 0.2), so reruns with the same model give the same answers; timings depend on the machine and on other work running on it.
 
+\input{appendix_material}
+
 \section{Further Material}
 
-\todo{data-bundle checksums, labelling page and user-interface screenshots, prompts of the core LLM}
+\todo{data-bundle checksums and labelling-page screenshots}
 
 \end{document}

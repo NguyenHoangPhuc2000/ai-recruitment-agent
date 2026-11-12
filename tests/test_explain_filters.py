@@ -161,3 +161,16 @@ def test_evidence_cites_page_for_multi_page_pdf_text():
     assert cv_page("SAP", cv) == 2 and cv_page("Kế toán tổng hợp", cv) == 1
     assert _at("SAP", cv) == " (mục Kỹ năng, trang 2)"
     assert cv_page("SAP", cv.replace("\f", "")) is None  # CV một trang / DOCX: không ghi trang
+
+
+def test_template_explain_count_matches_listed_items():
+    """Câu mẫu ghi "đáp ứng 5" thì phải kể đủ hoặc nói rõ còn bao nhiêu mục (lỗi thấy trên giao diện 2026-11-12)."""
+    from agent.hr_reasoning import template_explain
+
+    f = {"job_title": "Kế toán", "matched": [[s, "nguyên văn trong CV"] for s in "ABCDE"], "similar": [],
+         "missing": list("WXYZQ"), "cv_years": None, "job_level": ""}
+    t = template_explain(f)
+    assert "Bạn đáp ứng 5 yêu cầu" in t and "A, B, C, D và 1 mục khác." in t
+    assert "Chưa thấy trong CV: W, X, Y, Z và 1 mục khác." in t
+    f["matched"] = f["matched"][:2]
+    assert "gồm A, B." in template_explain(f)

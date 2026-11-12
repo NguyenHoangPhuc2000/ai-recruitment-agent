@@ -1,0 +1,31 @@
+% Sơ đồ kiến trúc dịch vụ (chương V). \input từ main.tex; cần tikz + arrows.meta. Toạ độ cố định để đường không cắt chữ.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  svc/.style={draw=black!70, rounded corners=2pt, fill=black!4, align=center, minimum height=11mm, text width=38mm, inner sep=3pt},
+  llm/.style={svc, fill=fptblue!10, draw=fptblue!70!black},
+  data/.style={draw=black!60, align=center, minimum height=9mm, text width=30mm, inner sep=2pt},
+  arr/.style={-{Latex[length=2mm]}, black!70},
+  lab/.style={font=\scriptsize, black!70, fill=white, inner sep=1.5pt}]
+  \node[svc] (user) at (0, 0) {Browser\\\scriptsize candidate, recruiter\\[-1pt]\scriptsize and admin pages};
+  \node[svc, text width=46mm] (api) at (0, -2.4) {API Gateway / Frontend\\\scriptsize FastAPI :8000\\[-1pt]\scriptsize file validation, \texttt{cv\_guard}, OCR,\\[-1pt]\scriptsize LangGraph agent, sessions, chat};
+  \node[svc] (ing) at (-4.9, 0) {Data Ingestion :8002\\\scriptsize crawl, clean, metadata};
+  \node[svc] (mon) at (4.9, 0) {Prometheus + Grafana\\\scriptsize scrapes \texttt{/metrics}};
+  \node[svc] (ret) at (-3.6, -5.2) {Retrieval :8001\\\scriptsize BGE-M3 (only copy),\\[-1pt]\scriptsize hybrid search};
+  \node[llm] (llm) at (3.6, -5.2) {LLM Generation\\\scriptsize Ollama, \texttt{cv2job-core}\\[-1pt]\scriptsize Q4\_K\_M, 1.93 GB};
+  \node[data] (redis) at (-5.6, -7.6) {Redis\\\scriptsize search cache};
+  \node[data] (qd) at (-2.0, -7.6) {Qdrant \texttt{jobs}\\\scriptsize 69{,}052 points};
+  \node[data] (pg) at (3.6, -7.6) {PostgreSQL + pgvector\\\scriptsize source of truth};
+
+  \draw[arr] (user) -- node[lab, right] {HTTP, server-sent events} (api);
+  \draw[arr] (mon.south) |- node[lab, pos=0.25, right] {scrape} (api.east);
+  \draw[arr] (api.south west) -- node[lab, right=1mm] {\texttt{/search}, \texttt{/embed}} (ret.north);
+  \draw[arr] (api.south east) -- node[lab, right=1mm] {prompts} (llm.north);
+  \draw[arr] (ing.south) -- node[lab, pos=0.45, left] {\texttt{/embed}} (ing.south |- ret.north);
+  \draw[arr] (ret.south) -- (qd.north);
+  \draw[arr] (ret.south west) -- (redis.north);
+  \draw[arr] (api.south) |- node[lab, pos=0.62, above] {fallback search} (pg.west);
+\end{tikzpicture}
+\caption{Services of the deployed system. Only the Retrieval service loads BGE-M3 and only Ollama holds the LLM, so the 4 GB GPU never carries two copies of either model.}\label{fig:architecture}
+\end{figure}
