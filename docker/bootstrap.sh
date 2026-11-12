@@ -37,11 +37,6 @@ if [ $HOST_OLLAMA = 0 ]; then
   PROFILES+=(--profile ollama)
   grep -q '^DOCKER_OLLAMA_URL=' .env || echo "DOCKER_OLLAMA_URL=http://ollama:11434/api/generate" >> .env
 fi
-VRAM=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 || echo 0)
-if [ "${VRAM:-0}" -lt 6000 ] && ! grep -q '^CV2JOB_RERANK_DEVICE=' .env; then
-  # GPU < 6 GB: cross-encoder trên GPU + LLM 3B làm Ollama "cudaMalloc failed: out of memory" -> rerank chạy CPU
-  echo "CV2JOB_RERANK_DEVICE=cpu" >> .env; echo "  GPU ${VRAM} MiB < 6 GB -> rerank trên CPU (chừa VRAM cho LLM)"
-fi
 DB_USER=$(grep -E '^DB_USER=' .env | cut -d= -f2-); DB_USER=${DB_USER:-postgres}
 # ghi vào .env: các lệnh docker compose sau này (tay hoặc job deploy) dùng cùng image GHCR
 if [ -n "${CV2JOB_IMAGE:-}" ] && ! grep -q '^CV2JOB_IMAGE=' .env; then echo "CV2JOB_IMAGE=$CV2JOB_IMAGE" >> .env; fi

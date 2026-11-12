@@ -72,7 +72,7 @@ cần build: chạy app bằng Python ngoài Docker — xem "Ba cách chạy" tr
 | `bash: ...\r: command not found` | File `.sh` bị đổi sang CRLF: `git pull` rồi `rm docker/*.sh && git checkout -- docker/` (repo có `.gitattributes` giữ LF) |
 | `LỖI: bundle hỏng / chép thiếu` | Tải lại `bundle.7z`, giải nén lại |
 | `localhost:8000` treo | Mở http://127.0.0.1:8000, hoặc `wsl --shutdown` rồi bật lại Docker Desktop |
-| Giải thích là "Câu mẫu dựng từ dữ kiện (LLM lỗi)" | Ollama hết VRAM: kiểm `.env` có `CV2JOB_RERANK_DEVICE=cpu` (bootstrap tự đặt khi GPU < 6 GB), rồi bật lại |
+| Ô chat hoặc bước đọc CV báo "LLM lỗi" | Ollama hết VRAM hoặc chưa nạp xong model: `docker logs cv2job_ollama` tìm `out of memory`, tắt tiến trình khác đang dùng GPU, `docker restart cv2job_ollama` |
 | App báo không tải được bge-m3 | Kiểm mạng; hoặc chép `~/.cache/huggingface/hub/models--BAAI--bge-m3` + `models--BAAI--bge-reranker-v2-m3` từ máy khác |
 | `chưa có docker/wheels` | Xem bước 3 |
 
@@ -119,7 +119,7 @@ export OLLAMA_URL=http://localhost:11435/api/generate RETRIEVAL_URL=http://local
 | 19 CV mới, nhãn LLM (11) | `python -m agent.Eval.new20_llm_labels score` | `agent/Eval/results/labeling_cv2job/new20_llm/` | ~2 phút (nhãn có sẵn) |
 | LLM trước / sau lượng tử hoá (12) | `python -m agent.Eval.bench_quantization` (cần model `cv2job-core-q8` trong Ollama) | `agent/Eval/results/quantization/` | ~45 phút |
 | Jailbreak ô chat (13) | `python -m agent.Eval.eval_chat_jailbreak --tag after --repeat 3` | `agent/Eval/results/chat_jailbreak/` | ~10 phút |
-| Unit / integration test | `python -m pytest tests -q` (từ gốc repo) | | ~30 giây |
+| Unit / integration test, coverage | `python -m pytest tests -q --cov=src --cov-report=json:src/agent/Eval/results/coverage/coverage.json` rồi `python src/agent/Eval/report_coverage.py` (từ gốc repo) | `agent/Eval/results/coverage/` | ~40 giây |
 
 Kết quả có dùng LLM chạy temperature 0 (riêng ô chat 0,2): chạy lại trên cùng model cho cùng câu trả lời, nhưng thời
 gian (ms/token, p95) phụ thuộc máy và việc khác đang chạy. Nhãn của mục 11 và gold kỹ năng JD là LLM-as-judge (Claude),

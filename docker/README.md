@@ -88,8 +88,7 @@ bash docker/bootstrap.sh            # Ollama trong container; --host-ollama nế
 
 `bootstrap.sh`: kiểm checksum -> tạo `.env` (mật khẩu DB, mã admin ngẫu nhiên) -> nạp Postgres -> nạp Qdrant ->
 tạo model `cv2job-core` trong container Ollama -> build image nếu chưa có (cần `docker/wheels`, xem mục trên) ->
-khởi động -> chờ app sẵn sàng. GPU < 6 GB: tự đặt `CV2JOB_RERANK_DEVICE=cpu` (cross-encoder chạy CPU, chừa VRAM cho
-LLM — tránh Ollama `cudaMalloc failed: out of memory`). Chạy lại an toàn: bước đã xong thì bỏ qua.
+khởi động -> chờ app sẵn sàng. Chạy lại an toàn: bước đã xong thì bỏ qua.
 
 **Máy đích đã có Qdrant cũ** (cùng job, chỉ lệch luật metadata): `/admin` → Vector DB → "Cập nhật metadata", hoặc
 `cd src && python -m embeddings.qdrant_jobs refresh-meta` (không nhúng lại; 66k job ~30–55 phút).
@@ -147,8 +146,8 @@ giải thích rơi về câu mẫu; tìm việc + xếp hạng vẫn hoạt đ�
 - **App báo không nạp được bge-m3 (`couldn't connect to huggingface.co ... cached files`):** thư mục `HF_CACHE` trống
   và container không tải được. Compose đặt `HF_HUB_OFFLINE=0` cho container; kiểm tra mạng, hoặc chép
   `~/.cache/huggingface/hub/models--BAAI--bge-m3` + `models--BAAI--bge-reranker-v2-m3` từ máy khác.
-- **Giải thích là "Câu mẫu dựng từ dữ kiện (LLM lỗi)":** Ollama hết VRAM. GPU < 6 GB: `CV2JOB_RERANK_DEVICE=cpu`
-  trong `.env` (bootstrap tự đặt).
+- **Ô chat hoặc bước đọc CV báo "LLM lỗi":** Ollama hết VRAM hoặc chưa nạp xong model. `docker logs cv2job_ollama` tìm
+  `out of memory`; tắt tiến trình khác đang dùng GPU rồi `docker restart cv2job_ollama`.
 
 ## Thu hồi dung lượng ổ C: (Windows)
 
