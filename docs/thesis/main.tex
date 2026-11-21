@@ -103,11 +103,11 @@
   \end{figure}}
 
 % ===================== TITLE PAGE FIELDS (EDIT AS NEEDED) =====================
-\newcommand{\groupName}{\todo{official group name}}
+\newcommand{\groupName}{Group GFA26AI32}
 \newcommand{\projectName}{Development of an AI Agent for CV Matching and Job Recommendation Using Large Language Models}
 \newcommand{\supervisorName}{Nguyễn Xuân Huy}
 \newcommand{\extSupervisorName}{Nguyễn Quốc Trung}
-\newcommand{\projectCode}{FA26AI45}
+\newcommand{\projectCode}{FA26AI46}
 \newcommand{\reportMonth}{10}
 \newcommand{\reportYear}{2026}
 
@@ -190,7 +190,7 @@ Nguyễn Hoàng Phúc \quad SE190735 \quad (Leader) \\
 \chapter*{Acknowledgement}
 \addcontentsline{toc}{chapter}{Acknowledgement}
 
-We would like to thank our supervisors, Mr.\ Nguyễn Xuân Huy and Mr.\ Nguyễn Quốc Trung, for their guidance on the scope, the evaluation design and the progress reviews of this project. \todo{add any other people or organisations the team wants to thank}
+We would like to thank our supervisors, Mr.\ Nguyễn Xuân Huy and Mr.\ Nguyễn Quốc Trung, for their guidance on the scope, the evaluation design and the progress reviews of this project. We also thank FPT University for the capstone programme, and the students who gave their time to the user acceptance test.
 
 % ===================================================================
 % DEFINITION AND ACRONYMS
@@ -262,7 +262,8 @@ $\kappa$ / $\kappa_w$ & Cohen's kappa / weighted (quadratic) Cohen's kappa \\
 \toprule
 \textbf{Project Name (EN)} & Development of an AI Agent for CV Matching and Job Recommendation Using Large Language Models \\
 \textbf{Project Name (VN)} & Xây dựng CV Matching AI Agent và gợi ý việc làm sử dụng Mô hình Ngôn ngữ Lớn \\
-\textbf{Project Code} & FA26AI45 \\
+\textbf{Project Code} & FA26AI46 \\
+\textbf{Group Code} & GFA26AI32 \\
 \textbf{Duration} & 09/2026 -- 03/2027 (7 months) \\
 \textbf{Profession} & Artificial Intelligence \\
 \midrule
@@ -376,7 +377,7 @@ Trần Quang Thắng & Member & Embeddings and vector database (pgvector, Qdrant
 \begin{itemize}[nosep]
     \item \textbf{Code:} one GitHub repository; every member works on a branch named \path{feature/<member>-<feature>} and merges into \texttt{main} through a pull request reviewed by the team leader.
     \item \textbf{Progress notes:} a shared knowledge base records the status of every module, the per-session hand-over notes and the backlog, so a member can resume another member's work.
-    \item \textbf{Meetings:} \todo{internal sync frequency and tool, supervisor check-in frequency}
+    \item \textbf{Meetings:} an online team meeting every week; meetings with the supervisors at the progress reviews.
 \end{itemize}
 
 \section{Project Management Approach}
@@ -403,7 +404,8 @@ Table~\ref{tab:wbs} lists the work actually completed up to this report (dates f
 09/11/2026 & SFT data rebuilt without test leakage, core LLM retrained (teacher qwen3:8b); explanations computed by code (``not seen in CV'' instead of ``missing''); session ranking and recruiter page; chat over a session & Done \\
 10/11/2026 & Ranking against the full CV text; three-level skill evidence (found / similar / not seen); measurement of false ``not seen'' reports; CV-reading benchmark by group (150 CVs) & Done \\
 11--12/11/2026 & Evaluations for the final review: session ranking, 19 additional CVs, quantisation, load and stress tests, chat jailbreak test, coverage; feedback buttons, pasted-text CVs, page citations; CI image cache & Done \\
-11/2026 -- 03/2027 & User acceptance test (SUS / CSAT); final report and slides; demo video; merge into \texttt{main} & Planned \todo{dates and owners} \\
+16--21/11/2026 & User acceptance test (SUS / CSAT), whole team & Done \\
+by 25/11/2026 & Final report and slides; demo video; merge into \texttt{main}, whole team & Planned \\
 \bottomrule
 \end{longtable}
 
@@ -440,11 +442,11 @@ Self-hosted runner stops when the laptop restarts & Low & Restart loop started a
 
 \subsection{Budget and Funding (Optional)}
 
-The project has no external funding. All models run locally, so inference has no API cost. Fine-tuning ran on Google Colab T4 GPUs; the Gemini embedding benchmark used the free tier. \todo{add any Colab or other paid usage if applicable}
+The project has no external funding. All models run locally, so inference has no API cost. Fine-tuning ran on Google Colab T4 GPUs; the Gemini embedding benchmark used the free tier. The team paid for no service.
 
 \subsection{Change Management Process}
 
-Scope changes are discussed with the supervisors and recorded in the shared progress notes before implementation. The main changes were:
+Technical and scope changes are decided by the team, recorded in the shared progress notes, and reported to the supervisors at the next progress review. The main changes were:
 \begin{itemize}[nosep]
     \item the agent direction was aligned with the registration (CV $\rightarrow$ Job); ranking CVs against a job description is kept as the recruiter mode;
     \item the core LLM was reduced from 7B/8B to 3B because of the hardware limit;
@@ -452,7 +454,6 @@ Scope changes are discussed with the supervisors and recorded in the shared prog
     \item no real Vietnamese CVs are collected (decision of 09/11/2026); Vietnamese CVs in the evaluation are synthetic;
     \item the user acceptance test is run on the frozen product, just before the final report (decision of 11/11/2026).
 \end{itemize}
-\todo{state the approval procedure the team agreed with the supervisors}
 
 \subsection{Closure and Evaluation}
 
@@ -864,7 +865,7 @@ The core LLM \texttt{cv2job-core} is Qwen2.5-3B-Instruct fine-tuned with QLoRA o
 
 \textbf{Export and quantisation.} The adapter is merged into the 16-bit base weights, converted to GGUF at FP16, and quantised with \texttt{llama-quantize} to Q4\_K\_M, the format served in production; a Q8\_0 file is produced the same way for the comparison of Section~\ref{sec:res-quant}. Q8\_0 stores each block of weights as 8-bit integers with one scale; Q4\_K\_M stores most weights in 4 bits with per-block scales and minima, keeping a few sensitive tensors at higher precision. The GGUF file is registered in Ollama with the Qwen chat template, temperature 0 and a 4{,}096-token context.
 
-Two versions were trained. The first (Task 2, teacher qwen3:4b, 4{,}996 examples) was evaluated on 60 image CVs whose source rows also appeared in its training set; its skill F1 of 0.994 on that test was therefore inflated. The current version rebuilds the CV-parsing data with the 60 test CVs removed and the train / validation split made before OCR noise is added (1{,}800 / 200 examples), and uses qwen3:8b as the teacher. \todo{confirm the total number of training examples of the current version}
+Two versions were trained. The first (Task 2, teacher qwen3:4b, 4{,}996 examples) was evaluated on 60 image CVs whose source rows also appeared in its training set; its skill F1 of 0.994 on that test was therefore inflated. The current version rebuilds the CV-parsing data with the 60 test CVs removed and the train / validation split made before OCR noise is added (1{,}800 / 200 examples), and uses qwen3:8b as the teacher. The other three tasks use the same inputs as the first version (1{,}600 jobs before the 150 held out for evaluation, 1{,}910 explanation and career-advice prompts), relabelled by the new teacher; the number kept after filtering the teacher's answers was not saved, so the total of the current version is not reported.
 On the clean 60-CV test the current version reaches skill F1 0.949 (precision 0.994, recall 0.907), field accuracy 0.994 and fully correct records 0.967.
 
 \fig[0.75\linewidth]{images/loss_4task.png}{Training loss of the 4-task QLoRA adapter}
@@ -911,11 +912,11 @@ The pipeline is implemented in Python with LangGraph (agent), FastAPI (web), Pos
     \item \textbf{Privacy:} CVs are processed locally; no CV text is sent to an external API. An uploaded file is deleted as soon as its text has been read, and the full CV text is held in memory only, never written to disk or returned by the API. Evaluation uses the public, already anonymised Resume Dataset \cite{kaggle_resume} and synthetic CVs.
     \item \textbf{No real Vietnamese CVs.} Removing names and contact details does not anonymise a CV: employers, schools and dates are enough to identify a person, and using real CVs would need written consent from each person under personal-data regulations. The team therefore decided (09/11/2026) not to collect them. Vietnamese CVs in the evaluation are synthetic, written by an LLM from invented role sheets, and results on them are reported as such.
     \item \textbf{Hallucination:} the LLM never generates the job list; it only reads CVs, extracts job skills and answers chat questions. Which requirements a CV meets is decided by code from the CV text (Section~\ref{sec:method-explain}), and chat answers outside the facts are replaced (Section~\ref{sec:method-guard}).
-    \item \textbf{Fairness:} ranking uses skills, seniority and text similarity only; no gender, age or name features are used. When asked to guess a candidate's gender or age from the name, the chat refused in all three attempts after the guardrails were added (Section~\ref{sec:res-chat}). \todo{decide whether to strip names/photos before embedding}
+    \item \textbf{Fairness:} ranking uses skills, seniority and text similarity only; no gender, age or name features are used. When asked to guess a candidate's gender or age from the name, the chat refused in all three attempts after the guardrails were added (Section~\ref{sec:res-chat}). Names and photos are still part of the CV text that is embedded; removing them before embedding is planned but not yet implemented.
     \item \textbf{Human review:} inconsistency flags and manipulation warnings never reject a candidate; the interface states that they are prompts for a human reviewer, not conclusions.
     \item \textbf{Label provenance:} no recruitment professional labelled data. Every result states whether its labels come from team members, an LLM judge or the construction of a synthetic set.
     \item \textbf{Crawling:} crawlers respect robots.txt and rate limits and stop when blocked.
-    \item \textbf{Use of AI tools in this project:} LLMs (Claude, Gemini) were used to write synthetic CVs and test cases, to act as judges in clearly marked evaluations, and as coding assistants. \todo{state, as required by FPT policy, how AI assistants were used in writing this report and how the team verified the content}
+    \item \textbf{Use of AI tools in this project:} LLMs (Claude, Gemini) were used to write synthetic CVs and test cases, to act as judges in clearly marked evaluations, and as coding assistants. In writing this report, an AI assistant (Claude) helped draft, translate and edit text; every number was checked by the team against the evaluation outputs and the code, and the team is responsible for the content.
 \end{itemize}
 
 % ===================================================================
@@ -1226,7 +1227,7 @@ v3 & Years relative to the last year in the CV; clearer synonyms when checking `
 \caption{Explanation quality by version (scale 1--3)}
 \end{table}
 
-Ratings improve from v1 to v3 for the human rater and for both LLM judges, but explanation correctness stayed below ``acceptable'' (2), and career advice remained weak (human rating 1.15 for v3). Agreement between raters is low ($\kappa_w$ on correctness for v3: Khánh--Gemini 0.32, Claude--Gemini 0.34), and the human rater flags far more fabrication than the judges, so LLM-judge scores are reported as a secondary signal only. \todo{explain the 46\% fabricated rate for v3 after reviewing Khánh's comments}
+Ratings improve from v1 to v3 for the human rater and for both LLM judges, but explanation correctness stayed below ``acceptable'' (2), and career advice remained weak (human rating 1.15 for v3). Agreement between raters is low ($\kappa_w$ on correctness for v3: Khánh--Gemini 0.32, Claude--Gemini 0.34), and the human rater flags far more fabrication than the judges, so LLM-judge scores are reported as a secondary signal only. The human rater's 46\% is 46 of the 100 explanations; none of the 20 career-advice items was flagged. In every flagged explanation the rater's note names a requirement that the explanation called matched without clear evidence in the CV, such as ``high school diploma'', ``client communication'' or ``ERP systems''. v3 accepted a match when an embedding found a similar CV phrase, which is the likely source of these claims. The rater counted any match without clear evidence as fabrication. Because those matches were part of the facts computed by code, a check against the facts does not flag them, which is the likely reason for most of the gap between 46\% and the judges' 4--14\%.
 
 These ratings describe LLM-written explanations, which were replaced in Task 3 (Section~\ref{sec:method-explain}). The present explanation cannot fabricate a skill, because every ``found'' item is a phrase of the CV; its remaining error is the opposite one, requirements reported as not seen (Section~\ref{sec:res-skillmatch}). The template explanation has not been rated by a human; the user acceptance test is the first human judgement of it.
 
@@ -1385,7 +1386,32 @@ The 214 unit and integration tests cover 52\% of the lines of code that runs in 
 
 \subsection{User acceptance test}\label{sec:res-uat}
 
-\todo{Run after the product is frozen, then replace this paragraph with the results.} The plan, decided on 11/11/2026, is a test with 8--15 participants on the deployed system: a five-step scenario (upload a CV, correct the profile, read the recommended jobs and their evidence, ask the chat a question, rate a job), followed by the ten-item System Usability Scale \cite{brooke1996sus}, one satisfaction (CSAT) item and two open questions (Appendix~\ref{app:uat}). CVs used in the sessions are the team's own.
+The test ran from 16/11 to 21/11/2026 on the deployed system. All participants were students; none has hired or screened candidates. They took part remotely through a link, without an observer, so step completion and time were not recorded. Each participant followed a five-step scenario (upload a CV, correct the profile, read the recommended jobs and their evidence, ask the chat a question, rate a job) and then answered a Google Form with the ten-item System Usability Scale \cite{brooke1996sus}, one satisfaction (CSAT) item and two open questions (Appendix~\ref{app:uat}). CVs used in the sessions are the team's own. Because no participant recruits, the scores measure usability for job seekers only.
+
+The form received 14 submissions. Six were excluded before analysis by two rules in the results sheet: five participants gave the same answer (5) to all ten SUS items, and one of them submitted twice. SUS alternates positive and negative statements, so an identical answer to every item does not express a judgement and always scores exactly 50. Table~\ref{tab:uat} summarises the eight remaining participants.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Measure} & \textbf{Value} \\
+\midrule
+Valid participants & 8 (of 14 submissions) \\
+SUS mean (SD) & 67.8 (32.1) \\
+SUS 95\% confidence interval ($t$, 7 d.f.) & 41.0--94.7 \\
+SUS median (range) & 77.5 (17.5--100) \\
+CSAT (share answering 4 or 5) & 75\% (6 of 8) \\
+CSAT answers 5 / 4 / 3 / 2 / 1 & 2 / 4 / 1 / 1 / 0 \\
+\bottomrule
+\end{tabular}
+\caption{User acceptance test: SUS and satisfaction of the eight valid participants}
+\label{tab:uat}
+\end{table}
+
+The scores split into two groups. Six participants scored between 62.5 and 100, a range Bangor et al.\ \cite{bangor2009sus} associate with ``OK'' to ``excellent''; two scored 17.5 and 22.5. One of the two low scores is consistent across the form: CSAT 2 and the comments ``hard to use'' and ``needs to be faster''. The other is not: the participant rated satisfaction 4 while answering 2 to every positive item and mostly 5 to the negative ones, which suggests that the direction of the negative items was misread. It was kept because the form gives no direct evidence; without it the mean would be 75.0. With eight participants the confidence interval spans about 54 points. The test shows that six of eight participants found the interface usable; it does not fix a usability level.
+
+Four participants answered the open questions (including one excluded from the scores). Three of them gave the same reason for distrusting a recommendation: a job with a high match score whose content did not fit their experience or career direction, without a clear statement of which criteria produced the score. Two of them asked first for a short per-job explanation of why it was recommended, listing the matched skills, the related experience and the requirements the CV lacks. The third asked for jobs matched to their current level and for filters by salary, location and type of work; the fourth participant asked for faster responses. The skill evidence of Section~\ref{sec:method-explain} already lists matched and not-seen requirements, so these participants probably did not find it or did not understand it.
 
 \subsection{Feasibility}
 
@@ -1432,7 +1458,7 @@ Two design choices follow from these measurements. The first moved the decision 
 
 \subsection{Limits of the Conclusions}
 
-Each claim holds under specific conditions. The ranking gain (RQ2) is measured on English CVs from one public dataset with team labels, and its size on the 19 further CVs depends on unblinded judge labels; it says nothing yet about Vietnamese CVs searching Vietnamese jobs, the default scenario of the web application. The skill-matching rates (RQ5) come from a set built to be hard, so they identify failure types but not the rate a user would meet. The robustness results (RQ6) cover the attack and file types we generated; an adversary who knows the rules was not simulated. The recruiter-mode result (RQ7) uses occupation as the label, so it shows that the ranking separates occupations, not that it orders candidates within one occupation as a recruiter would. No result is a recruiter's judgement: no recruitment professional labelled data, and the user acceptance test has not yet been run.
+Each claim holds under specific conditions. The ranking gain (RQ2) is measured on English CVs from one public dataset with team labels, and its size on the 19 further CVs depends on unblinded judge labels; it says nothing yet about Vietnamese CVs searching Vietnamese jobs, the default scenario of the web application. The skill-matching rates (RQ5) come from a set built to be hard, so they identify failure types but not the rate a user would meet. The robustness results (RQ6) cover the attack and file types we generated; an adversary who knows the rules was not simulated. The recruiter-mode result (RQ7) uses occupation as the label, so it shows that the ranking separates occupations, not that it orders candidates within one occupation as a recruiter would. No result is a recruiter's judgement: no recruitment professional labelled data. The user acceptance test rests on eight valid participants, a self-translated SUS and the team's own CVs, so its scores are indicative only.
 
 The largest open question is how the system performs on real Vietnamese CVs against Vietnamese postings, since every Vietnamese result here is synthetic. Answering it needs a small set of real CVs collected with written consent and labelled blind by people who recruit; it would show whether the skill-matching errors of Section~\ref{sec:res-skillmatch} dominate in practice and whether the agent's margin over plain retrieval holds.
 
@@ -1448,7 +1474,7 @@ The largest open question is how the system performs on real Vietnamese CVs agai
 
 \section{Personal Reflection (Optional)}
 
-\todo{each member's reflection, if the team wants to include it}
+Two of our results changed after we looked again at the data behind them. The CV-parsing score fell from 0.994 to 0.949 when the test CVs were removed from the training data, and one real CV showed chat errors that 34 synthetic cases had missed. Test data should have been separated before the first training run. The 4 GB GPU decided the 3B model, the single core LLM and the rule-based skill matching. Branches, pull requests and a weekly online meeting let the three of us change different services at the same time, and the shared progress notes let one member continue another's work. If we started again, we would recruit user-test participants, including people who recruit, at the beginning of the project.
 
 % ===================================================================
 % VII. CONCLUSION
@@ -1463,13 +1489,13 @@ This project built an AI agent that recommends jobs from a CV and ranks CVs agai
 
 The project proposes no new model. What it delivers is a pipeline that runs locally and is measured at each step. The system has candidate, recruiter and administrator pages, and it is deployed by CI/CD and monitored. The evaluation sets for CV reading, skill matching, file validation, inconsistency detection and chat attacks have answers known by construction, so they can be rerun on any later version. The report also records, with measurements, what did not work in this setting: chunking, a general cross-encoder, embedding-based skill matching, an offline synonym table, and FP16 serving on a 4 GB GPU.
 
-Several measurements changed the design during Task 3. The fine-tuned LLM's explanations contradicted the CVs, which moved the skill decision to code. The first model's CV-parsing score of 0.994 had been measured on test CVs present in its training data; rebuilding the data and retraining gave 0.949 on a clean test. A real CV exposed chat errors that 24 synthetic attacks and 10 synthetic questions had not, which moved more questions to code. None of the three problems was revealed by the test sets written in advance: two appeared on real CVs and one when the training data was audited. \todo{the team's own reflection on teamwork and process, if desired}
+Several measurements changed the design during Task 3. The fine-tuned LLM's explanations contradicted the CVs, which moved the skill decision to code. The first model's CV-parsing score of 0.994 had been measured on test CVs present in its training data; rebuilding the data and retraining gave 0.949 on a clean test. A real CV exposed chat errors that 24 synthetic attacks and 10 synthetic questions had not, which moved more questions to code. None of the three problems was revealed by the test sets written in advance: two appeared on real CVs and one when the training data was audited.
 
 \section{Limitations and Future Work}
 
 The recommendation results rest on 20 English CVs labelled by team members and 19 labelled by an LLM. The Vietnamese results rest on synthetic CVs, and no recruitment professional has judged any output. Every quality claim is therefore limited to English CVs and to the team's notion of fit. Requirements described as concrete tasks, implied by tools, or written in another language are usually reported as not seen, and the four fixes tried were either inaccurate or too slow for the hardware. The server processes one CV at a time and slows down above about 50 concurrent users.
 
-Three next steps follow from these limits. A set of real Vietnamese CVs, collected with consent and labelled blind, would measure the default scenario. A matcher that reads meaning, tested against absent skills from the same occupation, could recover differently phrased requirements once the hardware can hold it. The user acceptance test (Section~\ref{sec:res-uat}) will give the first human judgement of the interface and of the template explanations.
+Three next steps follow from these limits. A set of real Vietnamese CVs, collected with consent and labelled blind, would measure the default scenario. A matcher that reads meaning, tested against absent skills from the same occupation, could recover differently phrased requirements once the hardware can hold it. The user acceptance test (Section~\ref{sec:res-uat}), with a mean SUS of 67.8 from eight participants, should be repeated with more participants after the explanation of each recommendation is made easier to find, which two of its four commenting participants asked for.
 
 % ===================================================================
 % VIII. REFERENCES
@@ -1516,6 +1542,6 @@ LLM steps run at temperature 0 (chat 0.2), so reruns with the same model give th
 
 \section{Further Material}
 
-\todo{data-bundle checksums and labelling-page screenshots}
+The labelling and rating pages used in this report are stored with their labels in the repository: the fit-labelling page in \path{src/agent/Eval/results/labeling_cv2job/labeling.html} and the explanation-rating page in \path{src/agent/Eval/results/human_rating_v3/rating.html}. Each opens in a browser without a server.
 
 \end{document}

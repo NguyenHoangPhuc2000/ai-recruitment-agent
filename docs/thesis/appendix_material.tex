@@ -65,9 +65,9 @@ Trợ lý:
 
 \section{User Acceptance Test Protocol}\label{app:uat}
 
-\textbf{Participants.} 8--15 people, of whom at least \todo{number} have hired or screened candidates. Each participant uses a CV prepared by the team, not their own. \todo{recruitment channel and consent wording}
+\textbf{Participants.} Planned 8--15 people; the test had eight valid participants, all students. Each participant uses a CV prepared by the team, not their own. The form states that answers are used only for this report and collects no e-mail address.
 
-\textbf{Scenario} (on the deployed system, one participant at a time, about 15 minutes):
+\textbf{Scenario} (on the deployed system, done remotely through a link, about 15 minutes):
 \begin{enumerate}[nosep]
     \item Upload the given CV file, or paste its text.
     \item Check the profile the system read and correct one field.
@@ -75,7 +75,7 @@ Trợ lý:
     \item Ask the chat one question about the result.
     \item Mark one job as ``fits'' or ``does not fit''.
 \end{enumerate}
-The observer records whether each step was completed without help and the time taken.
+The protocol planned an observer to record whether each step was completed without help and the time taken; because the test was run remotely, these were not recorded.
 
 \textbf{System Usability Scale} \cite{brooke1996sus}. Each item is answered from 1 (strongly disagree) to 5 (strongly agree):
 \begin{enumerate}[nosep]
@@ -90,7 +90,9 @@ The observer records whether each step was completed without help and the time t
     \item I felt very confident using the system.
     \item I needed to learn a lot of things before I could get going with this system.
 \end{enumerate}
-Score: odd items contribute (answer $-$ 1), even items (5 $-$ answer); the sum is multiplied by 2.5 to give 0--100. \todo{use a published Vietnamese translation of SUS or state how the items were translated}
+Score: odd items contribute (answer $-$ 1), even items (5 $-$ answer); the sum is multiplied by 2.5 to give 0--100. The items were shown in Vietnamese, translated by the team; no published Vietnamese version was used.
+
+\textbf{Collection and exclusion.} Answers were collected with a Google Form in the order above (items not shuffled), with a participant code and no e-mail address. A linked sheet computes the scores and marks a submission invalid if all ten SUS answers are identical or if its participant code appeared in an earlier submission.
 
 \textbf{Satisfaction (CSAT).} ``Overall, how satisfied are you with the job recommendations?'' from 1 (very dissatisfied) to 5 (very satisfied); CSAT is the share of answers 4 or 5.
 
