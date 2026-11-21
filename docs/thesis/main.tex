@@ -1006,7 +1006,7 @@ Limitations: there is no separate staging server; the runner accepts jobs only w
 
 \section{Scalability and Maintenance}
 
-New jobs enter Qdrant through the admin page or the crawler without re-embedding the corpus; metadata rule changes are applied with payload updates tagged by \texttt{meta\_version}. Redis caches repeated searches (10 s $\rightarrow$ 5 ms). The LLM endpoint is OpenAI-compatible, so a larger GPU can switch to vLLM. Kubernetes manifests (14 objects, kustomize) are prepared for a cluster but not yet run. Two bottlenecks remain (Section~\ref{sec:res-load}): one CV at a time on the 4 GB GPU, and a single Python web process, which saturates one CPU core at about 30 requests/s. Running several web processes and queueing CV runs would address them; neither is implemented.
+New jobs enter Qdrant through the admin page or the crawler without re-embedding the corpus; metadata rule changes are applied with payload updates tagged by \texttt{meta\_version}. Redis caches repeated searches (10 s $\rightarrow$ 5 ms). The LLM endpoint is OpenAI-compatible, so a larger GPU can switch to vLLM. Kubernetes manifests (14 objects) are prepared but not yet run. Two bottlenecks remain (Section~\ref{sec:res-load}): one CV at a time on the 4 GB GPU, and a single Python web process that saturates one CPU core at about 30 requests/s.
 
 % ===================================================================
 % VI. RESULTS AND DISCUSSION
