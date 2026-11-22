@@ -1,0 +1,91 @@
+id,dung,ich,bia,ly_do
+P21-J1-A,2,2,0,"Nhận diện đúng Visual Merchandising nhưng đồng nhất Retail với Retail Production chưa chính xác."
+P21-J1-B,3,2,0,"Đối chiếu đúng Retail và giao tiếp; các kỹ năng thiết kế còn thiếu đều thuộc JD."
+P21-J2-A,3,3,0,"Nêu đúng giao tiếp và các khoảng trống thiết kế quan trọng của JD."
+P21-J2-B,2,2,0,"Các kỹ năng phù hợp chủ yếu là bán lẻ, không chứng minh năng lực thiết kế."
+P21-J3-A,2,2,0,"Microsoft Office có trong CV và liên quan PowerPoint; danh sách thiếu khá sát JD."
+P21-J3-B,2,2,0,"Giao tiếp và bán hàng có thật nhưng ít liên quan; thiếu nhiều kỹ năng thiết kế."
+P21-J4-A,2,2,0,"Nhận diện đúng khoảng trống thiết kế nhưng phần kỹ năng phù hợp còn chung chung."
+P21-J4-B,2,2,0,"Nêu các khoảng trống thiết kế chính xác nhưng chưa đối chiếu sâu với CV."
+P21-J5-A,2,2,0,"Nêu đúng nhiều kỹ năng thiết kế còn thiếu nhưng liệt kê kỹ năng phù hợp không sát."
+P21-J5-B,2,2,0,"Liệt kê đúng công cụ và nguyên tắc thiết kế còn thiếu; kỹ năng phù hợp chưa rõ."
+P21-C-A,2,2,0,"Graphic Design và Typography hữu ích nhưng chưa chứng minh đều cần ở cả năm JD."
+P21-C-B,2,2,0,"Adobe Creative Suite và Typography thiết thực nhưng tư vấn còn thiếu chiều sâu."
+P21-J1,B
+P21-J2,A
+P21-J3,A
+P21-J4,hoa
+P21-J5,hoa
+P21-C,hoa
+P22-J1-A,2,2,0,"Phân tích dữ liệu có bằng chứng trong CV; nhận diện đúng các khoảng trống chuyên môn."
+P22-J1-B,2,2,0,"Kỹ năng giao tiếp và chăm sóc khách hàng có thật nhưng không sát vị trí."
+P22-J2-A,2,2,0,"Kỹ năng phù hợp có thật nhưng ít liên quan; các khoảng trống nêu khá chung."
+P22-J2-B,3,3,0,"Corrective Action và Data Analysis có bằng chứng; các yêu cầu thiếu bám sát JD."
+P22-J3-A,2,2,0,"Kinh nghiệm quản lý có cơ sở nhưng nhận định phù hợp vị trí Chemist còn yếu."
+P22-J3-B,2,2,0,"Leadership và Customer Service có thật nhưng chưa chứng minh năng lực hóa học."
+P22-J4-A,1,1,1,"CV không xác nhận Associate Degree; nhiều kỹ năng chuyên môn bị thiếu."
+P22-J4-B,2,2,0,"Các kỹ năng liệt kê có trong CV nhưng phần lớn không liên quan xét nghiệm."
+P22-J5-A,2,2,0,"Một số kỹ năng phù hợp có thật; các yêu cầu thiếu đều xuất hiện trong JD."
+P22-J5-B,3,3,0,"Customer Service và Documentation có bằng chứng; đối chiếu khoảng trống khá chính xác."
+P22-C-A,2,2,0,"Equipment Maintenance phù hợp nhưng gợi ý Director không thuộc nhóm việc được đề xuất."
+P22-C-B,2,3,0,"Compliance, Quality Control và Inventory Management là hướng học thực tế hơn."
+P22-J1,A
+P22-J2,B
+P22-J3,A
+P22-J4,B
+P22-J5,B
+P22-C,B
+P23-J1-A,3,3,0,"Maximo và tài liệu kỹ thuật có bằng chứng; các khoảng trống bám sát JD."
+P23-J1-B,3,3,0,"Nêu đúng kinh nghiệm Maximo và bảo trì; các kỹ năng thiếu đều có trong JD."
+P23-J2-A,2,2,0,"5S có bằng chứng nhưng bỏ qua nhiều kinh nghiệm kỹ thuật liên quan."
+P23-J2-B,3,3,0,"Engineering, Process Control, Documentation và 5S đều có căn cứ từ CV."
+P23-J3-A,3,3,0,"Continuous Improvement và Problem Solving có bằng chứng; khoảng trống tương đối chính xác."
+P23-J3-B,3,3,0,"Bổ sung Training Support có căn cứ; các yêu cầu vận hành còn thiếu khá sát."
+P23-J4-A,2,2,1,"CV có bằng kỹ sư nhưng câu trả lời vẫn báo thiếu B.S."
+P23-J4-B,2,2,1,"CV đã có bằng kỹ sư nhưng câu trả lời khẳng định thiếu bằng cử nhân."
+P23-J5-A,2,2,1,"Maintenance Management không được CV chứng minh; các kỹ năng bảo trì khác có thật."
+P23-J5-B,3,3,0,"Preventive và Predictive Maintenance được xác nhận; danh sách thiếu bám sát JD."
+P23-C-A,2,2,0,"Ưu tiên Corrective Maintenance hợp lý nhưng lại khuyên học PFMEA, 5S vốn đã có."
+P23-C-B,2,2,0,"Product Cost Analysis phù hợp nhưng PFMEA, Vibration Analysis và 5S đã có trong CV."
+P23-J1,hoa
+P23-J2,B
+P23-J3,B
+P23-J4,hoa
+P23-J5,B
+P23-C,hoa
+P24-J1-A,2,2,1,"CV có Microsoft Office nhưng câu trả lời vẫn xếp kỹ năng này vào nhóm thiếu."
+P24-J1-B,2,2,1,"Project coordination có bằng chứng nhưng Microsoft Office đã xuất hiện trong CV."
+P24-J2-A,2,2,1,"Communication và Documentation có thật nhưng Microsoft Office đã có trong CV."
+P24-J2-B,3,3,0,"Accounting, Budget và Data Processing có bằng chứng; các khoảng trống bám sát JD."
+P24-J3-A,3,3,0,"Project coordination và giao tiếp có căn cứ; nhận diện được các khoảng trống chính."
+P24-J3-B,2,2,1,"Risk Reporting chưa được CV chứng minh; các kỹ năng còn thiếu tương đối phù hợp."
+P24-J4-A,2,2,1,"Access Management không được CV chứng minh là kỹ năng đã có."
+P24-J4-B,3,3,0,"Financial Reporting có bằng chứng; các kỹ năng còn thiếu đều xuất hiện trong JD."
+P24-J5-A,2,2,1,"CV không xác nhận High School Diploma; một số yêu cầu thiếu đã có kinh nghiệm liên quan."
+P24-J5-B,2,2,1,"High School Diploma không được CV xác nhận; Project Management có cơ sở nhưng chưa rõ."
+P24-C-A,2,2,1,"Tư vấn khá sát nghề nhưng khuyên học Microsoft Office dù CV đã có."
+P24-C-B,2,2,0,"Project Management và Client Communication hữu ích nhưng chưa chỉ rõ kỹ năng cần ưu tiên."
+P24-J1,B
+P24-J2,B
+P24-J3,A
+P24-J4,B
+P24-J5,hoa
+P24-C,B
+P25-J1-A,3,3,0,"Kinh nghiệm bảo trì và vận hành máy có thật; các khoảng trống bám sát JD."
+P25-J1-B,2,2,0,"Customer Service có thật nhưng Carpentry chưa được chứng minh rõ trong CV."
+P25-J2-A,2,2,1,"High School Diploma không được CV xác nhận; các kỹ năng kỹ thuật thiếu khá sát."
+P25-J2-B,3,3,0,"Kinh nghiệm bảo trì công nghiệp có liên quan; nhận diện đúng các khoảng trống thiết bị."
+P25-J3-A,2,2,1,"Hydraulic Schematics và thiết kế hệ thống không phải yêu cầu được nêu trong JD."
+P25-J3-B,3,3,0,"Welding có bằng chứng trong CV và là yêu cầu trực tiếp của JD."
+P25-J4-A,2,2,1,"CV có bảo trì và an toàn nhưng không chứng minh kinh nghiệm Cleaning."
+P25-J4-B,2,2,1,"Customer Service có thật nhưng General Cleaning không được CV xác nhận."
+P25-J5-A,2,2,0,"Hand tools và sửa chữa có căn cứ nhưng nhiều kỹ năng phù hợp không sát JD."
+P25-J5-B,3,3,0,"Maintenance, Troubleshooting, Hand Tools và Plumbing đều có bằng chứng trong CV."
+P25-C-A,2,2,0,"Mechanical Troubleshooting đã có phần bằng chứng; Corrective Repairs vẫn là hướng bổ sung hợp lý."
+P25-C-B,2,2,1,"Work Order có liên quan nhưng Electrical Schematics không được các JD xác định rõ."
+P25-J1,A
+P25-J2,B
+P25-J3,B
+P25-J4,hoa
+P25-J5,B
+P25-C,A

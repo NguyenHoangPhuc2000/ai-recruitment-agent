@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản trị hệ thống gợi ý việc làm</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba13">
+</head>
+<body class="admin">
+  <header class="masthead admin-head">
+    <p class="crumb"><a href="/">← Trang ứng viên</a></p>
+    <h1>Quản trị</h1>
+    <nav class="admin-nav" aria-label="Các phần quản trị">
+      <a href="#monitor">Giám sát</a><a href="#jobs-admin">Job</a><a href="#vectordb">Vector DB</a><a href="#models">Model</a>
+    </nav>
+  </header>
+
+  <main class="admin-main">
+    <form id="login" class="login" hidden>
+      <label class="field">
+        <span>Mã admin</span>
+        <input id="token" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="primary" type="submit">Vào trang quản trị</button>
+      <p class="form-error" id="login-error" role="alert" hidden></p>
+    </form>
+
+    <div id="panel" hidden>
+      <!-- Giám sát -->
+      <section id="monitor" class="admin-sec" aria-labelledby="monitor-title">
+        <div class="sec-head">
+          <h2 id="monitor-title">Giám sát</h2>
+          <button type="button" class="ghost" id="refresh">Làm mới</button>
+        </div>
+        <p class="sec-lede" id="busy-line"></p>
+        <dl class="tiles" id="tiles"></dl>
+
+        <h3 class="career-h">Thời gian từng bước (các lượt thành công)</h3>
+        <table class="data" id="steps-table">
+          <thead><tr><th scope="col">Bước</th><th scope="col" class="num">Số lượt</th><th scope="col" class="num">Trung vị</th><th scope="col" class="num">p95</th><th scope="col" class="bar-col">Trung vị (thanh)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+
+        <h3 class="career-h">Lượt gần đây</h3>
+        <table class="data" id="recent-table">
+          <thead><tr><th scope="col">File</th><th scope="col">Trạng thái</th><th scope="col" class="num">Giây</th><th scope="col" class="num">Việc</th><th scope="col">Người dùng sửa</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <!-- Job -->
+      <section id="jobs-admin" class="admin-sec" aria-labelledby="jobs-title">
+        <div class="sec-head"><h2 id="jobs-title">Job</h2></div>
+        <form id="job-search" class="inline-form" role="search">
+          <label class="visually-hidden" for="q">Tìm job</label>
+          <input id="q" type="search" placeholder="Tìm theo tiêu đề, công ty hoặc mã job">
+          <button type="submit" class="ghost">Tìm</button>
+        </form>
+        <table class="data" id="job-table">
+          <thead><tr><th scope="col">Tiêu đề</th><th scope="col">Công ty</th><th scope="col">Cấp độ</th><th scope="col" class="num">Kỹ năng</th><th scope="col"><span class="visually-hidden">Thao tác</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="pager"><button type="button" class="ghost" id="prev">Trước</button><button type="button" class="ghost" id="next">Sau</button></div>
+        <article id="job-detail" class="job-detail" hidden aria-live="polite"></article>
+
+        <details class="add-job">
+          <summary>Thêm job mới</summary>
+          <form id="add-job" class="stack" novalidate>
+            <label class="field"><span>Tiêu đề</span><input name="title" required maxlength="300"></label>
+            <label class="field"><span>Công ty</span><input name="company" required maxlength="300"></label>
+            <label class="field"><span>Cấp độ</span>
+              <select name="experience">
+                <option value="">Không rõ</option><option>Internship</option><option>Entry level</option><option>Associate</option>
+                <option>Mid-Senior level</option><option>Director</option><option>Executive</option>
+              </select>
+            </label>
+            <label class="field"><span>Mô tả công việc (ít nhất 50 ký tự)</span><textarea name="description" rows="8" required minlength="50"></textarea></label>
+            <label class="check"><input type="checkbox" name="extract_skills" checked> Trích kỹ năng ngay (thêm khoảng 3 giây)</label>
+            <button class="primary" type="submit">Thêm và nhúng vào Vector DB</button>
+            <p class="form-error" id="add-error" role="alert" hidden></p>
+          </form>
+        </details>
+      </section>
+
+      <!-- Vector DB -->
+      <section id="vectordb" class="admin-sec" aria-labelledby="vdb-title">
+        <div class="sec-head"><h2 id="vdb-title">Vector DB</h2></div>
+        <p class="sec-lede" id="vdb-line"></p>
+        <div class="actions">
+          <form class="inline-form" data-task="crawl">
+            <label for="n-crawl">Crawl</label>
+            <input id="n-crawl" type="number" min="1" max="200" value="20"> <span>job mới mỗi nguồn (ITviec, VietnamWorks), rồi nhúng vào Vector DB</span>
+            <button class="ghost" type="submit">Chạy nền</button>
+          </form>
+          <form class="inline-form" data-task="extract-skills">
+            <label for="n-skills">Trích sẵn kỹ năng cho</label>
+            <input id="n-skills" type="number" min="1" max="5000" value="50"> <span>job chưa có</span>
+            <button class="ghost" type="submit">Chạy nền</button>
+          </form>
+          <form class="inline-form" data-task="refresh-meta">
+            <label for="n-meta">Cập nhật metadata</label>
+            <input id="n-meta" type="number" min="50" max="5000" value="500"> <span>job mỗi lô theo luật hiện tại (không nhúng lại)</span>
+            <button class="ghost" type="submit">Chạy nền</button>
+          </form>
+          <form class="inline-form" data-task="embed-missing">
+            <label for="n-embed">Nhúng</label>
+            <input id="n-embed" type="number" min="1" max="5000" value="500"> <span>job thiếu vector</span>
+            <button class="ghost" type="submit">Chạy nền</button>
+          </form>
+        </div>
+        <p class="sec-lede">Việc nền chạy từng lô 8 job và nhường máy cho lượt tìm việc của ứng viên giữa các lô. Crawler tôn trọng robots.txt, cách nhau ít nhất 3 giây mỗi request và dừng nếu trang chặn bot; TopCV, JobsGO chặn bot bằng Cloudflare nên không dùng.</p>
+        <ol class="tasks" id="tasks"></ol>
+      </section>
+
+      <!-- Model -->
+      <section id="models" class="admin-sec" aria-labelledby="models-title">
+        <div class="sec-head"><h2 id="models-title">Model</h2></div>
+        <table class="data" id="model-table"><tbody></tbody></table>
+        <form id="cvp-form" class="inline-form">
+          <label for="cvp">Model đọc CV</label>
+          <select id="cvp"></select>
+          <button class="ghost" type="submit">Áp dụng</button>
+          <span class="form-note" id="cvp-note" role="status"></span>
+        </form>
+        <p class="sec-lede" id="ollama-line"></p>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>

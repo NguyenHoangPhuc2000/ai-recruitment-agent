@@ -1,0 +1,45 @@
+{
+ "n_sample": 99,
+ "n_rated": 99,
+ "rater2": "LLM (không rõ model)",
+ "rater2_file": "rater2_llm.csv",
+ "exact": 0.737,
+ "kappa": 0.606,
+ "kappa_quadratic": 0.779,
+ "kappa_binary": 0.806,
+ "ci95": {
+  "exact": [
+   0.646,
+   0.828
+  ],
+  "kappa": [
+   0.465,
+   0.74
+  ],
+  "kappa_quadratic": [
+   0.674,
+   0.863
+  ],
+  "kappa_binary": [
+   0.667,
+   0.926
+  ]
+ },
+ "confusion": [
+  [
+   25,
+   7,
+   1
+  ],
+  [
+   0,
+   21,
+   12
+  ],
+  [
+   0,
+   6,
+   27
+  ]
+ ]
+}

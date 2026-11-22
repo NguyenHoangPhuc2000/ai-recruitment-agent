@@ -1,0 +1,43 @@
+{
+ "model": "Qwen/Qwen2.5-3B-Instruct",
+ "epochs": 1,
+ "lr": 0.0002,
+ "lora_r": 16,
+ "max_len": 1024,
+ "n_train": 1800,
+ "n_eval": 100,
+ "train_minutes": 42.6,
+ "gpu": "Tesla T4",
+ "base": {
+  "n": 100.0,
+  "json_valid": 1.0,
+  "json_acc": 0.965,
+  "exact_all": 0.81,
+  "skill_p": 0.9185,
+  "skill_r": 0.997,
+  "skill_f1": 0.9561,
+  "acc_name": 1.0,
+  "acc_email": 0.86,
+  "acc_phone": 1.0,
+  "acc_title": 0.98,
+  "acc_years_experience": 0.97,
+  "acc_education": 0.98,
+  "s_per_cv": 2.15
+ },
+ "finetuned": {
+  "n": 100.0,
+  "json_valid": 1.0,
+  "json_acc": 0.9967,
+  "exact_all": 0.98,
+  "skill_p": 1.0,
+  "skill_r": 1.0,
+  "skill_f1": 1.0,
+  "acc_name": 0.99,
+  "acc_email": 0.99,
+  "acc_phone": 1.0,
+  "acc_title": 1.0,
+  "acc_years_experience": 1.0,
+  "acc_education": 1.0,
+  "s_per_cv": 5.56
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "n": 30,
+ "scores": {
+  "all": {
+   "employment_type": {
+    "n_pred": 5,
+    "n_gold": 4,
+    "tp": 4,
+    "precision": 0.8,
+    "recall": 1.0,
+    "f1": 0.888888888888889
+   },
+   "work_mode": {
+    "n_pred": 5,
+    "n_gold": 5,
+    "tp": 5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "years_required": {
+    "n_pred": 19,
+    "n_gold": 19,
+    "tp": 19,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "education": {
+    "n_pred": 17,
+    "n_gold": 17,
+    "tp": 16,
+    "precision": 0.9411764705882353,
+    "recall": 0.9411764705882353,
+    "f1": 0.9411764705882353
+   },
+   "salary": {
+    "n_pred": 11,
+    "n_gold": 11,
+    "tp": 10,
+    "precision": 0.9090909090909091,
+    "recall": 0.9090909090909091,
+    "f1": 0.9090909090909091
+   }
+  },
+  "intl": {
+   "employment_type": {
+    "n_pred": 4,
+    "n_gold": 3,
+    "tp": 3,
+    "precision": 0.75,
+    "recall": 1.0,
+    "f1": 0.8571428571428571
+   },
+   "work_mode": {
+    "n_pred": 3,
+    "n_gold": 3,
+    "tp": 3,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "years_required": {
+    "n_pred": 8,
+    "n_gold": 8,
+    "tp": 8,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "education": {
+    "n_pred": 8,
+    "n_gold": 8,
+    "tp": 7,
+    "precision": 0.875,
+    "recall": 0.875,
+    "f1": 0.875
+   },
+   "salary": {
+    "n_pred": 3,
+    "n_gold": 3,
+    "tp": 2,
+    "precision": 0.6666666666666666,
+    "recall": 0.6666666666666666,
+    "f1": 0.6666666666666666
+   }
+  },
+  "vn": {
+   "employment_type": {
+    "n_pred": 1,
+    "n_gold": 1,
+    "tp": 1,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "work_mode": {
+    "n_pred": 2,
+    "n_gold": 2,
+    "tp": 2,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "years_required": {
+    "n_pred": 11,
+    "n_gold": 11,
+    "tp": 11,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "education": {
+    "n_pred": 9,
+    "n_gold": 9,
+    "tp": 9,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "salary": {
+    "n_pred": 8,
+    "n_gold": 8,
+    "tp": 8,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   }
+  }
+ },
+ "errors": [
+  {
+   "job_id": "3891090692",
+   "title": "Safety Coordinator",
+   "field": "education",
+   "pred": null,
+   "gold": "associate"
+  },
+  {
+   "job_id": "3884992282",
+   "title": "Sr. Manager Solutions Architecture - Generative AI, AWS Startups",
+   "field": "salary",
+   "pred": {
+    "min": 160800.0,
+    "max": 160800.0,
+    "currency": "USD",
+    "period": "year"
+   },
+   "gold": {
+    "min": 160800.0,
+    "max": 312800.0,
+    "currency": "USD",
+    "period": "year"
+   }
+  },
+  {
+   "job_id": "3902753449",
+   "title": "Operations Manager - Hilton Home2 Suites",
+   "field": "employment_type",
+   "pred": "full-time",
+   "gold": null
+  },
+  {
+   "job_id": "3902753449",
+   "title": "Operations Manager - Hilton Home2 Suites",
+   "field": "education",
+   "pred": "bachelor",
+   "gold": null
+  }
+ ]
+}

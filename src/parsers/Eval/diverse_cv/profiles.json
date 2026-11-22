@@ -1,0 +1,666 @@
+[
+ {
+  "name": "Nguyễn Văn An",
+  "email": "nguyenvanan.dev@example.com",
+  "phone": "+84 901 234 567",
+  "title": "Backend Developer",
+  "summary": "Passionate Backend Developer specializing in building scalable distributed systems and high-performance APIs. Adept at leveraging modern cloud infrastructure and database optimization techniques to deliver robust software solutions.",
+  "jobs": [
+   {
+    "title": "Senior Backend Engineer",
+    "company": "Vortex Cloud Technologies",
+    "start": "06/2019",
+    "end": "Present",
+    "bullets": [
+     "Designed and implemented microservices architecture using Node.js and TypeScript, reducing system latency by 35%.",
+     "Optimized PostgreSQL database queries and implemented Redis caching layers to handle over 5 million daily active requests."
+    ]
+   },
+   {
+    "title": "Backend Developer",
+    "company": "CyberPulse Solutions",
+    "start": "03/2015",
+    "end": "05/2019",
+    "bullets": [
+     "Developed and maintained RESTful APIs using Python and Django framework for enterprise-grade financial applications.",
+     "Automated CI/CD pipelines utilizing Docker and Jenkins, decreasing deployment time by 50%."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Bachelor of Science in Computer Science",
+    "school": "Hanoi University of Science and Technology",
+    "start": "2011",
+    "end": "2015"
+   }
+  ],
+  "skills": [
+   "Node.js",
+   "Python",
+   "TypeScript",
+   "PostgreSQL",
+   "Redis",
+   "Docker",
+   "Kubernetes",
+   "RESTful APIs",
+   "Microservices",
+   "Git"
+  ],
+  "languages": [
+   "Vietnamese",
+   "English"
+  ],
+  "lang": "en",
+  "occupation": "Backend Developer",
+  "id": "01"
+ },
+ {
+  "name": "Nguyễn Văn Hoàng",
+  "email": "hoang.nguyenvan@example.com",
+  "phone": "0912345678",
+  "title": "Lập trình viên Java",
+  "summary": "Chuyên gia phát triển phần mềm với nền tảng vững chắc trong việc xây dựng hệ thống phân tán và ứng dụng doanh nghiệp bằng Java. Đam mê tối ưu hóa hiệu năng mã nguồn và áp dụng các tiêu chuẩn thiết kế hiện đại.",
+  "jobs": [
+   {
+    "title": "Kỹ sư phần mềm Java",
+    "company": "Công ty Cổ phần Công nghệ Sao Việt",
+    "start": "06/2019",
+    "end": "Present",
+    "bullets": [
+     "Phát triển và bảo trì các dịch vụ vi mô (Microservices) sử dụng Spring Boot và Spring Cloud phục vụ hàng triệu người dùng.",
+     "Tối ưu hóa các truy vấn cơ sở dữ liệu MySQL và Redis giúp cải thiện 30% tốc độ phản hồi của hệ thống."
+    ]
+   },
+   {
+    "title": "Lập trình viên Java Junior",
+    "company": "Công ty TNHH Giải pháp Số Á Châu",
+    "start": "01/2015",
+    "end": "05/2019",
+    "bullets": [
+     "Xây dựng các tính năng cốt lõi cho hệ thống thương mại điện tử sử dụng Java EE và Hibernate ORM.",
+     "Phối hợp với đội ngũ kiểm thử (QA) để viết unit test bằng JUnit và Mockito, đảm bảo độ bao phủ mã nguồn đạt trên 80%."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Công nghệ Thông tin",
+    "school": "Đại học Bách Khoa Hà Nội",
+    "start": "2010",
+    "end": "2014"
+   }
+  ],
+  "skills": [
+   "Java",
+   "Spring Boot",
+   "Hibernate",
+   "Microservices",
+   "MySQL",
+   "Redis",
+   "Docker",
+   "Git",
+   "Maven",
+   "RESTful API"
+  ],
+  "languages": [
+   "Tiếng Việt (Bản ngữ)",
+   "Tiếng Anh (Trung cấp)"
+  ],
+  "lang": "vi",
+  "occupation": "Lập trình viên Java",
+  "id": "02"
+ },
+ {
+  "name": "Nguyễn Thị Mai Phương",
+  "email": "phuong.nguyenrn@example.com",
+  "phone": "+84 901 234 567",
+  "title": "Registered Nurse",
+  "summary": "Dedicated Registered Nurse committed to delivering high-quality patient-centered care and clinical excellence. Proven ability to collaborate with multidisciplinary healthcare teams in fast-paced medical environments.",
+  "jobs": [
+   {
+    "title": "Registered Nurse - ICU",
+    "company": "Bệnh viện Đa khoa Quốc tế Phượng Hoàng",
+    "start": "06/2019",
+    "end": "Present",
+    "bullets": [
+     "Monitor critical patients, administer medications, and manage advanced life support equipment in the Intensive Care Unit.",
+     "Collaborate with physicians and specialists to develop and execute comprehensive individualized care plans."
+    ]
+   },
+   {
+    "title": "Staff Nurse - Medical Surgical",
+    "company": "Bệnh viện Tư nhân Á Châu",
+    "start": "01/2014",
+    "end": "05/2019",
+    "bullets": [
+     "Provided comprehensive nursing care for post-operative and acutely ill patients across a 40-bed unit.",
+     "Educated patients and their families on post-discharge care, medication management, and preventive health measures."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Bachelor of Science in Nursing",
+    "school": "Đại học Y Dược TP. Hồ Chí Minh",
+    "start": "2009",
+    "end": "2013"
+   }
+  ],
+  "skills": [
+   "Patient Assessment",
+   "Critical Care Nursing",
+   "Medication Administration",
+   "Wound Care",
+   "IV Insertion and Management",
+   "Electronic Health Records (EHR)",
+   "Emergency Response",
+   "Patient Education",
+   "Infection Control",
+   "Multidisciplinary Collaboration"
+  ],
+  "languages": [
+   "Vietnamese",
+   "English"
+  ],
+  "lang": "en",
+  "occupation": "Registered Nurse",
+  "id": "03"
+ },
+ {
+  "name": "Nguyễn Thị Mai Anh",
+  "email": "maianh.nguyen@email.vn",
+  "phone": "0912345678",
+  "title": "Kế toán tổng hợp",
+  "summary": "Chuyên gia kế toán tổng hợp với nền tảng vững chắc về luật thuế và chuẩn mực kế toán Việt Nam. Thành thạo việc tối ưu hóa quy trình tài chính và lập báo cáo quản trị chất lượng cao.",
+  "jobs": [
+   {
+    "title": "Kế toán tổng hợp",
+    "company": "Công ty Cổ phần Thương mại và Dịch vụ Sao Mai",
+    "start": "01/2020",
+    "end": "Present",
+    "bullets": [
+     "Lập báo cáo tài chính định kỳ, báo cáo thuế và quyết toán năm cho doanh nghiệp.",
+     "Kiểm soát toàn bộ hệ thống chứng từ thu, chi, công nợ và kho hàng.",
+     "Phối hợp với cơ quan kiểm toán và cơ quan thuế trong các kỳ thanh tra."
+    ]
+   },
+   {
+    "title": "Kế toán nội bộ",
+    "company": "Công ty TNHH Giải pháp Công nghệ Minh Long",
+    "start": "06/2015",
+    "end": "12/2019",
+    "bullets": [
+     "Theo dõi và hạch toán các nghiệp vụ thu chi, lương và bảo hiểm xã hội.",
+     "Lập bảng cân đối phát sinh và quản lý dòng tiền hàng tháng."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Kế toán",
+    "school": "Học viện Tài chính",
+    "start": "2011",
+    "end": "2015"
+   }
+  ],
+  "skills": [
+   "Lập báo cáo tài chính",
+   "Kê khai thuế (GTGT, TNDN, TNCN)",
+   "Phân tích tài chính",
+   "Sử dụng phần mềm MISA",
+   "Thành thạo Excel nâng cao",
+   "Quản lý công nợ",
+   "Kiểm soát chi phí",
+   "Luật thuế Việt Nam"
+  ],
+  "languages": [
+   "Tiếng Việt (Bản ngữ)",
+   "Tiếng Anh (Giao tiếp)"
+  ],
+  "lang": "vi",
+  "occupation": "Kế toán tổng hợp",
+  "id": "04"
+ },
+ {
+  "name": "Nguyễn Hoàng Anh",
+  "email": "hoanganh.marketing@gmail.com",
+  "phone": "+84 901 234 567",
+  "title": "Marketing Manager",
+  "summary": "Chuyên gia hoạch định chiến lược thương hiệu và tối ưu hóa phễu chuyển đổi số toàn diện. Đam mê dẫn dắt các chiến dịch sáng tạo nhằm thúc đẩy tăng trưởng doanh thu và mở rộng thị phần bền vững.",
+  "jobs": [
+   {
+    "title": "Marketing Manager",
+    "company": "Công ty Cổ phần Giải pháp Công nghệ VinaTech",
+    "start": "01/2020",
+    "end": "Present",
+    "bullets": [
+     "Xây dựng và thực thi chiến lược marketing tổng thể giúp tăng 45% lượng khách hàng tiềm năng trong vòng hai năm.",
+     "Quản lý ngân sách marketing trị giá hơn 2 triệu USD và tối ưu hóa chi phí quảng cáo đa kênh."
+    ]
+   },
+   {
+    "title": "Senior Digital Marketer",
+    "company": "Tập đoàn Truyền thông Sáng tạo Á Châu",
+    "start": "06/2015",
+    "end": "12/2019",
+    "bullets": [
+     "Lên kế hoạch và triển khai các chiến dịch quảng cáo kỹ thuật số đạt tỷ lệ ROI vượt 150% so với KPI đề ra.",
+     "Dẫn dắt đội ngũ 8 nhân sự gồm các chuyên viên content, SEO và performance marketing."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Quản trị Kinh doanh",
+    "school": "Đại học Kinh tế Quốc dân",
+    "start": "2011",
+    "end": "2015"
+   }
+  ],
+  "skills": [
+   "Brand Strategy",
+   "Digital Marketing",
+   "SEO/SEM",
+   "Campaign Management",
+   "Budgeting & Forecasting",
+   "Data Analytics",
+   "Team Leadership",
+   "Content Strategy",
+   "Conversion Rate Optimization"
+  ],
+  "languages": [
+   "Tiếng Việt",
+   "Tiếng Anh"
+  ],
+  "lang": "en",
+  "occupation": "Marketing Manager",
+  "id": "05"
+ },
+ {
+  "name": "Nguyễn Thị Mai Anh",
+  "email": "maianh.nguyen@email.com",
+  "phone": "0912345678",
+  "title": "Giáo viên tiểu học",
+  "summary": "Tâm huyết với sự nghiệp trồng người và luôn áp dụng các phương pháp giảng dạy hiện đại, lấy học sinh làm trung tâm. Cam kết xây dựng môi trường học tập an toàn, thân thiện và phát triển toàn diện cho học sinh.",
+  "jobs": [
+   {
+    "title": "Giáo viên chủ nhiệm lớp 3",
+    "company": "Trường Tiểu học Ánh Dương",
+    "start": "09/2018",
+    "end": "Present",
+    "bullets": [
+     "Thiết kế và triển khai kế hoạch giảng dạy bám sát chương trình giáo dục phổ thông mới.",
+     "Ứng dụng công nghệ thông tin và trò chơi tương tác vào các tiết học nhằm kích thích sự sáng tạo của học sinh."
+    ]
+   },
+   {
+    "title": "Giáo viên dạy thay thế và trợ giảng",
+    "company": "Trường Tiểu học Hoa Mai",
+    "start": "08/2015",
+    "end": "06/2018",
+    "bullets": [
+     "Hỗ trợ giáo viên chính trong việc quản lý lớp học và chuẩn bị học liệu cho các giờ lên lớp.",
+     "Tổ chức các hoạt động ngoại khóa và phụ đạo cho học sinh tiếp thu chậm."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Sư phạm Tiểu học",
+    "school": "Đại học Sư phạm Hà Nội",
+    "start": "2011",
+    "end": "2015"
+   }
+  ],
+  "skills": [
+   "Quản lý lớp học",
+   "Thiết kế giáo án sáng tạo",
+   "Tâm lý học lứa tuổi học sinh",
+   "Kỹ năng giao tiếp với phụ huynh",
+   "Ứng dụng CNTT trong dạy học",
+   "Tổ chức hoạt động ngoại khóa",
+   "Đánh giá năng lực học sinh",
+   "Kỹ năng kiên nhẫn và thấu cảm"
+  ],
+  "languages": [
+   "Tiếng Việt",
+   "Tiếng Anh"
+  ],
+  "lang": "vi",
+  "occupation": "Giáo viên tiểu học",
+  "id": "06"
+ },
+ {
+  "name": "Nguyễn Văn Hùng",
+  "email": "hung.nguyen.civil@email.com",
+  "phone": "+84 905 123 456",
+  "title": "Civil Engineer",
+  "summary": "Dedicated civil engineer with a strong foundation in structural design and site management. Passionate about delivering sustainable infrastructure projects on time and within budget.",
+  "jobs": [
+   {
+    "title": "Senior Civil Engineer",
+    "company": "Phát Đạt Construction Corporation",
+    "start": "03/2019",
+    "end": "Present",
+    "bullets": [
+     "Manage daily site operations and coordinate with contractors to ensure adherence to structural designs and safety regulations.",
+     "Review and approve engineering drawings, material specifications, and cost estimates for high-rise commercial buildings."
+    ]
+   },
+   {
+    "title": "Junior Structural Engineer",
+    "company": "Á Châu Engineering Consultants",
+    "start": "06/2014",
+    "end": "02/2019",
+    "bullets": [
+     "Performed structural analysis and calculations for reinforced concrete and steel structures using AutoCAD and ETABS.",
+     "Prepared detailed technical reports and conducted regular quality control inspections at various construction sites."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Bachelor of Science in Civil Engineering",
+    "school": "Hanoi University of Civil Engineering",
+    "start": "2010",
+    "end": "2014"
+   }
+  ],
+  "skills": [
+   "AutoCAD",
+   "ETABS",
+   "STAAD.Pro",
+   "Structural Analysis",
+   "Project Management",
+   "Site Inspection",
+   "Cost Estimation",
+   "Rebar Detailing",
+   "Safety Compliance",
+   "Contract Negotiation"
+  ],
+  "languages": [
+   "Vietnamese",
+   "English"
+  ],
+  "lang": "en",
+  "occupation": "Civil Engineer",
+  "id": "07"
+ },
+ {
+  "name": "Nguyễn Thị Mai Anh",
+  "email": "maianh.nguyen@email.vn",
+  "phone": "0901234567",
+  "title": "Chuyên viên nhân sự",
+  "summary": "Là một chuyên viên nhân sự nhiệt huyết, tôi luôn nỗ lực xây dựng môi trường làm việc gắn kết và tối ưu hóa hiệu suất đội ngũ. Tôi có thế mạnh trong việc tuyển dụng nhân tài, phát triển văn hóa doanh nghiệp và quản lý quan hệ lao động.",
+  "jobs": [
+   {
+    "title": "Chuyên viên nhân sự",
+    "company": "Công ty TNHH Công nghệ Sao Mai",
+    "start": "01/2019",
+    "end": "Present",
+    "bullets": [
+     "Chủ trì quy trình tuyển dụng từ khâu lập kế hoạch, sàng lọc hồ sơ đến phỏng vấn và hội nhập nhân sự mới cho các phòng ban.",
+     "Xây dựng và triển khai các chính sách phúc lợi, chương trình đào tạo nội bộ nhằm nâng cao năng lực nhân viên."
+    ]
+   },
+   {
+    "title": "Nhân viên Tuyển dụng và Đào tạo",
+    "company": "Công ty Cổ phần Thương mại Hoàng Long",
+    "start": "06/2015",
+    "end": "12/2018",
+    "bullets": [
+     "Tìm kiếm và thu hút ứng viên tiềm năng thông qua các nền tảng tuyển dụng trực tuyến và mạng xã hội.",
+     "Hỗ trợ tổ chức các sự kiện gắn kết nội bộ và đánh giá hiệu quả công việc định kỳ cho nhân sự."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Quản trị Kinh doanh",
+    "school": "Đại học Kinh tế Quốc dân",
+    "start": "2011",
+    "end": "2015"
+   }
+  ],
+  "skills": [
+   "Tuyển dụng nhân sự",
+   "Quản trị hiệu suất",
+   "Đào tạo và phát triển",
+   "Pháp luật lao động",
+   "Truyền thông nội bộ",
+   "Giải quyết vấn đề",
+   "Kỹ năng phỏng vấn",
+   "Đàm phán",
+   "Làm việc nhóm"
+  ],
+  "languages": [
+   "Tiếng Việt",
+   "Tiếng Anh"
+  ],
+  "lang": "vi",
+  "occupation": "Chuyên viên nhân sự",
+  "id": "08"
+ },
+ {
+  "name": "Nguyễn Hoàng Lan",
+  "email": "lan.nguyen.design@example.com",
+  "phone": "+84 912 345 678",
+  "title": "Graphic Designer",
+  "summary": "Creative Graphic Designer specializing in brand identity and digital illustration with a passion for minimalist aesthetics. Adept at translating complex concepts into compelling visual stories that resonate with target audiences.",
+  "jobs": [
+   {
+    "title": "Senior Graphic Designer",
+    "company": "Vivid Media Agency",
+    "start": "06/2019",
+    "end": "Present",
+    "bullets": [
+     "Led the visual rebranding for major e-commerce clients, resulting in a 35% increase in user engagement.",
+     "Managed a team of junior designers to produce high-impact marketing campaigns across digital and print platforms."
+    ]
+   },
+   {
+    "title": "UI/UX & Brand Designer",
+    "company": "Sáng Tạo Digital",
+    "start": "01/2015",
+    "end": "05/2019",
+    "bullets": [
+     "Designed intuitive user interfaces and design systems for mobile applications using Figma.",
+     "Collaborated with marketing teams to create engaging social media assets and promotional banners."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Bachelor of Arts in Graphic Design",
+    "school": "Đại học Mỹ thuật Công nghiệp Hà Nội",
+    "start": "2010",
+    "end": "2014"
+   }
+  ],
+  "skills": [
+   "Adobe Photoshop",
+   "Adobe Illustrator",
+   "Adobe InDesign",
+   "Figma",
+   "Typography",
+   "Brand Identity",
+   "UI/UX Design",
+   "Color Theory",
+   "Print Production",
+   "Motion Graphics"
+  ],
+  "languages": [
+   "Vietnamese (Native)",
+   "English (Professional)"
+  ],
+  "lang": "en",
+  "occupation": "Graphic Designer",
+  "id": "09"
+ },
+ {
+  "name": "Nguyễn Văn Hùng",
+  "email": "hung.nguyenvan.sales@gmail.com",
+  "phone": "0912345678",
+  "title": "Nhân viên kinh doanh",
+  "summary": "Là một người đam mê lĩnh vực phát triển kinh doanh với khả năng giao tiếp và thuyết phục xuất sắc. Luôn nỗ lực vượt chỉ tiêu doanh số và mang lại giá trị tối ưu cho khách hàng.",
+  "jobs": [
+   {
+    "title": "Chuyên viên Kinh doanh",
+    "company": "Công ty TNHH Giải pháp Công nghệ Sao Mai",
+    "start": "03/2020",
+    "end": "Present",
+    "bullets": [
+     "Xây dựng và duy trì mối quan hệ bền vững với hơn 50 khách hàng doanh nghiệp lớn.",
+     "Đạt và vượt 120% chỉ tiêu doanh số được giao trong 4 quý liên tiếp."
+    ]
+   },
+   {
+    "title": "Nhân viên Phát triển Thị trường",
+    "company": "Công ty Cổ phần Thương mại Đại Dương",
+    "start": "06/2016",
+    "end": "02/2020",
+    "bullets": [
+     "Tìm kiếm và tiếp cận khách hàng tiềm năng qua các kênh trực tuyến và trực tiếp.",
+     "Đàm phán và chốt thành công các hợp đồng cung cấp dịch vụ giá trị cao."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Cử nhân Quản trị Kinh doanh",
+    "school": "Đại học Kinh tế Quốc dân",
+    "start": "2012",
+    "end": "2016"
+   }
+  ],
+  "skills": [
+   "Kỹ năng đàm phán",
+   "Thuyết phục khách hàng",
+   "Lập kế hoạch kinh doanh",
+   "Quản lý quan hệ khách hàng (CRM)",
+   "Nghiên cứu thị trường",
+   "Giải quyết vấn đề",
+   "Làm việc nhóm",
+   "Giao tiếp hiệu quả",
+   "Chịu áp lực công việc cao"
+  ],
+  "languages": [
+   "Tiếng Việt",
+   "Tiếng Anh"
+  ],
+  "lang": "vi",
+  "occupation": "Nhân viên kinh doanh",
+  "id": "10"
+ },
+ {
+  "name": "Nguyễn Văn An",
+  "email": "nguyenvanan.data@gmail.com",
+  "phone": "+84 901 234 567",
+  "title": "Data Analyst",
+  "summary": "Passionate data analyst skilled in transforming complex datasets into actionable business insights. Adept at leveraging advanced analytical tools to drive strategic decision-making and optimize operational efficiency.",
+  "jobs": [
+   {
+    "title": "Senior Data Analyst",
+    "company": "VinaTech Solutions",
+    "start": "01/2020",
+    "end": "Present",
+    "bullets": [
+     "Developed comprehensive dashboards using Tableau to track key performance indicators, resulting in a 15% increase in operational efficiency.",
+     "Conducted deep-dive cohort analyses using SQL and Python to identify customer churn patterns and improve retention strategies."
+    ]
+   },
+   {
+    "title": "Junior Data Analyst",
+    "company": "Mekong Analytics",
+    "start": "06/2016",
+    "end": "12/2019",
+    "bullets": [
+     "Cleaned, transformed, and validated large datasets from multiple sources to ensure high data integrity for reporting.",
+     "Collaborated with marketing teams to evaluate campaign effectiveness through A/B testing and statistical analysis."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Bachelor of Science in Statistics",
+    "school": "Vietnam National University",
+    "start": "2012",
+    "end": "2016"
+   }
+  ],
+  "skills": [
+   "SQL",
+   "Python",
+   "Tableau",
+   "Power BI",
+   "Data Visualization",
+   "Statistical Analysis",
+   "Excel",
+   "Data Cleaning",
+   "A/B Testing",
+   "ETL Processes"
+  ],
+  "languages": [
+   "Vietnamese (Native)",
+   "English (Professional)"
+  ],
+  "lang": "en",
+  "occupation": "Data Analyst",
+  "id": "11"
+ },
+ {
+  "name": "Nguyễn Văn Hùng",
+  "email": "nguyenvanhung.chef@gmail.com",
+  "phone": "0905123456",
+  "title": "Đầu bếp chuyên nghiệp",
+  "summary": "Chuyên gia ẩm thực với sự am hiểu sâu sắc về văn hóa ẩm thực Á - Âu và nghệ thuật trình bày món ăn tinh tế. Cam kết mang đến những trải nghiệm vị giác thăng hoa cho thực khách thông qua việc tuyển chọn nguyên liệu khắt khe và quy trình chế biến chuẩn mực.",
+  "jobs": [
+   {
+    "title": "Bếp trưởng điều hành",
+    "company": "Nhà hàng Sài Gòn Gourmet",
+    "start": "01/2020",
+    "end": "Present",
+    "bullets": [
+     "Quản lý toàn bộ vận hành của khu vực bếp, từ khâu lên thực đơn đến kiểm soát chất lượng món ăn.",
+     "Đào tạo và dẫn dắt đội ngũ 15 đầu bếp phụ đảm bảo tiêu chuẩn vệ sinh an toàn thực phẩm nghiêm ngặt."
+    ]
+   },
+   {
+    "title": "Đầu bếp chính",
+    "company": "Khách sạn Horizon Đà Nẵng",
+    "start": "06/2015",
+    "end": "12/2019",
+    "bullets": [
+     "Chịu trách nhiệm chế biến các món Âu cao cấp phục vụ tiệc buffet và gọi món.",
+     "Tối ưu hóa quy trình nhập nguyên liệu giúp giảm 15% chi phí hao hụt hàng tuần."
+    ]
+   }
+  ],
+  "education": [
+   {
+    "degree": "Chứng chỉ Kỹ thuật chế biến món ăn",
+    "school": "Trường Trung cấp Du lịch Sài Gòn",
+    "start": "2012",
+    "end": "2014"
+   }
+  ],
+  "skills": [
+   "Chế biến món Âu - Á",
+   "Cắt thái chuyên nghiệp",
+   "Quản lý bếp",
+   "Kiểm soát an toàn vệ sinh thực phẩm",
+   "Lên thực đơn sáng tạo",
+   "Quản lý chi phí thực phẩm",
+   "Pha chế sốt",
+   "Trang trí món ăn"
+  ],
+  "languages": [
+   "Tiếng Việt",
+   "Tiếng Anh"
+  ],
+  "lang": "vi",
+  "occupation": "Đầu bếp",
+  "id": "12"
+ }
+]

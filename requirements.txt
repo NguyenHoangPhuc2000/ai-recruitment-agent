@@ -18,6 +18,8 @@ pgvector>=0.2.5
 
 # --- Document Parsers & Data Preprocessing ---
 pdfplumber>=0.11.0
+rapidocr-onnxruntime>=1.3.0   # OCR CV dạng ảnh / PDF scan (cv_parser)
+easyocr>=1.7.0                # đọc lại CV scan tiếng Việt để giữ dấu; cần torch, thiếu thì OCR không dấu
 pypdf>=4.2.0
 python-docx>=1.1.0
 beautifulsoup4>=4.12.0
@@ -27,11 +29,20 @@ numpy>=1.24.0
 # --- Web Backend & API ---
 fastapi>=0.111.0
 uvicorn>=0.30.0
+python-multipart>=0.0.29
 pydantic>=2.7.0
 requests>=2.31.0
 httpx>=0.27.0
+prometheus-client>=0.20     # GET /metrics
+rapidfuzz>=3.0               # web/suggest, cv_parser: khớp chuỗi gõ sai
+redis>=5.0                   # redis_cache.py: cache tìm job (tuỳ chọn, REDIS_URL)
 
 # --- Evaluation & Utilities ---
 scikit-learn>=1.4.0
+nltk>=3.8                     # stopwords cho nhánh keyword của search
 python-dotenv>=1.0.0
 tqdm>=4.65.0
+tabulate>=0.9
+mlflow>=3.0                   # eval_tracking.py: ghi kết quả eval
+wandb>=0.18                   # eval_tracking.py: ghi song song lên W&B (tuỳ chọn, WANDB_PROJECT)
+psutil>=5.9                   # eval_latency: RAM mỗi lượt

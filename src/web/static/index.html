@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Việc làm hợp với CV của bạn</title>
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba29">
+</head>
+<body class="candidate">
+  <a class="skip" href="#results">Bỏ qua tới kết quả</a>
+
+  <div class="shell">
+    <aside class="rail" aria-label="Tải CV và bộ lọc">
+      <h1 class="brand">Việc hợp với CV</h1>
+      <p class="field-hint"><a href="/sessions">Phiên tuyển dụng (dành cho HR) →</a></p>
+
+      <form id="upload" class="drop" novalidate>
+        <input id="file" name="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt" class="visually-hidden" multiple>
+        <label for="file" class="drop-target" id="drop-target">
+          <span class="drop-main">Chọn hoặc thả CV vào đây</span>
+          <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB. Nhiều CV (tối đa 30) sẽ chạy theo lô.</span>
+        </label>
+        <p class="file-name" id="file-name" hidden></p>
+        <details class="paste">
+          <summary>Hoặc dán nội dung CV</summary>
+          <label class="field"><span>Nội dung CV dạng văn bản</span>
+            <textarea id="cv-text" rows="7" placeholder="Dán toàn bộ CV: liên hệ, kinh nghiệm, học vấn, kỹ năng…"></textarea>
+          </label>
+          <button type="button" class="toggle" id="use-text">Dùng văn bản này</button>
+        </details>
+
+        <label class="field"><span>Phạm vi</span>
+          <select name="market">
+            <option value="vn" selected>Việt Nam (ITviec, VietnamWorks)</option>
+            <option value="intl">Quốc tế (LinkedIn, chậm hơn)</option>
+            <option value="all">Tất cả (chậm hơn)</option>
+          </select>
+        </label>
+
+        <details class="more-filters">
+          <summary>Thêm bộ lọc</summary>
+          <fieldset class="filters">
+            <legend class="visually-hidden">Bộ lọc việc làm</legend>
+            <label class="field"><span>Ngôn ngữ tin tuyển dụng</span>
+              <select name="lang"><option value="">Tất cả</option><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select>
+            </label>
+            <label class="field"><span>Cấp độ</span>
+              <select name="level">
+                <option value="">Tất cả</option><option>Internship</option><option>Entry level</option><option>Associate</option>
+                <option>Mid-Senior level</option><option>Director</option><option>Executive</option>
+              </select>
+            </label>
+            <label class="field"><span>Đăng trong</span>
+              <select name="max_age_days"><option value="0">Không giới hạn</option><option value="30">30 ngày</option><option value="60">60 ngày</option><option value="90">90 ngày</option></select>
+            </label>
+            <label class="field"><span>Loại việc</span>
+              <select name="employment_type">
+                <option value="">Tất cả</option><option value="full-time">Toàn thời gian</option><option value="part-time">Bán thời gian</option>
+                <option value="contract">Hợp đồng</option><option value="temporary">Tạm thời / thời vụ</option>
+                <option value="internship">Thực tập</option><option value="per-diem">Theo ngày (per diem)</option>
+              </select>
+            </label>
+            <label class="field"><span>Chế độ làm việc</span>
+              <select name="work_mode">
+                <option value="">Tất cả</option><option value="remote">Từ xa (remote)</option><option value="hybrid">Kết hợp (hybrid)</option><option value="onsite">Tại văn phòng</option>
+              </select>
+            </label>
+            <label class="field"><span>Bằng cao nhất của bạn</span>
+              <select name="education">
+                <option value="">Không lọc</option><option value="high school">Trung học</option><option value="associate">Cao đẳng</option>
+                <option value="bachelor">Đại học</option><option value="master">Thạc sĩ</option><option value="phd">Tiến sĩ</option>
+              </select>
+            </label>
+            <label class="field-check"><input type="checkbox" name="has_salary" value="true"> <span>Chỉ tin có ghi lương</span></label>
+            <p class="field-hint">Loại việc và chế độ làm việc chỉ giữ tin ghi rõ (khoảng 1/5 số tin). Lọc bằng cấp ẩn tin đòi bằng cao hơn, tin không ghi bằng vẫn giữ.</p>
+          </fieldset>
+        </details>
+
+        <button type="submit" class="primary" id="submit" disabled>Tìm việc phù hợp</button>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+      </form>
+
+      <ol id="progress" class="progress" hidden aria-live="polite"></ol>
+      <p id="progress-total" class="progress-total" hidden></p>
+    </aside>
+
+    <main class="work">
+      <section id="results" class="results" aria-labelledby="results-title" tabindex="-1">
+        <h2 id="results-title">So CV với từng yêu cầu của nhà tuyển dụng</h2>
+
+        <div id="empty" class="empty">
+          <p>Kho có hơn 66.000 tin đã gộp trùng. Mỗi việc trả về ghi rõ CV đã có yêu cầu nào, chưa thấy yêu cầu nào.</p>
+          <figure class="legend" aria-label="Cách đọc bảng kết quả">
+            <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+            <div class="job">
+              <span class="rank">1</span>
+              <div class="job-main">
+                <p class="job-title">Chuyên viên Nhân sự</p>
+                <p class="job-org">Ví dụ minh hoạ, không phải tin thật</p>
+              </div>
+              <span class="strip" role="img" aria-label="Đáp ứng 3 trên 5 yêu cầu">
+                <i class="cell met"></i><i class="cell met"></i><i class="cell met"></i><i class="cell"></i><i class="cell"></i>
+              </span>
+              <span class="fit-text">3/5</span>
+              <p class="example-note">Ô đặc là yêu cầu CV có: Tuyển dụng, Luật Lao động, Excel. Ô rỗng là chưa thấy: HRIS, Tiếng Anh.</p>
+            </div>
+            <ol class="blank-rows" aria-hidden="true"><li>2</li><li>3</li><li>4</li><li>5</li></ol>
+            <figcaption class="visually-hidden">Mỗi ô là một yêu cầu. Ô đặc: CV có. Ô rỗng: chưa thấy trong CV.</figcaption>
+          </figure>
+          <p class="privacy">Mọi mô hình chạy trên máy này. CV không gửi ra ngoài, file tải lên bị xoá sau khi đọc.</p>
+        </div>
+
+        <ol id="waiting" class="blank-rows wait-rows" aria-hidden="true" hidden>
+          <li><b>1</b><span class="bars"><i></i><i></i></span><span class="strip"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></span></li>
+          <li><b>2</b><span class="bars"><i></i><i></i></span><span class="strip"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></span></li>
+          <li><b>3</b><span class="bars"><i></i><i></i></span><span class="strip"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></span></li>
+          <li><b>4</b><span class="bars"><i></i><i></i></span><span class="strip"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></span></li>
+          <li><b>5</b><span class="bars"><i></i><i></i></span><span class="strip"><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span></span></li>
+        </ol>
+
+        <form id="review" class="review" hidden novalidate aria-labelledby="results-title">
+          <p class="review-lede">Chữ xanh là phần máy đọc được, nhất là ảnh chụp có thể sai. Sửa chỗ chưa đúng, thêm kỹ năng còn thiếu.</p>
+          <p class="review-src" id="review-src"></p>
+          <ul class="flags" id="r-flags" aria-label="Điểm cần xem lại trong CV" hidden></ul>
+
+          <div class="review-grid">
+            <div class="review-col">
+              <div class="field">
+                <label for="r-title">Chức danh</label>
+                <div class="ac">
+                  <input id="r-title" type="text" maxlength="200" autocomplete="off" role="combobox" aria-autocomplete="list"
+                         aria-expanded="false" aria-controls="r-title-list" aria-describedby="r-title-hint"
+                         placeholder="VD: Data Analyst, Kế toán tổng hợp">
+                  <ul class="ac-list" id="r-title-list" role="listbox" aria-label="Chức danh gợi ý" hidden></ul>
+                </div>
+                <small id="r-title-hint">Chọn cách gọi phổ biến trong tin tuyển dụng để khớp việc tốt hơn.</small>
+              </div>
+              <label class="field">
+                <span>Số năm kinh nghiệm</span>
+                <input id="r-years" type="number" min="0" max="60" step="0.5" inputmode="decimal">
+                <small id="r-years-src"></small>
+              </label>
+              <label class="field">
+                <span>Học vấn</span>
+                <input id="r-edu" type="text" maxlength="200" autocomplete="off">
+              </label>
+            </div>
+
+            <fieldset class="field review-col">
+              <legend>Kỹ năng</legend>
+              <ul class="tags editable" id="r-skills" aria-describedby="r-skills-note"></ul>
+              <p class="skills-note" id="r-skills-note" hidden></p>
+              <div class="add-skill">
+                <div class="ac">
+                  <input id="r-new-skill" type="text" maxlength="60" placeholder="Thêm kỹ năng, VD: SQL, Excel, Giao tiếp"
+                         aria-label="Thêm kỹ năng" autocomplete="off" role="combobox" aria-autocomplete="list"
+                         aria-expanded="false" aria-controls="r-skill-list">
+                  <ul class="ac-list" id="r-skill-list" role="listbox" aria-label="Kỹ năng gợi ý" hidden></ul>
+                </div>
+                <button type="button" id="r-add">Thêm</button>
+              </div>
+              <div class="related" id="r-related" hidden>
+                <p class="related-h" id="r-related-h"></p>
+                <ul class="tags related-list" id="r-related-list"></ul>
+              </div>
+            </fieldset>
+          </div>
+
+          <label class="check form-error" id="r-guard" hidden><input type="checkbox" id="r-guard-ack"> <span id="r-guard-text"></span></label>
+          <label class="check"><input type="checkbox" id="r-consent"> Cho phép lưu nội dung CV này để cải thiện mô hình đọc CV (không bắt buộc)</label>
+          <button type="submit" class="primary" id="r-submit">Tìm việc với hồ sơ này</button>
+          <p class="form-error" id="review-error" role="alert" hidden></p>
+        </form>
+
+        <details id="cv" class="cv" hidden aria-live="polite">
+          <summary><span class="cv-label">Hồ sơ đọc được</span> <span class="cv-name" id="cv-name"></span> <span class="cv-title" id="cv-title"></span></summary>
+          <dl class="facts">
+            <div><dt>Kinh nghiệm</dt><dd id="cv-years"></dd></div>
+            <div><dt>Học vấn</dt><dd id="cv-edu"></dd></div>
+            <div><dt>Cách đọc CV</dt><dd id="cv-source"></dd></div>
+            <div><dt>Kiểm tra CV</dt><dd id="cv-guard"></dd></div>
+          </dl>
+          <ul class="flags" id="cv-flags" aria-label="Điểm cần xem lại trong CV" hidden></ul>
+          <h3 class="sub">Kỹ năng</h3>
+          <ul class="tags" id="cv-skills"></ul>
+          <p class="edited-note" id="cv-edited" hidden></p>
+        </details>
+
+        <p id="run-error" class="run-error" role="alert" hidden></p>
+        <section id="batch" hidden aria-live="polite">
+          <p id="batch-sum"></p>
+          <table class="data">
+            <thead><tr><th>#</th><th>CV</th><th>Chức danh</th><th>Việc hợp nhất</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody id="batch-rows"></tbody>
+          </table>
+        </section>
+        <aside id="agent-notes" class="agent-notes" hidden aria-live="polite">
+          <p class="agent-warn" id="agent-warn" hidden></p>
+          <details><summary id="agent-sum"></summary><ul id="agent-list"></ul></details>
+        </aside>
+
+        <div class="tabs" id="tabs" role="tablist" aria-label="Kết quả" hidden>
+          <button type="button" role="tab" id="tab-jobs" aria-controls="jobs-panel" aria-selected="true">Việc hợp nhất</button>
+          <button type="button" role="tab" id="tab-career" aria-controls="career" aria-selected="false" hidden>Hướng phát triển <span class="tab-note" id="tab-career-note" aria-live="polite"></span></button>
+        </div>
+
+        <div id="jobs-panel" role="tabpanel" aria-labelledby="tab-jobs">
+          <!-- shortcut: tiêu đề cột ẩn theo #jobs bằng :has(), trình duyệt rất cũ sẽ luôn hiện -->
+          <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <ol id="jobs" class="jobs" hidden></ol>
+        </div>
+
+        <section id="career" class="career" hidden aria-labelledby="career-title">
+          <h2 id="career-title">Hướng phát triển</h2>
+          <p class="career-lede" id="career-wait" hidden>Đang chuẩn bị gợi ý. Bạn có thể quay lại tab "Việc hợp nhất" để đọc trong lúc chờ.</p>
+          <div class="llm-advice" id="career-llm" aria-live="polite" hidden><p class="llm-text"></p><p class="llm-src"></p></div>
+
+          <div id="gaps-block">
+            <h3 class="career-h">Kỹ năng nên bổ sung hoặc làm rõ trong CV</h3>
+            <p class="career-lede">Gom từ phần chưa thấy trong CV của các việc ở trên. Mỗi ô là một việc, ô đặc là việc đó cần kỹ năng này.</p>
+            <ol id="gaps" class="gaps"></ol>
+          </div>
+
+          <div id="paths-block">
+            <h3 class="career-h" id="paths-title">Bước tiếp theo</h3>
+            <p class="career-lede" id="paths-lede"></p>
+            <ol id="paths" class="paths"></ol>
+          </div>
+        </section>
+
+        <section id="chat" class="chat" hidden aria-labelledby="chat-title">
+          <h2 id="chat-title">Hỏi về kết quả</h2>
+          <p class="career-lede">Trả lời từ dữ kiện của lượt này: hồ sơ đọc được, danh sách việc và cờ kiểm tra CV. Với quyết định thật, hãy đối chiếu lại bảng phía trên.</p>
+          <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
+          <ol class="chat-log" id="chat-log"></ol>
+          <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
+          <form class="chat-form" id="chat-form" autocomplete="off">
+            <label class="visually-hidden" for="chat-q">Câu hỏi về kết quả</label>
+            <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: việc nào hợp nhất?">
+            <button type="submit" class="primary" id="chat-send">Hỏi</button>
+          </form>
+        </section>
+
+        <p id="run-meta" class="run-meta" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <template id="job-tpl">
+    <li class="job">
+      <span class="rank"></span>
+      <div class="job-main">
+        <h3 class="job-title"></h3>
+        <p class="job-org"><span class="company"></span><span class="level"></span></p>
+      </div>
+      <span class="strip" role="img"></span>
+      <span class="fit-text"></span>
+      <button type="button" class="toggle" aria-expanded="false">Xem bằng chứng</button>
+      <div class="evidence" hidden>
+        <div class="ev-col">
+          <h4>Bạn đã có</h4>
+          <ul class="ev-met"></ul>
+        </div>
+        <div class="ev-col">
+          <h4>Chưa thấy trong CV</h4>
+          <ul class="ev-missing"></ul>
+        </div>
+        <div class="ev-col ev-near-col" hidden>
+          <h4>Gần giống, cần xem lại</h4>
+          <ul class="ev-near"></ul>
+        </div>
+        <p class="reason"></p>
+        <div class="llm-reason" aria-live="polite" hidden><p class="llm-text"></p><p class="llm-src"></p></div>
+        <p class="vote"><span>Gợi ý này có hợp với bạn không?</span>
+          <button type="button" class="toggle vote-btn" data-vote="up" aria-pressed="false">Hợp</button>
+          <button type="button" class="toggle vote-btn" data-vote="down" aria-pressed="false">Không hợp</button>
+          <span class="vote-note" role="status"></span>
+        </p>
+      </div>
+    </li>
+  </template>
+
+  <script src="/static/app.js?v=hocba30"></script>
+</body>
+</html>

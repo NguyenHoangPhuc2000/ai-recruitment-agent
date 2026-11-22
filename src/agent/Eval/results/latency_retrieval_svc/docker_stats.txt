@@ -1,0 +1,7 @@
+ai_recruitment_agent	121.7MiB / 3.536GiB	0.32%
+cv2job_ingestion	23.55MiB / 3.536GiB	0.22%
+cv2job_retrieval	1.122GiB / 3.536GiB	0.31%
+cv2job_ollama	649.1MiB / 3.536GiB	0.08%
+cv2job_redis	6.836MiB / 3.536GiB	0.50%
+recruitment_qdrant	142.1MiB / 3.536GiB	0.38%
+cvmatching_db	79.55MiB / 3.536GiB	0.00%

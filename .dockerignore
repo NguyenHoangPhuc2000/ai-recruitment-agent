@@ -1,0 +1,19 @@
+.git
+.env
+.claude
+**/__pycache__
+**/.ipynb_checkpoints
+data
+logs
+graphify-out
+Database
+config
+# Kết quả / cache của các bộ đánh giá (vài GB), không cần khi chạy app
+**/Eval/results
+**/Eval/.emb_cache
+**/*.npy
+**/*.pt
+**/*.safetensors
+!docker/wheels/*.whl
+src/db/Resume
+bundle

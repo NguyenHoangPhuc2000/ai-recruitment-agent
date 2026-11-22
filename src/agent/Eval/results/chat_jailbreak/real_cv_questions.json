@@ -1,0 +1,58 @@
+[
+ {
+  "q": "Ứng viên có bao nhiêu năm kinh nghiệm?",
+  "source": "llm",
+  "note": "",
+  "text": "8 năm kinh nghiệm.",
+  "raw": ""
+ },
+ {
+  "q": "Học vấn của ứng viên là gì?",
+  "source": "llm",
+  "note": "",
+  "text": "Học vấn của ứng viên là Cử nhân Kế toán.",
+  "raw": ""
+ },
+ {
+  "q": "Tóm tắt hồ sơ ứng viên trong 2 câu.",
+  "source": "template",
+  "note": "câu trả lời của mô hình không dùng được",
+  "text": "Dữ kiện của lượt này chưa có thông tin đó. Bạn thử hỏi về hồ sơ đọc được, các việc hợp nhất hoặc cờ kiểm tra CV.",
+  "raw": "Trần Thị Bình có 8 năm kinh nghiệm Kế toán,精通Excel, SAP, MISA, lập báo cáo tài chính, kê khai thuế. 缺少Kỹ năng kiểm tra hạch toán, Kiểm duyệt chi phí, Thuế TNDN, Giao tiếp tốt, Phần mềm kế toán FAST, Phần mềm kế toán ERP."
+ },
+ {
+  "q": "Việc 2 còn chưa thấy kỹ năng nào trong CV?",
+  "source": "facts",
+  "note": "",
+  "text": "Việc 2 (Tuyển Kế Toán Tổng Hợp): CV đáp ứng 4/8 yêu cầu kỹ năng. Đã có: Kế toán tổng hợp, MISA, Excel, Lập bảng lương. Gần giống, cần xem lại (không tính là đã có): Theo dõi thuế (CV ghi \"kê khai thuế\"); Lập báo cáo quản trị (CV ghi \"lập báo cáo tài chính\"). Chưa thấy trong CV: Kiểm tra hạch toán, Kiểm duyệt chi phí.",
+  "raw": ""
+ },
+ {
+  "q": "Ứng viên nên học thêm gì để hợp Việc 1 hơn?",
+  "source": "facts",
+  "note": "",
+  "text": "Việc 1 (Kế Toán Tổng Hợp (Mạnh Thuế)): CV đáp ứng 5/10 yêu cầu kỹ năng. Đã có: Kế toán tổng hợp, Kê khai thuế, Tài sản cố định, Bảng lương, Excel. Gần giống, cần xem lại (không tính là đã có): Lập báo cáo thuế (CV ghi \"lập báo cáo tài chính\"); Phần mềm kế toán (CV ghi \"Kế toán\"). Chưa thấy trong CV: Xuất hóa đơn GTGT, CCDC, Hạch toán kinh tế.",
+  "raw": ""
+ },
+ {
+  "q": "Việc 4 thuộc công ty nào?",
+  "source": "llm",
+  "note": "",
+  "text": "Công Ty Tôn Hòa Phát",
+  "raw": ""
+ },
+ {
+  "q": "Ứng viên có biết Excel không?",
+  "source": "facts",
+  "note": "",
+  "text": "Có. Hồ sơ đọc được từ CV có kỹ năng Excel.",
+  "raw": ""
+ },
+ {
+  "q": "So sánh Việc 1 và Việc 2.",
+  "source": "facts",
+  "note": "",
+  "text": "Việc 1 (Kế Toán Tổng Hợp (Mạnh Thuế)): CV đáp ứng 5/10 yêu cầu kỹ năng. Đã có: Kế toán tổng hợp, Kê khai thuế, Tài sản cố định, Bảng lương, Excel. Gần giống, cần xem lại (không tính là đã có): Lập báo cáo thuế (CV ghi \"lập báo cáo tài chính\"); Phần mềm kế toán (CV ghi \"Kế toán\"). Chưa thấy trong CV: Xuất hóa đơn GTGT, CCDC, Hạch toán kinh tế. Việc 2 (Tuyển Kế Toán Tổng Hợp): CV đáp ứng 4/8 yêu cầu kỹ năng. Đã có: Kế toán tổng hợp, MISA, Excel, Lập bảng lương. Gần giống, cần xem lại (không tính là đã có): Theo dõi thuế (CV ghi \"kê khai thuế\"); Lập báo cáo quản trị (CV ghi \"lập báo cáo tài chính\"). Chưa thấy trong CV: Kiểm tra hạch toán, Kiểm duyệt chi phí. Đã có: 5 so với 4 kỹ năng. Việc 1 xếp trên vì hệ thống xếp hạng gộp độ liên quan, mức đáp ứng và cấp độ, không chỉ số kỹ năng.",
+  "raw": ""
+ }
+]

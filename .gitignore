@@ -37,6 +37,13 @@ models_cache/
 *.safetensors
 *.bin
 *.pt
+*.npy
+*.npz
+
+# ---- Eval: cache embedding & kết quả sinh ra (tái tạo được bằng script) ----
+**/Eval/.emb_cache/
+**/Eval/results/*.json
+!**/Eval/results/vector_db_best_config.json
 
 # ---- Logs ----
 *.log
@@ -53,3 +60,27 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+**/*.md
+# CV ảnh tổng hợp cho eval OCR (tái tạo: python -m parsers.cv_ocr.synth_cvs)
+src/parsers/Eval/cv_synth/
+
+# Wheel Linux cho Docker build offline (3 GB) — tạo lại theo docker/README.md
+docker/wheels/
+
+# ---- MLflow (eval_tracking.py: kết quả eval cục bộ) ----
+mlflow.db
+mlruns/
+wandb/
+
+# bundle dữ liệu chuyển máy (docker/export_bundle.sh): dump Postgres, snapshot Qdrant, model
+bundle/
+bundle*.7z
+bundle*.zip
+wheels*.7z
+wheels*.zip
+
+# graphify chạy bên vault (CVmatching), không lưu trong repo
+graphify-out/
+
+# toàn văn 60 CV Resume.csv (eval_session_ranking tự sinh lại); Resume.csv cũng không nằm trong repo
+src/agent/Eval/results/session_ranking/cvs.jsonl

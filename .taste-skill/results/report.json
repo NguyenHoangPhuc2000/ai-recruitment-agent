@@ -1,0 +1,1445 @@
+{
+ "url": "http://127.0.0.1:8000/?run=f48e6b4e9170",
+ "at": "2026-10-31T08:12:30.278Z",
+ "allow": [],
+ "viewports": [
+  {
+   "width": 1440,
+   "height": 900,
+   "load": "load",
+   "screens": 2,
+   "filled": [
+    0.69,
+    0.43
+   ],
+   "motion": {
+    "elements": 27,
+    "css": 27,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "page": {
+     "height": 1630,
+     "screens": 1.8,
+     "words": 544,
+     "img": 0,
+     "video": 0,
+     "canvas": 0,
+     "svg": 0,
+     "sections": 3,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 0,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "chars": 15,
+     "lines": 1,
+     "size": 23,
+     "vw": 1.6,
+     "font": "Barlow Semi Condensed",
+     "weight": 700,
+     "tracking": -0.01,
+     "leading": 1.05,
+     "top": 28,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "lines": 1,
+     "size": 23,
+     "font": "Barlow Semi Condensed"
+    },
+    "headings": [
+     {
+      "text": "5 việc hợp nhất với CV này",
+      "words": 7,
+      "chars": 26,
+      "lines": 1,
+      "size": 32,
+      "vw": 2.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": -0.01,
+      "leading": 1.08,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.68,
+      "top": 32,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "1",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.03,
+      "top": 243,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "2",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.03,
+      "top": 336,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "3",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.03,
+      "top": 430,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "4",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.03,
+      "top": 512,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "5",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.03,
+      "top": 618,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Hướng phát triển",
+      "words": 3,
+      "chars": 16,
+      "lines": 1,
+      "size": 28,
+      "vw": 1.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.68,
+      "top": 746,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 7,
+     "maxLines": 1,
+     "over2Lines": 0,
+     "statements": 5,
+     "centered": 0,
+     "medianWords": 1,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "Barlow",
+       "share": 0.91,
+       "mono": false
+      },
+      {
+       "family": "Barlow Semi Condensed",
+       "share": 0.09,
+       "mono": false
+      }
+     ],
+     "familyCount": 2,
+     "sizes": [
+      15,
+      17,
+      23,
+      28,
+      32
+     ],
+     "sizeCount": 5,
+     "notLoaded": [],
+     "body": {
+      "font": "Barlow",
+      "size": 15,
+      "leading": 1.35,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": 5.3
+     },
+     "measureChars": 43,
+     "max": {
+      "size": 32,
+      "vw": 2.2,
+      "font": "Barlow Semi Condensed",
+      "text": "5 việc hợp nhất với CV này"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.01,
+     "centerShare": 0.02,
+     "smallText": 0
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#f2f4f7",
+     "bodyBgHsl": {
+      "h": 216,
+      "s": 0.24,
+      "l": 0.96
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#ffffff",
+       "top": 217,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 1
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#0a0a0a",
+       "share": 0.46
+      },
+      {
+       "color": "#6b6b6b",
+       "share": 0.45
+      },
+      {
+       "color": "#1d5fbf",
+       "share": 0.08
+      },
+      {
+       "color": "#ffffff",
+       "share": 0.01
+      }
+     ],
+     "button": {
+      "bg": "#0a0a0a",
+      "hsl": {
+       "h": 0,
+       "s": 0,
+       "l": 0.04
+      },
+      "fg": "#ffffff"
+     },
+     "lowContrast": []
+    },
+    "buttons": {
+     "count": 7,
+     "inHero": 7,
+     "radius": 0,
+     "height": 38,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "Bỏ qua tới kết quả",
+      "Tìm việc phù hợp",
+      "Xem bằng chứng",
+      "Xem bằng chứng",
+      "Xem bằng chứng"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 0,
+     "shadowOverlay": 0,
+     "shadowSamples": [],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 11,
+     "hairlineSamples": [
+      "aside.rail 380px",
+      "ol#progress.progress 323px",
+      "p#progress-total.progress-total 323px",
+      "li.job 980px",
+      "li.job 980px"
+     ],
+     "outlinedBoxes": 0,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 0,
+     "boxRadius": 0,
+     "squareMedia": 0,
+     "roundedMedia": 0,
+     "mediaRadius": 0,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [],
+    "nav": null,
+    "fontsLoaded": [
+     "barlow",
+     "barlow semi condensed"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "pageH": 1630,
+    "margins": {
+     "left": 28,
+     "right": 56
+    },
+    "sections": [
+     {
+      "sel": "ol#jobs.jobs.reveal",
+      "tag": "ol",
+      "top": 217,
+      "height": 481,
+      "words": 84,
+      "media": 0,
+      "middle": 333,
+      "heading": {
+       "text": "Junior Accountant",
+       "size": 23,
+       "tag": "h3"
+      },
+      "left": 500,
+      "right": 56,
+      "textLeft": 500,
+      "textRight": 68,
+      "fullBleed": false,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "section#career.career",
+      "tag": "section",
+      "top": 746,
+      "height": 736,
+      "words": 295,
+      "media": 0,
+      "middle": 44,
+      "heading": {
+       "text": "Hướng phát triển",
+       "size": 28,
+       "tag": "h2"
+      },
+      "left": 420,
+      "right": 44,
+      "textLeft": 420,
+      "textRight": 44,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "Việc hợp với CV",
+      "size": 23,
+      "top": 28,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 420,
+      "n": 6
+     },
+     {
+      "x": 28,
+      "n": 2
+     },
+     {
+      "x": 860,
+      "n": 2
+     },
+     {
+      "x": 438,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 11,
+    "bodySize": 15,
+    "stage": false,
+    "explains": true,
+    "slivers": [],
+    "voidShare": 0.11,
+    "voidBox": {
+     "x": 840,
+     "y": 300,
+     "w": 300,
+     "h": 480
+    }
+   },
+   "app": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "dark": false,
+    "ground": "#f2f4f7",
+    "sidebar": null,
+    "topbar": null,
+    "canvas": {
+     "left": 28,
+     "right": 56
+    },
+    "hero": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "chars": 15,
+     "lines": 1,
+     "size": 23,
+     "vw": 1.6,
+     "font": "Barlow Semi Condensed",
+     "weight": 700,
+     "tracking": -0.01,
+     "leading": 1.05,
+     "top": 28,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 4,
+     "firstScreen": 4,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 4,
+     "radii": [
+      [
+       0,
+       4
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 0,
+     "softShadows": 0,
+     "shadowSamples": [],
+     "glass": 0
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 0,
+     "leftAligned": 0,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      15,
+      17,
+      23,
+      28,
+      32
+     ]
+    },
+    "title": {
+     "text": "Việc hợp với CV",
+     "size": 23,
+     "top": 28
+    },
+    "colourShare": 0.011
+   },
+   "consoleErrors": []
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "load": "load",
+   "screens": 5,
+   "filled": [
+    0.87,
+    0.88,
+    0.56,
+    0.49,
+    0.6
+   ],
+   "motion": {
+    "elements": 27,
+    "css": 27,
+    "transitions": 0,
+    "scripted": 0,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "page": {
+     "height": 3662,
+     "screens": 4.3,
+     "words": 533,
+     "img": 0,
+     "video": 0,
+     "canvas": 0,
+     "svg": 0,
+     "sections": 3,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 0,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "chars": 15,
+     "lines": 1,
+     "size": 23,
+     "vw": 5.9,
+     "font": "Barlow Semi Condensed",
+     "weight": 700,
+     "tracking": -0.01,
+     "leading": 1.05,
+     "top": 20,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "h1": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "lines": 1,
+     "size": 23,
+     "font": "Barlow Semi Condensed"
+    },
+    "headings": [
+     {
+      "text": "Việc hợp với CV",
+      "words": 4,
+      "chars": 15,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": -0.01,
+      "leading": 1.05,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 20,
+      "tag": "h1",
+      "kind": "heading"
+     },
+     {
+      "text": "5 việc hợp nhất với CV này",
+      "words": 7,
+      "chars": 26,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": -0.01,
+      "leading": 1.08,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 774,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "Hồ sơ đọc được STAFF ACCOUNTANT",
+      "words": 6,
+      "chars": 31,
+      "lines": 2,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow",
+      "weight": 400,
+      "tracking": 0,
+      "leading": 1.25,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 824,
+      "tag": "summary",
+      "kind": "heading"
+     },
+     {
+      "text": "1",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.09,
+      "top": 955,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Junior Accountant",
+      "words": 2,
+      "chars": 17,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.15,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.7,
+      "top": 955,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "5/9",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 1050,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "2",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.09,
+      "top": 1112,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "AR Accountant (Temporary)",
+      "words": 3,
+      "chars": 25,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.15,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.7,
+      "top": 1112,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "6/9",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 1251,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "3",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.09,
+      "top": 1314,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Sale Accountant 6 Months Contract",
+      "words": 5,
+      "chars": 33,
+      "lines": 2,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.15,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.7,
+      "top": 1314,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "5/8",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 1436,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "4",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.09,
+      "top": 1498,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Senior Tax Accounting Specialist",
+      "words": 4,
+      "chars": 32,
+      "lines": 2,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.15,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.7,
+      "top": 1498,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "6/8",
+      "words": 1,
+      "chars": 3,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 1620,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "5",
+      "words": 1,
+      "chars": 1,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.09,
+      "top": 1683,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Nhân Viên Kế Toán Công Nợ Phải Trả / Accountant Payables Staff",
+      "words": 12,
+      "chars": 62,
+      "lines": 3,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.15,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.7,
+      "top": 1683,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "5/11",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 1853,
+      "tag": "span",
+      "kind": "statement"
+     },
+     {
+      "text": "Hướng phát triển",
+      "words": 3,
+      "chars": 16,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "weight": 700,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 1948,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "Kỹ năng nên học thêm",
+      "words": 5,
+      "chars": 20,
+      "lines": 1,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.2,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 2244,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "Bước tiếp theo: vị trí cấp Mid-Senior level",
+      "words": 8,
+      "chars": 43,
+      "lines": 2,
+      "size": 23,
+      "vw": 5.9,
+      "font": "Barlow Semi Condensed",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.2,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.92,
+      "top": 2577,
+      "tag": "h3",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 21,
+     "maxLines": 3,
+     "over2Lines": 1,
+     "statements": 10,
+     "centered": 0,
+     "medianWords": 2,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "Barlow",
+       "share": 0.91,
+       "mono": false
+      },
+      {
+       "family": "Barlow Semi Condensed",
+       "share": 0.09,
+       "mono": false
+      }
+     ],
+     "familyCount": 2,
+     "sizes": [
+      15,
+      17,
+      23,
+      28
+     ],
+     "sizeCount": 4,
+     "notLoaded": [],
+     "body": {
+      "font": "Barlow",
+      "size": 15,
+      "leading": 1.35,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": 5.3
+     },
+     "measureChars": 38,
+     "max": {
+      "size": 28,
+      "vw": 7.2,
+      "font": "Barlow Semi Condensed",
+      "text": "5 việc hợp nhất với CV này"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.01,
+     "centerShare": 0.03,
+     "smallText": 0
+    },
+    "eyebrows": [],
+    "numbered": [],
+    "color": {
+     "bodyBg": "#f2f4f7",
+     "bodyBgHsl": {
+      "h": 216,
+      "s": 0.24,
+      "l": 0.96
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#ffffff",
+       "top": 940,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 1
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#0a0a0a",
+       "share": 0.47
+      },
+      {
+       "color": "#6b6b6b",
+       "share": 0.44
+      },
+      {
+       "color": "#1d5fbf",
+       "share": 0.08
+      },
+      {
+       "color": "#ffffff",
+       "share": 0.01
+      }
+     ],
+     "button": {
+      "bg": "#0a0a0a",
+      "hsl": {
+       "h": 0,
+       "s": 0,
+       "l": 0.04
+      },
+      "fg": "#ffffff"
+     },
+     "lowContrast": []
+    },
+    "buttons": {
+     "count": 7,
+     "inHero": 2,
+     "radius": 0,
+     "height": 38,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "Bỏ qua tới kết quả",
+      "Tìm việc phù hợp"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 0,
+     "shadowOverlay": 0,
+     "shadowSamples": [],
+     "gradients": 0,
+     "scrims": 0,
+     "gradientSamples": [],
+     "gradientText": 0,
+     "hairlines": 11,
+     "hairlineSamples": [
+      "aside.rail 390px",
+      "ol#progress.progress 358px",
+      "p#progress-total.progress-total 358px",
+      "li.job 358px",
+      "li.job 358px"
+     ],
+     "outlinedBoxes": 0,
+     "dashed": 0,
+     "blurred": 0,
+     "roundedBoxes": 0,
+     "boxRadius": 0,
+     "squareMedia": 0,
+     "roundedMedia": 0,
+     "mediaRadius": 0,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [],
+    "nav": null,
+    "fontsLoaded": [
+     "barlow",
+     "barlow semi condensed"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "pageH": 3662,
+    "margins": {
+     "left": 16,
+     "right": 16
+    },
+    "sections": [
+     {
+      "sel": "aside.rail",
+      "tag": "aside",
+      "top": 0,
+      "height": 750,
+      "words": 107,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "Việc hợp với CV",
+       "size": 23,
+       "tag": "h1"
+      },
+      "left": 16,
+      "right": 16,
+      "textLeft": 16,
+      "textRight": 16,
+      "fullBleed": false,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "main.work",
+      "tag": "main",
+      "top": 750,
+      "height": 2912,
+      "words": 518,
+      "media": 0,
+      "middle": 0,
+      "heading": {
+       "text": "5 việc hợp nhất với CV này",
+       "size": 28,
+       "tag": "h2"
+      },
+      "left": 16,
+      "right": 17,
+      "textLeft": 16,
+      "textRight": 17,
+      "fullBleed": false,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [],
+    "h1s": [
+     {
+      "text": "Việc hợp với CV",
+      "size": 23,
+      "top": 20,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 16,
+      "n": 9
+     },
+     {
+      "x": 34,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 10,
+    "bodySize": 15,
+    "stage": false,
+    "explains": true,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "dark": false,
+    "ground": "#f2f4f7",
+    "sidebar": null,
+    "topbar": null,
+    "canvas": {
+     "left": 16,
+     "right": 16
+    },
+    "hero": {
+     "text": "Việc hợp với CV",
+     "words": 4,
+     "chars": 15,
+     "lines": 1,
+     "size": 23,
+     "vw": 5.9,
+     "font": "Barlow Semi Condensed",
+     "weight": 700,
+     "tracking": -0.01,
+     "leading": 1.05,
+     "top": 20,
+     "tag": "h1",
+     "kind": "heading",
+     "align": "left",
+     "position": "left"
+    },
+    "charts": 0,
+    "layout": {
+     "panels": 4,
+     "firstScreen": 2,
+     "ragged": [],
+     "voids": []
+    },
+    "tiles": 0,
+    "panels": {
+     "count": 4,
+     "radii": [
+      [
+       0,
+       4
+      ]
+     ],
+     "heavyBorders": 0,
+     "borderSamples": [],
+     "heavyShadows": 0,
+     "softShadows": 0,
+     "shadowSamples": [],
+     "glass": 0
+    },
+    "chips": {
+     "count": 0,
+     "hues": 0,
+     "samples": []
+    },
+    "numbers": {
+     "cells": 0,
+     "leftAligned": 0,
+     "figures": 0,
+     "tabularShare": null,
+     "kpiMax": null
+    },
+    "rows": null,
+    "chartHues": 0,
+    "placeholders": [],
+    "type": {
+     "under13": 0,
+     "tiny": 0,
+     "tinySamples": [],
+     "sizes": [
+      15,
+      17,
+      23,
+      28
+     ]
+    },
+    "title": {
+     "text": "Việc hợp với CV",
+     "size": 23,
+     "top": 20
+    },
+    "colourShare": 0.021
+   },
+   "consoleErrors": []
+  }
+ ],
+ "findings": [
+  {
+   "level": "FAIL",
+   "id": "headline-lines",
+   "width": 390,
+   "message": "1 headline(s) wrap past two lines at 390px: \"Nhân Viên Kế Toán Công Nợ Phải Trả / Accountant \" → 3 lines (12 words, 23px)",
+   "fix": "Cut words first (a headline is a title, not a sentence). Then give it a wider measure. Lower the size only as a last resort and never below the scale you chose. A real statement paragraph belongs in a <p> or <blockquote> at 24px or less."
+  }
+ ],
+ "images": [
+  {
+   "viewport": "desktop",
+   "width": 1440,
+   "fold": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.taste-skill\\results\\desktop-fold.jpg",
+   "pages": [
+    "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.taste-skill\\results\\desktop-page-01.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "mobile",
+   "width": 390,
+   "fold": "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.taste-skill\\results\\mobile-fold.jpg",
+   "pages": [
+    "C:\\Users\\jadel\\OneDrive\\Desktop\\New folder (2)\\Slot 4 Kanji 4_1739166034\\ai-recruitment-agent\\.taste-skill\\results\\mobile-page-01.jpg"
+   ],
+   "film": []
+  }
+ ]
+}

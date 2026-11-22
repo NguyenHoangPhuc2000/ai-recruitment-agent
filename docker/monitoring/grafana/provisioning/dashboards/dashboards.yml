@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: cv2job
+    folder: CV2Job
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

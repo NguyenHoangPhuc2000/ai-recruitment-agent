@@ -1,0 +1,18 @@
+## sum(agent_runs_total)by(status)
+done 6.0
+## histogram_quantile(0.5,sum by(le)(rate(agent_run_seconds_bucket[30m])))
+ 52.5
+## histogram_quantile(0.95,sum by(le)(rate(agent_run_seconds_bucket[30m])))
+ 246.0
+## histogram_quantile(0.95,sum by(le,node)(rate(agent_step_seconds_bucket[30m])))
+parse_cv 4.9
+review_profile 0.5
+retrieve_jobs 19.6
+explain_jobs 0.5
+verify_explanations 0.5
+record_feedback 0.5
+rank_jobs 105.0
+career_advice 52.5
+log_to_db 0.5
+## max_over_time(process_resident_memory_bytes[30m])
+ 229408768.0

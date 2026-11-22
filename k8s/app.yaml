@@ -1,0 +1,58 @@
+# Web app + agent (FastAPI, LangGraph). Nạp bge-m3 + cross-encoder lúc khởi động (~3 phút) -> startupProbe dài.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector: {app: cv2job-app}
+  ports: [{port: 8000}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-cache
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1                  # lượt chạy agent giữ trong bộ nhớ tiến trình (web/runs.py) -> chưa scale ngang
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: cv2job-app}
+  template:
+    metadata:
+      labels: {app: cv2job-app}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: app
+          image: ai-recruitment-agent:cv2job
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: cv2job-config}
+          env:
+            - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: cv2job-secrets, key: DB_PASSWORD}}}
+            - {name: ADMIN_TOKEN, valueFrom: {secretKeyRef: {name: cv2job-secrets, key: ADMIN_TOKEN, optional: true}}}
+          startupProbe:
+            httpGet: {path: /api/health, port: 8000}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /api/health, port: 8000}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: "1", memory: 4Gi}
+            limits: {memory: 8Gi}
+          volumeMounts: [{name: hf-cache, mountPath: /root/.cache/huggingface}]
+      volumes:
+        - name: hf-cache
+          persistentVolumeClaim: {claimName: hf-cache}

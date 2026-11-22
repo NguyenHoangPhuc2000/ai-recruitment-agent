@@ -1,0 +1,24 @@
+{
+ "explain": {
+  "n": 100,
+  "n_missing": 757,
+  "false_missing": 0,
+  "items_false_missing": 0,
+  "years_wrong": 0,
+  "score_leak": 0,
+  "false_missing_rate": 0.0,
+  "items_false_missing_rate": 0.0,
+  "years_wrong_rate": 0.0,
+  "score_leak_rate": 0.0
+ },
+ "career": {
+  "n": 20,
+  "n_gaps": 100,
+  "false_gap": 0,
+  "overreach": 1,
+  "false_gap_rate": 0.0,
+  "overreach_rate": 0.05
+ },
+ "examples": [],
+ "rows": "rows_cv2job-core_v2.jsonl"
+}

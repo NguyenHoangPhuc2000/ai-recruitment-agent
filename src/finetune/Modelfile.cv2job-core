@@ -1,0 +1,23 @@
+# LLM lõi DUY NHẤT: Qwen2.5-3B-Instruct + QLoRA 4 nhiệm vụ (đọc CV, kỹ năng job, giải thích, tư vấn nghề)
+# từ colab_multitask_qlora.ipynb. Trọng số hiện tại (từ 2026-11-09): tag 4task_v3_qwen3_8b (thầy qwen3:8b, cv_parse đã bỏ 60 CV test).
+# Bản trước (thầy qwen3:4b, cv_parse còn rò rỉ): data/models/qwen2.5-3b-hr-4task-q4_k_m.v1-qwen3_4b.gguf, đổi dòng FROM để quay lại.
+# Tạo (từ thư mục gốc repo):  ollama create cv2job-core -f src/finetune/Modelfile.cv2job-core
+# Dùng: CV_PARSER_MODEL=CV2JOB_LLM=CV2JOB_HR_LLM=cv2job-core (1 model cho mọi bước, không đổi model trên GPU)
+FROM ../../data/models/qwen2.5-3b-hr-4task-q4_k_m.gguf
+
+# Các bước gọi /api/generate với "prompt" (không gửi system) -> template dạng prompt của Qwen2.5 ChatML.
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+
+# Đúng system prompt lúc train (src/finetune/build_sft_data.py: SYSTEM, notebook dùng chung cho 4 nhiệm vụ)
+SYSTEM """You are an information extraction model for a recruitment assistant. Answer with JSON only."""
+
+PARAMETER temperature 0
+PARAMETER num_ctx 4096
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>

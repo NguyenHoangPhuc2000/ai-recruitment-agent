@@ -1,0 +1,2 @@
+# script bash phải giữ LF kể cả khi checkout trên Windows (autocrlf) — CRLF làm bash lỗi ": command not found"
+*.sh text eol=lf

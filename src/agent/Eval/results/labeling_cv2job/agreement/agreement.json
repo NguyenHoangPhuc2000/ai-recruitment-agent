@@ -1,0 +1,45 @@
+{
+ "n_sample": 99,
+ "n_rated": 99,
+ "rater2": "Khánh",
+ "rater2_file": "rater2_khanh.csv",
+ "exact": 0.737,
+ "kappa": 0.606,
+ "kappa_quadratic": 0.809,
+ "kappa_binary": 0.78,
+ "ci95": {
+  "exact": [
+   0.646,
+   0.818
+  ],
+  "kappa": [
+   0.466,
+   0.729
+  ],
+  "kappa_quadratic": [
+   0.726,
+   0.874
+  ],
+  "kappa_binary": [
+   0.635,
+   0.904
+  ]
+ },
+ "confusion": [
+  [
+   24,
+   9,
+   0
+  ],
+  [
+   0,
+   18,
+   15
+  ],
+  [
+   0,
+   2,
+   31
+  ]
+ ]
+}

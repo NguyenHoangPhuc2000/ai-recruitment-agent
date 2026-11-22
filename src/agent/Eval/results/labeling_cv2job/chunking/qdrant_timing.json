@@ -1,0 +1,1 @@
+{"ingest": {"jobs": 10450, "chunks": 48152, "prep_s": 56.6, "encode_s": 699.4, "upsert_s": 109.3}, "points": 48152, "qdrant section p50_ms": 203.1, "qdrant section p95_ms": 1016.8, "qdrant section+sparse p50_ms": 213.9, "qdrant section+sparse p95_ms": 270.9}

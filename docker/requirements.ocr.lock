@@ -1,0 +1,11 @@
+# Riêng image app: EasyOCR đọc CV scan tiếng Việt (baselines.py). Tách khỏi requirements.lock để retrieval / ingestion
+# không đổi. Torch bản CPU vì EasyOCR chạy gpu=False. Phụ thuộc còn lại (opencv, scipy, shapely, ...) đã có trong lock chính.
+torch==2.6.0+cpu
+torchvision==0.21.0+cpu
+easyocr==1.7.2
+python-bidi==0.6.12
+scikit-image==0.25.2
+imageio==2.37.3
+lazy-loader==0.5
+tifffile==2025.5.10
+networkx==3.4.2

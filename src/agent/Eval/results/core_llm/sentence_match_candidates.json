@@ -1,0 +1,1334 @@
+[
+ {
+  "cv_id": "27850777",
+  "skill": "Sales target achievement",
+  "cos": 0.769,
+  "sentence": "Exceeded targeted sales goals by 30%."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Mechanical repairs",
+  "cos": 0.768,
+  "sentence": "Used hand tools to replace defective equipment parts."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Electrical troubleshooting",
+  "cos": 0.757,
+  "sentence": "Troubleshooted problems with equipment, devices or products."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Bank reconciliations",
+  "cos": 0.744,
+  "sentence": "Reconciled financial discrepancies by collecting and evaluating account information."
+ },
+ {
+  "cv_id": "45077654",
+  "skill": "Phone communication",
+  "cos": 0.743,
+  "sentence": "Answered incoming calls"
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Infrastructure implementation",
+  "cos": 0.741,
+  "sentence": "Infrastructure Development"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Mechanical troubleshooting",
+  "cos": 0.739,
+  "sentence": "Troubleshooted problems with equipment, devices or products."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Bank reconciliation",
+  "cos": 0.739,
+  "sentence": "Reconciled balance sheet accounts."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Special education training",
+  "cos": 0.733,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Internal audit support",
+  "cos": 0.73,
+  "sentence": "Assisted on audits as needed."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Open enrollment management",
+  "cos": 0.73,
+  "sentence": "Coordinated annual open enrollment."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Open Enrollment management",
+  "cos": 0.722,
+  "sentence": "Coordinated annual open enrollment."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Parent communication",
+  "cos": 0.722,
+  "sentence": "Provide regular feedback to parents regarding work and behavior in class."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Bank reconciliation",
+  "cos": 0.719,
+  "sentence": "Reconciled financial discrepancies by collecting and evaluating account information."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Change management",
+  "cos": 0.718,
+  "sentence": "Continuous Improvement Management"
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Sales team assistance",
+  "cos": 0.718,
+  "sentence": "Assisted supervisors to identify and resolve issues in the store."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Heavy equipment repair",
+  "cos": 0.716,
+  "sentence": "Used hand tools to replace defective equipment parts."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Safety inspection",
+  "cos": 0.712,
+  "sentence": "Conducted material inspections of incoming aircraft."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Visual design",
+  "cos": 0.711,
+  "sentence": "Develop and create in-store displays and other visuals"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Plumbing troubleshooting",
+  "cos": 0.706,
+  "sentence": "Troubleshooted problems with equipment, devices or products."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Benefit plan maintenance",
+  "cos": 0.706,
+  "sentence": "Benefits Administrator"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Collaborative curriculum",
+  "cos": 0.705,
+  "sentence": "Planned lessons, collaborated and coordinated instruction with colleagues through several Professional Learning Communities."
+ },
+ {
+  "cv_id": "96761538",
+  "skill": "Cross-selling",
+  "cos": 0.705,
+  "sentence": "Promote and sell merchandise."
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Customer interaction",
+  "cos": 0.704,
+  "sentence": "Actively acknowledged, greeted and assisted customers in the store."
+ },
+ {
+  "cv_id": "96761538",
+  "skill": "Sales methods",
+  "cos": 0.702,
+  "sentence": "Promote and sell merchandise."
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Record keeping",
+  "cos": 0.701,
+  "sentence": "Computed and recorded totals of transactions."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Social marketing",
+  "cos": 0.7,
+  "sentence": "Social media outreach"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Corrective repairs",
+  "cos": 0.698,
+  "sentence": "Disassembled broken and defective equipment to facilitate repair."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Parent communication",
+  "cos": 0.697,
+  "sentence": "Communicated regularly and effectively with parent/guardians concerning student achievement, social development and growth."
+ },
+ {
+  "cv_id": "45077654",
+  "skill": "Insurance verification",
+  "cos": 0.696,
+  "sentence": "insurance authorizations for services and updates account accordingly"
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Engineering design",
+  "cos": 0.694,
+  "sentence": "Quality Systems Design"
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "5S improvements",
+  "cos": 0.693,
+  "sentence": "Implement 5S Methodology in toolroom."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Teacher collaboration",
+  "cos": 0.692,
+  "sentence": "Planned lessons, collaborated and coordinated instruction with colleagues through regular team and content area meetings."
+ },
+ {
+  "cv_id": "45077654",
+  "skill": "Patient Management Registration Course",
+  "cos": 0.692,
+  "sentence": "registration, patient pre-admission and admission, reception and discharge"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Kitchen equipment repair",
+  "cos": 0.691,
+  "sentence": "Used hand tools to replace defective equipment parts."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Vendor communication",
+  "cos": 0.691,
+  "sentence": "Communicate with associates and management to acquire customer feedback"
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Financial data analysis",
+  "cos": 0.69,
+  "sentence": "Processed monthly financial statements."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Equipment service",
+  "cos": 0.689,
+  "sentence": "Used hand tools to replace defective equipment parts."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Process improvement",
+  "cos": 0.688,
+  "sentence": "Recommended new and/or improved benefit plan processes and/or cost-saving measures."
+ },
+ {
+  "cv_id": "45077654",
+  "skill": "Charge reconciliation",
+  "cos": 0.687,
+  "sentence": "payment reconciliation & secured payment entry in adherence to financial"
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Marketing strategy",
+  "cos": 0.684,
+  "sentence": "Implemented strategy targeting high-profile clientele."
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Event coordination",
+  "cos": 0.683,
+  "sentence": "Organizing internal & external training programs, OBT's, Events & Workshop."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Board meeting preparation",
+  "cos": 0.681,
+  "sentence": "Preparation of financial statements."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Team leadership",
+  "cos": 0.681,
+  "sentence": "Student Team Leader ,"
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Onboarding",
+  "cos": 0.679,
+  "sentence": "Induction of New joiners."
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "Project management",
+  "cos": 0.678,
+  "sentence": "Review and report the project's budget and finances."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Operational effectiveness",
+  "cos": 0.677,
+  "sentence": "Operations Management"
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "General Ledger reconciliations",
+  "cos": 0.676,
+  "sentence": "Reconciled balance sheet accounts."
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Proposal coordination",
+  "cos": 0.676,
+  "sentence": "Coordinated and managed major proposal processes from initiation to implementation."
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Customer feedback",
+  "cos": 0.676,
+  "sentence": "Provided accurate product information."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Lesson planning",
+  "cos": 0.676,
+  "sentence": "Design learning environment to meet educational development objectives."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Client collaboration",
+  "cos": 0.675,
+  "sentence": "Communicate with associates and management to acquire customer feedback"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Shared curriculum",
+  "cos": 0.674,
+  "sentence": "Planned lessons, collaborated and coordinated instruction with colleagues through regular team and content area meetings."
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Employee records maintenance",
+  "cos": 0.674,
+  "sentence": "Customized the basic settings for Personnel Administration."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Employee inquiries",
+  "cos": 0.673,
+  "sentence": "Conducted employment verifications and investigations."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "CAPEX budgeting",
+  "cos": 0.672,
+  "sentence": "construction budget."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Account analysis",
+  "cos": 0.667,
+  "sentence": "Processed monthly financial statements."
+ },
+ {
+  "cv_id": "22615491",
+  "skill": "Customer service",
+  "cos": 0.667,
+  "sentence": "Correctly received orders, processed payments and responded appropriately to guest concerns."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Budgeting",
+  "cos": 0.665,
+  "sentence": "Preparation of financial statements."
+ },
+ {
+  "cv_id": "18268860",
+  "skill": "Training adherence",
+  "cos": 0.665,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "HR recruitment",
+  "cos": 0.665,
+  "sentence": "ASSISTANT MANAGER - HR"
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Project closeout support",
+  "cos": 0.664,
+  "sentence": "assist with month-end closing."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Vehicle maintenance",
+  "cos": 0.664,
+  "sentence": "Light Industrial maintenance / residential"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Preventative maintenance",
+  "cos": 0.664,
+  "sentence": "Light Industrial maintenance / residential"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Reading instruction",
+  "cos": 0.663,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Collaborative relationships",
+  "cos": 0.662,
+  "sentence": "Cultivate and maintain close and productive relationships with journalists, bloggers and opinion leaders."
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Customer request handling",
+  "cos": 0.661,
+  "sentence": "Reviewed files, records, and other documents to obtain information to respond to requests."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Graphic design",
+  "cos": 0.66,
+  "sentence": "Develop and create in-store displays and other visuals"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Creative approach to client problems",
+  "cos": 0.659,
+  "sentence": "Designed questionnaire to collect feedback from our clients and developed a plan to solve the issue."
+ },
+ {
+  "cv_id": "22615491",
+  "skill": "Customer education",
+  "cos": 0.659,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Corporate transactions",
+  "cos": 0.658,
+  "sentence": "Computed and recorded totals of transactions."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Professional training",
+  "cos": 0.657,
+  "sentence": "Professional Summary"
+ },
+ {
+  "cv_id": "22615491",
+  "skill": "Client follow up",
+  "cos": 0.657,
+  "sentence": "Recorded customer orders and repeated them back in a clear, understandable manner."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Writing instruction",
+  "cos": 0.656,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Subcontractor scheduling",
+  "cos": 0.656,
+  "sentence": "construction budget."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Urine analysis",
+  "cos": 0.655,
+  "sentence": "Collected urine and fecal samples."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Corrective maintenance",
+  "cos": 0.654,
+  "sentence": "MAINTENANCE ENGINEERING CO-OP"
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "Meeting facilitation",
+  "cos": 0.654,
+  "sentence": "Participated in case conferences or sta* meetings."
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Inventory checking",
+  "cos": 0.654,
+  "sentence": "Assisted supervisors to identify and resolve issues in the store."
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Guest service",
+  "cos": 0.653,
+  "sentence": "Catering Assistant/Server"
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Stakeholder communication",
+  "cos": 0.653,
+  "sentence": "Communicated and prepared documentation for compliance with state regulatory projects."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Autonomous maintenance",
+  "cos": 0.653,
+  "sentence": "MAINTENANCE ENGINEERING CO-OP"
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Compendial methods testing",
+  "cos": 0.651,
+  "sentence": "Demonstrated individual and team laboratory tests."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Salary administration",
+  "cos": 0.651,
+  "sentence": "Supervise Benefits administration team."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Invoice processing",
+  "cos": 0.651,
+  "sentence": "Ensured that all invoices from Vendors are prepared and submitted accurately to Accounting."
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Payroll processing",
+  "cos": 0.651,
+  "sentence": "Customized the basic settings for Personnel Administration."
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Workforce planning",
+  "cos": 0.65,
+  "sentence": "Preparation of training budget with cost reduction initiatives."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Math instruction",
+  "cos": 0.649,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Content creation",
+  "cos": 0.649,
+  "sentence": "Create print and Web-based communications materials;"
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Food standards",
+  "cos": 0.648,
+  "sentence": "Provided on-site catering events Ensured quality control standards"
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "HR administration",
+  "cos": 0.648,
+  "sentence": "Supervise Benefits administration team."
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Capital markets transactions",
+  "cos": 0.647,
+  "sentence": "Computed and recorded totals of transactions."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Digital communication tools",
+  "cos": 0.647,
+  "sentence": "Create print and Web-based communications materials;"
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Project setup maintenance",
+  "cos": 0.646,
+  "sentence": "Manage and complete other projects as needed."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "CAPEX budget management",
+  "cos": 0.646,
+  "sentence": "construction budget."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Curriculum planning",
+  "cos": 0.645,
+  "sentence": "Responsible for classroom schedule, subject matter, selection of materials and media, development of learning activities and documentation of plans."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Team training",
+  "cos": 0.644,
+  "sentence": "Demonstrated individual and team laboratory tests."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Credit card management",
+  "cos": 0.643,
+  "sentence": "Management of fixed assets."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Co-teaching",
+  "cos": 0.643,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "English Language Learners",
+  "cos": 0.642,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Email newsletters",
+  "cos": 0.642,
+  "sentence": "Initiated Email Marketing Project"
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Student behavior management",
+  "cos": 0.642,
+  "sentence": "Provide regular feedback to parents regarding work and behavior in class."
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Competitor analysis",
+  "cos": 0.641,
+  "sentence": "Identified strategic partnerships and gathered market information to gain a competitive advantage."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Visual design systems",
+  "cos": 0.641,
+  "sentence": "Develop and create in-store displays and other visuals"
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "State leave laws",
+  "cos": 0.641,
+  "sentence": "Leave of Administrative Specialist"
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "HR administrative",
+  "cos": 0.641,
+  "sentence": "Human Resources Specialist"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Plumbing maintenance",
+  "cos": 0.64,
+  "sentence": "Light Industrial maintenance / residential"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Student assessment",
+  "cos": 0.64,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Food presentation",
+  "cos": 0.64,
+  "sentence": "Catering Assistant/Server"
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Design for Six Sigma",
+  "cos": 0.64,
+  "sentence": "Quality Systems Design"
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Team leadership",
+  "cos": 0.64,
+  "sentence": "Supervise Benefits administration team."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Press release writing",
+  "cos": 0.64,
+  "sentence": "Create print and Web-based communications materials;"
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Behavioral skills instruction",
+  "cos": 0.64,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Supply chain strategy",
+  "cos": 0.639,
+  "sentence": "Established supply chain technology direction for global manufacturing organization."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Teaching license",
+  "cos": 0.639,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Technical evaluations",
+  "cos": 0.638,
+  "sentence": "Analyzed and interpreted blueprints, data and manuals to determine precise specifications."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "401K administration",
+  "cos": 0.638,
+  "sentence": "Supervise Benefits administration team."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Individualized Educational Programs",
+  "cos": 0.638,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Construction supervision",
+  "cos": 0.637,
+  "sentence": "construction budget."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Systems integration",
+  "cos": 0.637,
+  "sentence": "Quality Systems Design"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Transaction closings",
+  "cos": 0.636,
+  "sentence": "Computed and recorded totals of transactions."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Book close process",
+  "cos": 0.635,
+  "sentence": "assist with month-end closing."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Billing accuracy auditing",
+  "cos": 0.635,
+  "sentence": "Communicate with clients about billing discrepancies and questions."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Communication coordination",
+  "cos": 0.635,
+  "sentence": "Corporate Human Resources Coordinator"
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Sales proposal development",
+  "cos": 0.634,
+  "sentence": "Created and conducted unique marketing proposal presentations and RFP responses."
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Employee satisfaction",
+  "cos": 0.634,
+  "sentence": "Make sure that all staff act in a way that promotes guest satisfaction and handle any issues or complaints."
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Design production",
+  "cos": 0.633,
+  "sentence": "Develop and create in-store displays and other visuals"
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Data privacy compliance",
+  "cos": 0.633,
+  "sentence": "ADA administration and compliance."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Internal audit",
+  "cos": 0.632,
+  "sentence": "Assisted on audits as needed."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Real estate accounting",
+  "cos": 0.632,
+  "sentence": "Processed yearly property tax returns."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Material tracking",
+  "cos": 0.632,
+  "sentence": "Project Reporting / Status"
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Work order management",
+  "cos": 0.632,
+  "sentence": "Innovated new documentation techniques for efficient flow of Maint Work Orders for future reference and accountability."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "School counseling collaboration",
+  "cos": 0.63,
+  "sentence": "Establish positive relationships with students, parents, fellow teachers and school administrators/staff."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Supply chain risk management",
+  "cos": 0.627,
+  "sentence": "Total Quality Management Risk and Liability Management"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Lawnmower operation",
+  "cos": 0.626,
+  "sentence": "Operated tools such as hoists and saws."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Pneumatic/electronic systems",
+  "cos": 0.626,
+  "sentence": "Light Industrial maintenance / residential"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Culturally relevant teaching",
+  "cos": 0.626,
+  "sentence": "Instructed through lectures, discussions and demonstrations in English Language Arts for a diverse populations students with special needs and academic and intellectual gifts."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Product comparability",
+  "cos": 0.625,
+  "sentence": "Analyzed manufacturing data against functional design and expected quality results."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Payroll entries",
+  "cos": 0.625,
+  "sentence": "Processed daily cash journal entries."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Contractor management",
+  "cos": 0.625,
+  "sentence": "Review and approve consultant and contractor invoices, and approve change orders to contracts."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Discipline enforcement",
+  "cos": 0.624,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Student progress recording",
+  "cos": 0.623,
+  "sentence": "Communicated regularly and effectively with parent/guardians concerning student achievement, social development and growth."
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Client hiring needs understanding",
+  "cos": 0.623,
+  "sentence": "Identified, coordinated and participated in client relationship-building activities and meetings."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Procurement technology",
+  "cos": 0.623,
+  "sentence": "Industrial Technology"
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "State Sales & Use Taxes",
+  "cos": 0.622,
+  "sentence": "Assist with sales and use tax audits and correspondence."
+ },
+ {
+  "cv_id": "96761538",
+  "skill": "Professional phone",
+  "cos": 0.622,
+  "sentence": "Professional, friendly and clean"
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "IT planning",
+  "cos": 0.622,
+  "sentence": "Head, Information Technology and Information Center"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Physical demands",
+  "cos": 0.621,
+  "sentence": "Assembled and maintained physical structures using hand and power tools."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Customer problem resolution",
+  "cos": 0.621,
+  "sentence": "Provided problem solving support and training to Maximo users."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Team teaching",
+  "cos": 0.621,
+  "sentence": "Education and Training"
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Process improvement",
+  "cos": 0.62,
+  "sentence": "Preparation of financial statements."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Equipment troubleshooting",
+  "cos": 0.62,
+  "sentence": "Recommended corrective actions to minimize rate of product defects."
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Client discovery",
+  "cos": 0.62,
+  "sentence": "Developed a new customer base consisting of 3 accounts."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "DOL compliance",
+  "cos": 0.62,
+  "sentence": "ADA administration and compliance."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Setup training",
+  "cos": 0.619,
+  "sentence": "Train tradesmen to gather Vibe data, analyse trends & recommend repairs."
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Identifies legal issues on own",
+  "cos": 0.618,
+  "sentence": "Helped the child understand the court proceedings."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Curriculum development",
+  "cos": 0.618,
+  "sentence": "Instructional Planning and Implementation."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Behavior management",
+  "cos": 0.618,
+  "sentence": "Instructional Planning and Implementation."
+ },
+ {
+  "cv_id": "18268860",
+  "skill": "Visual Inspection",
+  "cos": 0.618,
+  "sentence": "Quality Control Inspector"
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Data analysis",
+  "cos": 0.618,
+  "sentence": "Configured personal data."
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Financial analysis",
+  "cos": 0.618,
+  "sentence": "Track record of execution and delivering investment returns."
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Student discipline management",
+  "cos": 0.618,
+  "sentence": "Provide regular feedback to parents regarding work and behavior in class."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Product cost analysis",
+  "cos": 0.617,
+  "sentence": "Conducted statistical analysis like Design of"
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Data analysis",
+  "cos": 0.617,
+  "sentence": "Gathered and analyzed research data regarding statutes, decisions, legal articles and codes."
+ },
+ {
+  "cv_id": "16877897",
+  "skill": "Employee relations",
+  "cos": 0.616,
+  "sentence": "Performed various personnel actions, specifically, hiring employees, performing organizational reassignment, change in pay, termination."
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Change management",
+  "cos": 0.615,
+  "sentence": "On-going Training/Development"
+ },
+ {
+  "cv_id": "96761538",
+  "skill": "Customer complaint resolution",
+  "cos": 0.615,
+  "sentence": "Helped customers select products that best fit their personal needs."
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Technical solutions",
+  "cos": 0.614,
+  "sentence": "Fuel Systems Maintenance"
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Training opportunities",
+  "cos": 0.614,
+  "sentence": "Train tradesmen to gather Vibe data, analyse trends & recommend repairs."
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Technical leadership",
+  "cos": 0.614,
+  "sentence": "Lead business process re-engineering efforts and provide guidance and support to business subject matter experts."
+ },
+ {
+  "cv_id": "29211919",
+  "skill": "Sales floor replenishment",
+  "cos": 0.614,
+  "sentence": "Assisting with replenishing, cleaning, organizing, the store to ensure a functional and efficient operation."
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Employee training",
+  "cos": 0.612,
+  "sentence": "Effectively cross trained in processing freight, vendor relations, administrative support, event set up/break down and logistics planning."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Employee data entry",
+  "cos": 0.612,
+  "sentence": "Assisted in the preparation and maintenance of employee leave communications."
+ },
+ {
+  "cv_id": "21334981",
+  "skill": "Culinary talent",
+  "cos": 0.611,
+  "sentence": "Developed knife skills"
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Resource scheduling",
+  "cos": 0.611,
+  "sentence": "Performance/Metrics Management"
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Technical research",
+  "cos": 0.611,
+  "sentence": "Conducted statistical analysis like Design of"
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Audit coordination",
+  "cos": 0.611,
+  "sentence": "Compiled and coordinated tax return with external CPA."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Classroom management",
+  "cos": 0.61,
+  "sentence": "Planned lessons, collaborated and coordinated instruction with colleagues through regular team and content area meetings."
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Operational finance",
+  "cos": 0.61,
+  "sentence": "On-going Training/Development"
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Student progress monitoring",
+  "cos": 0.61,
+  "sentence": "Provide regular feedback to parents regarding work and behavior in class."
+ },
+ {
+  "cv_id": "33344933",
+  "skill": "Student motivation",
+  "cos": 0.609,
+  "sentence": "Assist students with English pronunciation and syntax."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Design implementation",
+  "cos": 0.609,
+  "sentence": "Conducted statistical analysis like Design of"
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Cash flow forecasting",
+  "cos": 0.609,
+  "sentence": "Developed standard monthly financial reporting, budgeting and forecasting processes, account reconciliations."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Financial modeling",
+  "cos": 0.608,
+  "sentence": "Processed monthly financial statements."
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "Stakeholder communication",
+  "cos": 0.608,
+  "sentence": "Participated in case conferences or sta* meetings."
+ },
+ {
+  "cv_id": "18268860",
+  "skill": "Regulatory compliance",
+  "cos": 0.607,
+  "sentence": "Tasked to review and verify technical data to customer requirements and correct data when nonconforming."
+ },
+ {
+  "cv_id": "27850777",
+  "skill": "Presentation preparation",
+  "cos": 0.607,
+  "sentence": "Created and conducted unique marketing proposal presentations and RFP responses."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Stakeholder collaboration",
+  "cos": 0.607,
+  "sentence": "Propose new ideas to improve the event planning and implementation process Serve as liaison between vendors on event-related matters"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Snow blower operation",
+  "cos": 0.606,
+  "sentence": "Silicone coater press operation"
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Wiring diagrams",
+  "cos": 0.606,
+  "sentence": "Operated tools such as hoists and saws."
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Budget management",
+  "cos": 0.606,
+  "sentence": "Responsible for a $15MM annual budget;"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Pleadings drafting",
+  "cos": 0.605,
+  "sentence": "Provided written reports at court hearings."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Quality control",
+  "cos": 0.605,
+  "sentence": "Inspected, tested and measured materials, products and installations to spec."
+ },
+ {
+  "cv_id": "36102323",
+  "skill": "Regulatory compliance",
+  "cos": 0.605,
+  "sentence": "Completed and submitted clinical documentation in accordance with agency guidelines."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Architect collaboration",
+  "cos": 0.605,
+  "sentence": "construction budget."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Health communications",
+  "cos": 0.605,
+  "sentence": "Marketing, Commnications, & Public Relations Specialist"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Case Understanding",
+  "cos": 0.604,
+  "sentence": "Helped the child understand the court proceedings."
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Administrative litigation",
+  "cos": 0.604,
+  "sentence": "Court Appointed Special Advocate"
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Drafting corporate agreements",
+  "cos": 0.604,
+  "sentence": "Negotiated and reviewed business contracts and financial models with profitability and financial success in mind."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Snow removal",
+  "cos": 0.604,
+  "sentence": "Disassembled broken and defective equipment to facilitate repair."
+ },
+ {
+  "cv_id": "22615491",
+  "skill": "Banking operations",
+  "cos": 0.604,
+  "sentence": "BANKING BOOT CAMP PARTICIPANT"
+ },
+ {
+  "cv_id": "12674307",
+  "skill": "Print materials",
+  "cos": 0.604,
+  "sentence": "brochures and company magazine"
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "Meeting minutes",
+  "cos": 0.604,
+  "sentence": "Participated in case conferences or sta* meetings."
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "Perfomance monitoring",
+  "cos": 0.604,
+  "sentence": "Monitored the use of diagnostic services, inpatient beds, facilities, and sta* to ensure e*ective use of resources and assess the need for additional sta*, equipment, and services."
+ },
+ {
+  "cv_id": "21853199",
+  "skill": "Owner change order reconciliation",
+  "cos": 0.603,
+  "sentence": "Reconciled financial discrepancies by collecting and evaluating account information."
+ },
+ {
+  "cv_id": "56025640",
+  "skill": "Automatic sweeper operation",
+  "cos": 0.603,
+  "sentence": "Job description- Operation of silicon coater press."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Change Order management",
+  "cos": 0.603,
+  "sentence": "Review and approve consultant and contractor invoices, and approve change orders to contracts."
+ },
+ {
+  "cv_id": "19364677",
+  "skill": "Real estate project delivery",
+  "cos": 0.603,
+  "sentence": "Project Reporting / Status"
+ },
+ {
+  "cv_id": "20176584",
+  "skill": "Budget management",
+  "cos": 0.603,
+  "sentence": "Operations Management"
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Technical documentation",
+  "cos": 0.603,
+  "sentence": "Developed Product Design Specification"
+ },
+ {
+  "cv_id": "24025053",
+  "skill": "ERP project support",
+  "cos": 0.603,
+  "sentence": "Review and report the project's budget and finances."
+ },
+ {
+  "cv_id": "24710433",
+  "skill": "Social media principles",
+  "cos": 0.603,
+  "sentence": "Social media outreach"
+ },
+ {
+  "cv_id": "10527994",
+  "skill": "Classroom organization",
+  "cos": 0.603,
+  "sentence": "Design learning environment to meet educational development objectives."
+ },
+ {
+  "cv_id": "18997135",
+  "skill": "Contract drafting",
+  "cos": 0.602,
+  "sentence": "Negotiated and reviewed business contracts and financial models with profitability and financial success in mind."
+ },
+ {
+  "cv_id": "24703983",
+  "skill": "Time sheet verification",
+  "cos": 0.602,
+  "sentence": "Reconciled balance sheet accounts."
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Team leadership",
+  "cos": 0.602,
+  "sentence": "Overall responsibility for leadership development through the Management Readiness Program."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Process documentation",
+  "cos": 0.601,
+  "sentence": "Innovated new documentation techniques for efficient flow of Maint Work Orders for future reference and accountability."
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Internal controls",
+  "cos": 0.601,
+  "sentence": "On-going Training/Development"
+ },
+ {
+  "cv_id": "22622351",
+  "skill": "Non-profit finance",
+  "cos": 0.601,
+  "sentence": "Director of Finance & Human Resources"
+ },
+ {
+  "cv_id": "23527321",
+  "skill": "Product management",
+  "cos": 0.601,
+  "sentence": "Managed the Project Manager Capability Review Program."
+ },
+ {
+  "cv_id": "13343786",
+  "skill": "Cross-training support",
+  "cos": 0.6,
+  "sentence": "Supervise Benefits administration team."
+ },
+ {
+  "cv_id": "96029688",
+  "skill": "Workstation efficiency",
+  "cos": 0.6,
+  "sentence": "Implement 5S Methodology in toolroom."
+ }
+]

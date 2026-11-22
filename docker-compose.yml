@@ -1,45 +1,240 @@
+# Agent gợi ý việc làm CV -> Job (FA26AI45).
+#   Máy mới (có thư mục bundle/ chép từ máy nhóm): bash docker/bootstrap.sh   -> web http://localhost:8000
+#   Máy đã có dữ liệu: docker compose --profile qdrant up -d  (+ --profile ollama nếu không chạy Ollama trên host)
+# LLM: Ollama trên host (mặc định) hoặc container ollama (profile ollama, bootstrap đặt DOCKER_OLLAMA_URL trong .env).
+# Model HuggingFace (bge-m3, bge-reranker-v2-m3) dùng chung cache của host (HF_CACHE) để không tải lại ~4,5 GB.
+
 services:
+  # 1. API Gateway / Frontend: web app + Agent (FastAPI, LangGraph). Không torch, không GPU: bge-m3 ở retrieval,
+  #    crawl ở ingestion, LLM ở llm (Ollama). CV2JOB_IMAGE=ghcr.io/<owner>/ai-recruitment-agent -> dùng image CI đã đẩy.
   app:
     build:
       context: .
       dockerfile: Dockerfile
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:cv2job
     container_name: ai_recruitment_agent
-    restart: always
+    restart: unless-stopped
+    init: true                     # tini: chuyển tín hiệu + dọn process con (tránh zombie khi docker stop)
     ports:
       - "8000:8000"
+    env_file:
+      - .env                       # DB_USER, DB_PASSWORD, EMBEDDING_DEVICE, ...
+    environment:
+      DB_HOST: db                  # ghi đè 127.0.0.1 của .env (chạy ngoài Docker)
+      DB_PORT: "5432"
+      DB_NAME: cv_matching
+      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434/api/generate}   # container: http://ollama:11434/api/generate
+      PORT: "8000"
+      RETRIEVAL_URL: http://retrieval:8001   # bge-m3 + Qdrant ở service retrieval; app không nạp bge-m3
+      INGESTION_URL: http://ingestion:8002   # nút Crawl / Trích kỹ năng của admin chạy ở service ingestion
+      QDRANT_URL: http://vector-db:6333   # agent tìm job trên Qdrant; profile qdrant chưa bật -> fallback pgvector
+      REDIS_URL: redis://redis:6379/0   # cache kết quả tìm job (src/redis_cache.py); Redis tắt -> chạy không cache
+      # .env của máy dev có HF_HUB_OFFLINE=1; container cần tải bge-m3 + reranker lần đầu nếu HF_CACHE còn trống
+      HF_HUB_OFFLINE: ${DOCKER_HF_HUB_OFFLINE:-0}
+      # Dùng vLLM thay Ollama (profile vllm bên dưới): LLM_BACKEND=openai, LLM_BASE_URL=http://vllm:8000
     extra_hosts:
-      - "host.docker.internal:host-gateway" # Cho phép container gọi Ollama ở localhost máy thật
+      - "host.docker.internal:host-gateway"   # Ollama trên host
+    volumes:
+      - ${HF_CACHE:-~/.cache/huggingface}:/root/.cache/huggingface
+      - ./logs:/app/logs           # logs/web_runs (kết quả + bản hồ sơ người dùng sửa), agent_runs.jsonl dự phòng
+      - ./data/cache:/app/data/cache
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      retrieval:
+        condition: service_healthy
+      ingestion:
+        condition: service_healthy
+
+  # 1b. Retrieval: nơi duy nhất nạp bge-m3 và đọc / ghi Qdrant (src/retrieval_service.py: /search, /embed, /jobs/*)
+  retrieval:
+    build:
+      context: .
+      dockerfile: Dockerfile.retrieval
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:retrieval
+    container_name: cv2job_retrieval
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8001:8001"
     env_file:
       - .env
-    volumes:
-      - ./data:/app/data
-    depends_on:
-      - db
-      - vector-db
-
-  db:
-    image: postgres:15-alpine
-    container_name: recruitment_postgres
-    restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres_pass
-      POSTGRES_DB: recruitment_db
-    ports:
-      - "5432:5432"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: cv_matching
+      QDRANT_URL: http://vector-db:6333
+      REDIS_URL: redis://redis:6379/0
+      HF_HUB_OFFLINE: ${DOCKER_HF_HUB_OFFLINE:-0}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ${HF_CACHE:-~/.cache/huggingface}:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
+  # 1c. Data Ingestion: crawl ITviec / VietnamWorks -> làm sạch, metadata -> nhúng (qua retrieval) -> Postgres + Qdrant
+  #     -> trích kỹ năng (LLM). Không torch, không GPU. Chạy tay: docker compose exec ingestion python -m crawler.run ...
+  ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile.ingestion
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:ingestion
+    container_name: cv2job_ingestion
+    restart: unless-stopped
+    init: true
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: cv_matching
+      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434/api/generate}
+      RETRIEVAL_URL: http://retrieval:8001
+      QDRANT_URL: http://vector-db:6333
+      REDIS_URL: redis://redis:6379/0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/crawl:/app/data/crawl   # jsonl đã crawl (job_id đã thấy -> lần sau không tải lại)
+    depends_on:
+      db:
+        condition: service_healthy
+      retrieval:
+        condition: service_healthy
+
+  # 2. PostgreSQL 16 + pgvector: job_postings (94.440 job, embedding bge-m3, FTS, job_skills), agent_runs
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: cvmatching_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: cv_matching
+    ports:
+      - "5432:5432"                # cho script eval / ingest chạy trên host
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d cv_matching"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 3. Qdrant: collection "jobs" mà agent CV -> Job tìm (embeddings/qdrant_jobs.py) + index CV cho chiều JD -> CV.
+  #    Bật khi cần: docker compose --profile qdrant up -d
   vector-db:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.19.2
     container_name: recruitment_qdrant
-    restart: always
+    restart: unless-stopped
+    profiles: ["qdrant"]
     ports:
       - "6333:6333"
       - "6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
 
+  # 4. Redis: cache tìm kiếm (TTL REDIS_TTL, mặc định 600 s), không lưu xuống đĩa
+  redis:
+    image: redis:7.4-alpine
+    container_name: cv2job_redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+
+  # 5. Giám sát: Prometheus thu GET /metrics của app, Grafana có sẵn dashboard "CV2Job agent"
+  #    docker compose --profile monitoring up -d   -> http://localhost:9090 (Prometheus), http://localhost:3000 (Grafana)
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: cv2job_prometheus
+    restart: unless-stopped        # Docker khởi động lại thì tự bật lại (2026-11-12: tắt 44 phút không ai biết)
+    profiles: ["monitoring"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: cv2job_grafana
+    restart: unless-stopped        # Docker khởi động lại thì tự bật lại (2026-11-12: tắt 44 phút không ai biết)
+    profiles: ["monitoring"]
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # xem dashboard không cần đăng nhập (chỉ dùng nội bộ / demo)
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  # 6. vLLM (tuỳ chọn) — phục vụ LLM lõi qua API kiểu OpenAI thay Ollama. Cần GPU Linux >= 8 GB (máy nhóm 4 GB chạy
+  #    Ollama GGUF). Model = bản HF đã merge LoRA (finetune/, trước bước GGUF) đặt ở ./models/cv2job-core-merged.
+  #    docker compose --profile vllm up -d ; app: LLM_BACKEND=openai, LLM_BASE_URL=http://vllm:8000
+  vllm:
+    image: vllm/vllm-openai:v0.6.4
+    container_name: cv2job_vllm
+    profiles: ["vllm"]
+    command: ["--model", "/models/cv2job-core-merged", "--served-model-name", "cv2job-core", "cv-parser",
+              "--quantization", "bitsandbytes", "--load-format", "bitsandbytes", "--max-model-len", "4096",
+              "--gpu-memory-utilization", "0.85"]
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # 7. Ollama trong Docker (máy không cài Ollama): bootstrap.sh tạo model cv2job-core từ bundle/models (GGUF).
+  #    docker compose --profile ollama up -d ollama ; app dùng khi .env có DOCKER_OLLAMA_URL=http://ollama:11434/api/generate
+  ollama:
+    build:
+      context: .
+      dockerfile: Dockerfile.llm
+    image: ${CV2JOB_IMAGE:-ai-recruitment-agent}:llm
+    container_name: cv2job_ollama
+    restart: unless-stopped
+    profiles: ["ollama"]
+    environment:
+      # giữ cv2job-core trên GPU (mặc định Ollama gỡ sau 5 phút rảnh -> người dùng sau chờ nạp lại). Crawler vẫn tự
+      # gỡ model trước khi nhúng trên GPU (crawler/run._unload_llm)
+      OLLAMA_KEEP_ALIVE: "-1"
+    ports:
+      - "11435:11434"              # 11434 có thể đã bị Ollama trên host dùng
+    volumes:
+      - ollama_models:/root/.ollama   # bootstrap.sh docker cp GGUF vào đây (đọc qua bind mount Windows lỗi ENOMEM)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
 volumes:
-  postgres_data:
+  ollama_models:
+  pgdata:
+    external: true                 # volume có sẵn dữ liệu job (tạo bởi container postgres-vector trước đây)
   qdrant_data:
+    name: ai-recruitment-agent_qdrant_data

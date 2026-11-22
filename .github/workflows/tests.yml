@@ -1,0 +1,149 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write   # đẩy image lên GHCR (ghcr.io/<owner>/ai-recruitment-agent)
+
+env:
+  # nhánh được đẩy image + deploy; nhánh khác / PR chỉ lint, test, build
+  RELEASE: ${{ github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'feature/thang-vector-db') }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      # chỉ lỗi chặn chạy: cú pháp, tên chưa định nghĩa, so sánh sai kiểu (code cũ chưa theo một style chung)
+      - run: pip install ruff==0.17.1
+      - run: ruff check src tests --select E9,F63,F7,F82
+
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      # tests/ thay agent, Postgres, Ollama, service khác bằng giả -> không cần torch / model; gồm test data pipeline
+      # (crawler, làm sạch, chống trùng, metadata)
+      - run: pip install -r requirements-ci.txt
+      - run: python -m pytest tests -q
+
+  # 4 service = 4 Dockerfile (docker-compose.yml): api (Dockerfile), retrieval, ingestion, llm
+  docker-build:
+    needs: [lint, pytest]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: app, tag: cv2job, dockerfile: Dockerfile, wheels: slim }
+          - { service: retrieval, tag: retrieval, dockerfile: Dockerfile.retrieval, wheels: torch }
+          - { service: ingestion, tag: ingestion, dockerfile: Dockerfile.ingestion, wheels: slim }
+          - { service: llm, tag: llm, dockerfile: Dockerfile.llm, wheels: none }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        if: matrix.wheels != 'none'
+        with:
+          python-version: "3.10"
+      # Dockerfile cài offline từ docker/wheels (không commit). api / ingestion không cài torch từ lock chính (Dockerfile lọc).
+      # retrieval dùng torch CUDA 12.4 như image build trên máy nhóm: bản CPU của torch 2.6 + transformers 5.19 lỗi ngay khi
+      # import ("Cannot access accelerator device when none is available", đo 2026-10-17). Image ~10 GB -> dọn đĩa runner.
+      - if: matrix.wheels == 'torch'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - if: matrix.wheels == 'torch'
+        # kèm phụ thuộc: bước torch trong Dockerfile cài có resolve (sympy, networkx, nvidia-*, ...) chỉ từ /wheels
+        run: pip download -d docker/wheels torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple
+      - if: matrix.wheels != 'none'
+        run: |
+          grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors)==' docker/requirements.lock > /tmp/slim.lock
+          pip download -d docker/wheels --no-deps --only-binary=:all: -r ${{ matrix.wheels == 'torch' && 'docker/requirements.lock' || '/tmp/slim.lock' }}
+      # app: EasyOCR + torch CPU cho CV scan tiếng Việt (ingestion không cần). Bản CPU chỉ lỗi khi đi cùng transformers, app không cài.
+      - if: matrix.service == 'app'
+        run: |
+          pip download -d docker/wheels --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r docker/requirements.ocr.lock
+          curl -fsSL -o /tmp/latin_g2.zip https://github.com/JaidedAI/EasyOCR/releases/download/v1.3/latin_g2.zip
+          unzip -o /tmp/latin_g2.zip -d docker/wheels/easyocr
+      - id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai-recruitment-agent" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - if: env.RELEASE == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: ${{ env.RELEASE == 'true' }}
+          # dùng lại lớp của image trước trên GHCR: không có cache thì lớp cài thư viện (torch ~8 GB) dựng lại với mã băm mới
+          # mỗi lần push, máy deploy phải kéo lại cả lớp đó. Image đẩy lên trước khi có dòng này chưa mang cache -> lần đầu vẫn dựng trọn.
+          cache-from: type=registry,ref=${{ steps.img.outputs.name }}:${{ matrix.tag }}
+          cache-to: type=inline
+          tags: |
+            ${{ steps.img.outputs.name }}:${{ matrix.tag }}
+            ${{ steps.img.outputs.name }}:${{ matrix.tag }}-${{ github.sha }}
+
+  # CD: máy demo (laptop nhóm) chạy GitHub self-hosted runner nhãn "cv2job-demo" = server deploy. Bật bằng biến repo
+  # DEPLOY_ENABLED=true và DEPLOY_DIR=<thư mục repo trên máy demo, có .env + data/ + logs/>. Chưa có runner thì job bị bỏ qua.
+  # Compose file lấy từ bản checkout của runner (đúng commit vừa build); --project-directory = DEPLOY_DIR nên .env,
+  # bind mount và tên project giữ như khi chạy tay -> thay đúng các container đang chạy, không đụng repo làm việc.
+  deploy:
+    needs: docker-build
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'feature/thang-vector-db') && vars.DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, cv2job-demo]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CV2JOB_IMAGE: ghcr.io/${{ github.repository_owner }}/ai-recruitment-agent
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # cần commit trước lần push để biết retrieval có đổi không
+      - name: Dùng Git Bash cho các bước sau
+        # PATH của runner có C:\Windows\system32 trước Git -> "bash" là bash của WSL (đo 2026-10-17: lỗi sau 0,7 s)
+        shell: powershell
+        run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\Git\bin"
+      - name: Kéo image mới
+        run: |
+          # login GHCR bằng GITHUB_TOKEN trong thư mục cấu hình riêng của job: không ghi đè đăng nhập PAT của máy
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker" CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
+          # Docker Desktop cài plugin compose trong ~/.docker/cli-plugins: DOCKER_CONFIG riêng phải chỉ lại chỗ đó
+          mkdir -p "$DOCKER_CONFIG"
+          printf '{"cliPluginsExtraDirs":["%s"]}' "$(cygpath -m "$HOME/.docker/cli-plugins")" > "$DOCKER_CONFIG/config.json"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          # retrieval (~10 GB, torch) chỉ kéo khi code / thư viện của nó đổi trong lần push này: 2026-11-11 kéo lại 3,5 giờ
+          # mới được 2,6 GB dù retrieval không đổi. shortcut: so với commit trước lần push; một lần push đổi retrieval mà
+          # deploy bị huỷ thì lần sau không kéo lại -> chạy tay "docker compose ... pull retrieval".
+          svcs="app ingestion ollama" before="${{ github.event.before }}"
+          if ! git cat-file -e "$before^{commit}" 2>/dev/null || ! git diff --quiet "$before" "$GITHUB_SHA" -- \
+              ':(glob)src/embeddings/*.py' src/retrieval_service.py Dockerfile.retrieval docker/requirements.lock docker/nltk_data; then
+            svcs="$svcs retrieval"
+          fi
+          echo "Kéo image: $svcs"
+          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama pull $svcs
+      - name: Khởi động lại service
+        run: |
+          export CV2JOB_IMAGE="${CV2JOB_IMAGE,,}"
+          docker compose -f "$GITHUB_WORKSPACE/docker-compose.yml" --project-directory "$DEPLOY_DIR"             --profile qdrant --profile ollama up -d --no-build
+      - name: Kiểm health từng service
+        run: |
+          for url in http://localhost:8001/health http://localhost:8002/health http://localhost:8000/api/health; do
+            for i in $(seq 1 60); do curl -fs "$url" >/dev/null && break; sleep 5; done
+            curl -fs "$url" || { echo "FAIL $url"; docker ps; exit 1; }
+            echo " OK $url"
+          done

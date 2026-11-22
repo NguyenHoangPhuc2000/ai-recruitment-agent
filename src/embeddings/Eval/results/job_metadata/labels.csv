@@ -1,0 +1,101 @@
+job_id,source,employment_type,work_mode,years_required,education,salary_min,salary_max,salary_currency,salary_period,note
+3904429705,linkedin,full-time,,,bachelor,,,,,Work Type: Full Time; baccalaureate nursing degree
+3902825426,linkedin,,,,,,,,,no type/mode stated
+3889773910,linkedin,,,,,,,,,"""hybrid of a writer"" is not work mode; Bachelor's only desired"
+3904362744,linkedin,full-time,onsite,5,,,,,,"""full-time on-site""; min path degree+5y; non-degreed path allowed -> no edu req"
+3904932581,linkedin,,,,high school,24.16,24.16,USD,hour,Pay Rate $24.16
+3889111221,linkedin,,,5,bachelor,,,,,Direct Hire is not a type
+3905204755,linkedin,,,2,bachelor,160833,193140,USD,year,Doctorate+2y OR ... Bachelor+8y; remote only generic benefit blurb
+3901985135,linkedin,full-time,,,high school,19,19,USD,hour,0-1 year -> none required
+3903445256,linkedin,,,,,,,,,
+3902396749,linkedin,contract,remote,,,,,,,
+3899538967,linkedin,full-time,,,bachelor,,,,,BA/BS in the only qualification list
+3903826926,linkedin,,,,,100000,110000,USD,year,"""Best Remote Employer"" award is not work mode"
+3900959312,linkedin,full-time,hybrid,4,,,,,,"Bachelor only ""Education Desired"""
+3899520971,linkedin,contract,,,bachelor,,,,,long-term contract
+3902753830,linkedin,,,1,,,,,,"""commute to remote locations"" is not work mode"
+3900952431,linkedin,,,1,bachelor,,,,,
+3904987784,linkedin,temporary,hybrid,,,85000,111000,USD,year,"""Full time temporary (one year)"" -> temporary; years number missing in text; degree preferred"
+3889126510,linkedin,,onsite,,bachelor,,,,,"""in-office position"""
+3905881363,linkedin,,,3,,150000,180000,USD,year,J.D. outside taxonomy -> blank
+3902821819,linkedin,contract,remote,1,high school,18,18,USD,hour,
+3901693845,linkedin,full-time,,,bachelor,,,,,remote-eligibility boilerplate only
+3905208620,linkedin,,,,,,,,,HS preferred; remote options = benefits boilerplate
+3898171358,linkedin,,onsite,,,20.67,20.67,USD,hour,"""100% onsite""; Direct Hire"
+3905376332,linkedin,,,1,high school,19,19,USD,hour,
+3901936308,linkedin,contract,,,,,,,,independent contractors
+3901682145,linkedin,,,2,,120000,130000,USD,year,"OTE; ""remote when not client-facing"" not a mode"
+3895521698,linkedin,,,8,bachelor,96500,185800,USD,year,
+3894571546,linkedin,,,,,22.98,22.98,USD,hour,1+ year preferred
+3885863979,linkedin,,,,high school,,,,,0-5 years -> none required
+3904388727,linkedin,,,3,,23,30,USD,hour,2-year trade school is not a degree
+3905295207,linkedin,contract,remote,,,,,,,"4-month contract, 25h/week (also part-time)"
+3901939422,linkedin,full-time,,10,high school,,,,,10y design + 5y industry (both required)
+3904391531,linkedin,contract,remote,,,70,75,USD,hour,Denver or fully remote
+3898174407,linkedin,contract,,,,23,23,USD,hour,contract to hire; vocational diploma not in taxonomy; degree preferred
+3906252821,linkedin,full-time,,,high school,,,,,1.0 FTE / LGH Full Time
+3904002252,linkedin,,,1,high school,,,,,
+3902361945,linkedin,,hybrid,1,bachelor,50593,81593,USD,year,full-time only in benefits boilerplate
+3904964857,linkedin,,,3,bachelor,,,,,
+3903814783,linkedin,internship,,,high school,,,,,
+3902955090,linkedin,,onsite,4,bachelor,,,,,"""Work Type: OnSite""; ""4 years of full-time experience"" is not type"
+3903816599,linkedin,,onsite,1,high school,19.95,24.95,USD,hour,
+3901380023,linkedin,,hybrid,3,bachelor,,,,,office-centric hybrid; master preferred
+3898174616,linkedin,full-time,onsite,,,45000,65000,USD,year,"""Work Location: In person"""
+3904960045,linkedin,,,2,,,,,,"""permanent"""
+3895254246,linkedin,,,,bachelor,70000,100000,USD,year,0-2 years -> none required
+3904722587,linkedin,,,,,,,,,
+3901644773,linkedin,,,5,bachelor,,,,,MBA preferred
+3902878641,linkedin,,,,associate,53975,73025,USD,year,"Bachelor OR Associate; salary = midpoint 63,500 +/-15%; remote/hybrid/office = company option blurb"
+3891251152,linkedin,,,2,bachelor,89820,125748,USD,year,
+3906233218,linkedin,,,,high school,,,,,1-2 years preferred
+3886880767,linkedin,full-time,hybrid,,bachelor,50000,50000,USD,year,base $50k (OTE 75-95k separate); hybrid after training
+3904390214,linkedin,,,10,,,,,,degree only desired; office position
+3900069875,linkedin,per-diem,,1,,,,,,"""an active year clinical experience"" (no digit)"
+3894213083,linkedin,,,2,,,,,,"""Certification or bachelor's"" -> degree not strictly required"
+3887876746,linkedin,,,2,bachelor,,,,,full-time / on-site only in company boilerplate
+3901348397,linkedin,,,4,bachelor,,,,,"""permanent"""
+3887709528,linkedin,,hybrid,4,bachelor,85000,110000,USD,year,
+3884440724,linkedin,,onsite,,,,,,,"""onsite representative""; 2 seasons not years; degree ideal"
+3905304502,linkedin,,,5,high school,,,,,2y leadership + 5y UX (both required)
+3904432487,linkedin,,,,high school,,,,,
+itviec-java-developer-spring-oop-up-to-2000-techcom-securities-1036,itviec,,,,bachelor,1000,2000,USD,month,experience required without number
+itviec-data-leader-mymind-5956,itviec,,hybrid,7,,,,,,7+ total incl. 2+ leading; degree nice-to-have
+itviec-business-analyst-erp-wireframe-figma-cong-ty-tnhh-agency-noi-bai-3405,itviec,,,2,bachelor,,,,,
+itviec-senior-principal-software-engineer-ruby-on-rails-ai-money-forward-vietnam-co-ltd-3111,itviec,,hybrid,5,,,,,,
+itviec-ai-engineer-intern-8seneca-3514,itviec,internship,,,bachelor,3000000,3000000,VND,month,WFH only for senior level
+itviec-technical-scrum-master-gotymex-5616,itviec,,,2,,,,,,"""40-hr per week"" not labeled as type"
+itviec-senior-database-administrator-postgresql-aws-aurora-katalon-0119,itviec,,,5,,,,,,"""hybrid testers"" is not work mode"
+itviec-devops-engineer-accenture-0715,itviec,,hybrid,,,,,,,
+itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148,itviec,full-time,onsite,,,,,,,cộng tác viên làm fulltime tại VP (ambiguous type)
+itviec-devops-engineer-kubernetes-aws-ci-cd-ol-vietnam-4344,itviec,,onsite,3,,,,,,"intro says 2y, requirements say 3y -> 3; ""In-person at the offices"""
+itviec-react-native-developer-javascript-mobile-apps-cong-ty-tnhh-du-muc-3122,itviec,,,2,,500,800,USD,month,
+itviec-qa-lead-automation-test-java-python-sql-jmeter-unity-sport-jsc-0025,itviec,,,4,,,,,,1-2y lead + 4-5y QA (both required)
+itviec-data-engineer-sql-nosql-hadoop-python-java-vietinbank-1250,itviec,,,,bachelor,,,,,
+itviec-core-trading-system-specialist-oracle-sql-power-bi-shs-chung-khoan-sai-gon-ha-noi-5920,itviec,,,5,bachelor,,,,,
+itviec-test-automation-engineer-simpson-strong-tie-vietnam-4435,itviec,,,2,bachelor,,,,,"""on-site in the USA"" is a perk"
+itviec-business-analyst-ecotek-1350,itviec,,,3,bachelor,600,1000,USD,month,
+itviec-senior-technical-project-manager-lhv-software-4955,itviec,,hybrid,8,,,,,,"""Flexible WFH and in the office"""
+itviec-network-engineer-firewall-system-admin-it-support-saigon-new-port-0340,itviec,,,2,bachelor,,,,,onsite only for meetings
+itviec-odoo-developer-python-sql-mysql-postgresql-sonha-corp-5645,itviec,,,1.5,bachelor,17000000,25000000,VND,month,salary only in description (17-25 triệu)
+itviec-servicenow-javascript-fresher-dxc-vietnam-4352,itviec,full-time,,,associate,,,,,"""Ready to work full-time""; University or College"
+vietnamworks-2106318,vietnamworks,,,1,,,,,,degree level not stated; salary negotiable
+vietnamworks-2106271,vietnamworks,,,2,bachelor,25000000,28000000,VND,month,
+vietnamworks-2106743,vietnamworks,,hybrid,,bachelor,,,,,WFH 1 day/week
+vietnamworks-2092657,vietnamworks,,,,,,,,,
+vietnamworks-2106835,vietnamworks,,,3,bachelor,,,,,"1y mgmt OR 2y lead, AND 3y banking -> 3"
+vietnamworks-2107081,vietnamworks,,onsite,3,,,,,,on-site position (Sat WFH)
+vietnamworks-2106926,vietnamworks,,,1,bachelor,,,,,
+vietnamworks-2106416,vietnamworks,full-time,,2,,18000000,,VND,month,"""toàn thời gian""; >= 18 triệu"
+vietnamworks-2106690,vietnamworks,,,,associate,,800,USD,month,"salary only in title ""Up To 800$"""
+vietnamworks-2106321,vietnamworks,,,,bachelor,700,1000,USD,month,
+vietnamworks-1946960,vietnamworks,,,5,bachelor,,,,,"""Around 5 years""; Saturday WFH only"
+vietnamworks-2106269,vietnamworks,,,3,bachelor,,,,,
+vietnamworks-2090399,vietnamworks,,,3,bachelor,,5000,USD,month,12 WFH days/year is a perk
+vietnamworks-2107134,vietnamworks,,,5,bachelor,,,,,
+vietnamworks-2091665,vietnamworks,,,2,bachelor,,,,,
+vietnamworks-2106344,vietnamworks,,,10,bachelor,,,,,
+vietnamworks-2106635,vietnamworks,temporary,,5,bachelor,,,,,Temp 7 months
+vietnamworks-2106331,vietnamworks,,,3,bachelor,,,,,
+vietnamworks-2106576,vietnamworks,,,1,associate,10000000,12000000,VND,month,Cao đẳng/Đại học
+vietnamworks-2089058,vietnamworks,,,2,bachelor,20000000,30000000,VND,month,

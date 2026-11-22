@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phiên tuyển dụng</title>
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba28">
+</head>
+<body class="candidate">
+  <div class="shell">
+    <aside class="rail" aria-label="Phiên tuyển dụng">
+      <h1 class="brand">Phiên tuyển dụng</h1>
+      <p class="field-hint"><a href="/">← Trang ứng viên</a></p>
+
+      <ul id="list" class="sess-list" aria-label="Các phiên"></ul>
+
+      <details id="new-wrap" class="more-filters">
+        <summary id="new-sum">Tạo phiên mới</summary>
+        <form id="new" class="drop" novalidate>
+          <label class="field"><span>Vị trí đang tuyển</span><input name="name" maxlength="80" required></label>
+          <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
+          <label class="field"><span>Nội dung JD (tuỳ chọn)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
+          <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo kỹ năng JD yêu cầu.</p>
+          <button type="submit" class="primary" id="new-btn">Tạo phiên</button>
+        </form>
+      </details>
+      <p class="form-error" id="err" role="alert" hidden></p>
+
+    </aside>
+
+    <main class="work">
+      <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title">Chọn hoặc tạo một phiên</h2>
+        <p class="form-error" id="werr" role="alert" hidden></p>
+        <p id="empty" class="empty-note">Phiên gom các CV nộp cho một vị trí, để xem lại theo từng đợt.</p>
+
+        <div id="detail" hidden>
+          <details id="up-wrap" class="more-filters">
+            <summary>Nộp CV vào phiên</summary>
+            <form id="upload" class="drop">
+              <input id="files" name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden" multiple required>
+              <label for="files" class="drop-target">
+                <span class="drop-main" id="files-label">Chọn CV để nộp vào phiên</span>
+                <span class="drop-sub">PDF, DOCX hoặc ảnh, tối đa 30 CV một lần.</span>
+              </label>
+              <button type="submit" class="primary" id="send" hidden>Nộp các CV đã chọn</button>
+            </form>
+
+          </details>
+
+          <p id="msg" class="sess-msg" role="status"></p>
+          <p id="jd" class="sess-msg" hidden></p>
+          <div class="sess-actions">
+            <button id="rank" type="button" class="toggle">Xếp hạng theo JD</button>
+            <button id="refresh" type="button" class="toggle">Làm mới</button>
+            <button id="edit" type="button" class="toggle">Sửa phiên</button>
+            <button id="del" type="button" class="toggle">Xoá phiên</button>
+          </div>
+
+          <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <div id="rows" class="jobs"></div>
+
+          <section id="chat" class="chat" hidden aria-labelledby="chat-title">
+            <h2 id="chat-title">Hỏi về phiên này</h2>
+            <p class="career-lede">Trả lời từ dữ kiện của các CV đã xong trong phiên: hồ sơ đọc được, kỹ năng JD đã có hoặc chưa thấy, điểm cần xem lại. Với quyết định thật, hãy đối chiếu lại bảng phía trên.</p>
+            <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
+            <ol class="chat-log" id="chat-log"></ol>
+            <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
+            <form class="chat-form" id="chat-form" autocomplete="off">
+              <label class="visually-hidden" for="chat-q">Câu hỏi về phiên</label>
+              <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: CV nào hợp JD nhất?">
+              <button type="submit" class="primary" id="chat-send">Hỏi</button>
+            </form>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/sessions.js?v=hocba31"></script>
+</body>
+</html>

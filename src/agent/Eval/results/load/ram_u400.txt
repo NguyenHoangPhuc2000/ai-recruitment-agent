@@ -1,0 +1,14 @@
+1794449571 ai_recruitment_agent 0.29% 428MiB / 4.31GiB cv2job_retrieval 0.35% 1.527GiB / 4.31GiB 
+1794449582 ai_recruitment_agent 286.62% 468.3MiB / 4.31GiB cv2job_retrieval 0.46% 1.509GiB / 4.31GiB 
+1794449596 ai_recruitment_agent 107.78% 537.4MiB / 4.31GiB cv2job_retrieval 0.89% 1.44GiB / 4.31GiB 
+1794449609 ai_recruitment_agent 105.10% 472.1MiB / 4.31GiB cv2job_retrieval 614.34% 1.447GiB / 4.31GiB 
+1794449623 ai_recruitment_agent 216.48% 517.7MiB / 4.31GiB cv2job_retrieval 530.99% 1.347GiB / 4.31GiB 
+1794449640 ai_recruitment_agent 126.10% 570MiB / 4.31GiB cv2job_retrieval 610.66% 1.369GiB / 4.31GiB 
+1794449655 ai_recruitment_agent 116.90% 506.3MiB / 4.31GiB cv2job_retrieval 46.50% 1.369GiB / 4.31GiB 
+1794449669 ai_recruitment_agent 120.79% 507.3MiB / 4.31GiB cv2job_retrieval 596.67% 1.38GiB / 4.31GiB 
+1794449683 ai_recruitment_agent 117.86% 505.3MiB / 4.31GiB cv2job_retrieval 646.65% 1.375GiB / 4.31GiB 
+1794449696 ai_recruitment_agent 114.55% 505.2MiB / 4.31GiB cv2job_retrieval 153.69% 1.372GiB / 4.31GiB 
+1794449709 ai_recruitment_agent 106.54% 504MiB / 4.31GiB cv2job_retrieval 0.29% 1.367GiB / 4.31GiB 
+1794449721 ai_recruitment_agent 111.10% 504.2MiB / 4.31GiB cv2job_retrieval 0.48% 1.364GiB / 4.31GiB 
+1794449734 ai_recruitment_agent 113.13% 505.8MiB / 4.31GiB cv2job_retrieval 7.46% 1.368GiB / 4.31GiB 
+1794449747 ai_recruitment_agent 110.93% 503.9MiB / 4.31GiB cv2job_retrieval 0.44% 1.366GiB / 4.31GiB 

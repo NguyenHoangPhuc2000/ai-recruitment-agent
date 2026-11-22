@@ -1,0 +1,401 @@
+{
+ "n": 100,
+ "scores": {
+  "all": {
+   "employment_type": {
+    "n_pred": 20,
+    "n_gold": 25,
+    "tp": 19,
+    "precision": 0.95,
+    "recall": 0.76,
+    "f1": 0.8444444444444444
+   },
+   "work_mode": {
+    "n_pred": 26,
+    "n_gold": 25,
+    "tp": 22,
+    "precision": 0.8461538461538461,
+    "recall": 0.88,
+    "f1": 0.8627450980392156
+   },
+   "years_required": {
+    "n_pred": 61,
+    "n_gold": 59,
+    "tp": 53,
+    "precision": 0.8688524590163934,
+    "recall": 0.8983050847457628,
+    "f1": 0.8833333333333333
+   },
+   "education": {
+    "n_pred": 60,
+    "n_gold": 60,
+    "tp": 57,
+    "precision": 0.95,
+    "recall": 0.95,
+    "f1": 0.9500000000000001
+   },
+   "salary": {
+    "n_pred": 35,
+    "n_gold": 35,
+    "tp": 32,
+    "precision": 0.9142857142857143,
+    "recall": 0.9142857142857143,
+    "f1": 0.9142857142857143
+   }
+  },
+  "intl": {
+   "employment_type": {
+    "n_pred": 15,
+    "n_gold": 20,
+    "tp": 14,
+    "precision": 0.9333333333333333,
+    "recall": 0.7,
+    "f1": 0.8
+   },
+   "work_mode": {
+    "n_pred": 18,
+    "n_gold": 17,
+    "tp": 15,
+    "precision": 0.8333333333333334,
+    "recall": 0.8823529411764706,
+    "f1": 0.8571428571428571
+   },
+   "years_required": {
+    "n_pred": 31,
+    "n_gold": 29,
+    "tp": 23,
+    "precision": 0.7419354838709677,
+    "recall": 0.7931034482758621,
+    "f1": 0.7666666666666667
+   },
+   "education": {
+    "n_pred": 34,
+    "n_gold": 34,
+    "tp": 32,
+    "precision": 0.9411764705882353,
+    "recall": 0.9411764705882353,
+    "f1": 0.9411764705882353
+   },
+   "salary": {
+    "n_pred": 23,
+    "n_gold": 23,
+    "tp": 20,
+    "precision": 0.8695652173913043,
+    "recall": 0.8695652173913043,
+    "f1": 0.8695652173913043
+   }
+  },
+  "vn": {
+   "employment_type": {
+    "n_pred": 5,
+    "n_gold": 5,
+    "tp": 5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "work_mode": {
+    "n_pred": 8,
+    "n_gold": 8,
+    "tp": 7,
+    "precision": 0.875,
+    "recall": 0.875,
+    "f1": 0.875
+   },
+   "years_required": {
+    "n_pred": 30,
+    "n_gold": 30,
+    "tp": 30,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   },
+   "education": {
+    "n_pred": 26,
+    "n_gold": 26,
+    "tp": 25,
+    "precision": 0.9615384615384616,
+    "recall": 0.9615384615384616,
+    "f1": 0.9615384615384616
+   },
+   "salary": {
+    "n_pred": 12,
+    "n_gold": 12,
+    "tp": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+   }
+  }
+ },
+ "errors": [
+  {
+   "job_id": "3889773910",
+   "title": "Content Writer",
+   "field": "education",
+   "pred": "bachelor",
+   "gold": null
+  },
+  {
+   "job_id": "3904362744",
+   "title": "Resource Efficiency Manager - 1898182",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "full-time"
+  },
+  {
+   "job_id": "3902396749",
+   "title": "Lead DevOps Automation Engineer",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "contract"
+  },
+  {
+   "job_id": "3900952431",
+   "title": "Corporate Staff Accountant",
+   "field": "education",
+   "pred": null,
+   "gold": "bachelor"
+  },
+  {
+   "job_id": "3904987784",
+   "title": "Junior Java Developer",
+   "field": "years_required",
+   "pred": 1.0,
+   "gold": null
+  },
+  {
+   "job_id": "3902821819",
+   "title": "Bilingual Healthcare CSR (Spanish/English - Remote/WFH/EST)",
+   "field": "years_required",
+   "pred": 2.0,
+   "gold": 1.0
+  },
+  {
+   "job_id": "3901693845",
+   "title": "Medical Technologist / Medical Lab Tech - Hancock - Full Time",
+   "field": "work_mode",
+   "pred": "remote",
+   "gold": null
+  },
+  {
+   "job_id": "3901936308",
+   "title": "Become a State Farm Agent - Assignment of existing customer base/Book of Business ",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "contract"
+  },
+  {
+   "job_id": "3894571546",
+   "title": "Cannabis Sales Support",
+   "field": "years_required",
+   "pred": 1.0,
+   "gold": null
+  },
+  {
+   "job_id": "3905295207",
+   "title": "Customer Enablement and Content Specialist (Contract)",
+   "field": "work_mode",
+   "pred": null,
+   "gold": "remote"
+  },
+  {
+   "job_id": "3901939422",
+   "title": "Sr. E &I Engineering Design tech 2443)",
+   "field": "years_required",
+   "pred": 5.0,
+   "gold": 10.0
+  },
+  {
+   "job_id": "3904391531",
+   "title": "Technical Product Owner",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "contract"
+  },
+  {
+   "job_id": "3904391531",
+   "title": "Technical Product Owner",
+   "field": "years_required",
+   "pred": 20.0,
+   "gold": null
+  },
+  {
+   "job_id": "3904391531",
+   "title": "Technical Product Owner",
+   "field": "salary",
+   "pred": null,
+   "gold": {
+    "min": 70.0,
+    "max": 75.0,
+    "currency": "USD",
+    "period": "hour"
+   }
+  },
+  {
+   "job_id": "3906252821",
+   "title": "Transporter (40 hours/week on 2nd Shift)",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "full-time"
+  },
+  {
+   "job_id": "3906252821",
+   "title": "Transporter (40 hours/week on 2nd Shift)",
+   "field": "years_required",
+   "pred": 18.0,
+   "gold": null
+  },
+  {
+   "job_id": "3904002252",
+   "title": "Community Sales Representative | MTS| Bilingual Spanish",
+   "field": "years_required",
+   "pred": null,
+   "gold": 1.0
+  },
+  {
+   "job_id": "3903816599",
+   "title": "Process Control Technician II Metals Lab 2nd Shift",
+   "field": "years_required",
+   "pred": 2.0,
+   "gold": 1.0
+  },
+  {
+   "job_id": "3901380023",
+   "title": "Associate Director, Marketing and Engagement",
+   "field": "years_required",
+   "pred": 5.0,
+   "gold": 3.0
+  },
+  {
+   "job_id": "3901380023",
+   "title": "Associate Director, Marketing and Engagement",
+   "field": "salary",
+   "pred": {
+    "min": 40.0,
+    "max": 40.0,
+    "currency": "USD",
+    "period": "month"
+   },
+   "gold": null
+  },
+  {
+   "job_id": "3904960045",
+   "title": "Support Specialist",
+   "field": "employment_type",
+   "pred": "temporary",
+   "gold": null
+  },
+  {
+   "job_id": "3895254246",
+   "title": "Staff Accountant",
+   "field": "salary",
+   "pred": {
+    "min": 70000.0,
+    "max": 70000.0,
+    "currency": "USD",
+    "period": "year"
+   },
+   "gold": {
+    "min": 70000.0,
+    "max": 100000.0,
+    "currency": "USD",
+    "period": "year"
+   }
+  },
+  {
+   "job_id": "3902878641",
+   "title": "Accounting Specialist",
+   "field": "work_mode",
+   "pred": "remote",
+   "gold": null
+  },
+  {
+   "job_id": "3902878641",
+   "title": "Accounting Specialist",
+   "field": "salary",
+   "pred": {
+    "min": 63500.0,
+    "max": 63500.0,
+    "currency": "USD",
+    "period": "year"
+   },
+   "gold": {
+    "min": 53975.0,
+    "max": 73025.0,
+    "currency": "USD",
+    "period": "year"
+   }
+  },
+  {
+   "job_id": "3891251152",
+   "title": "Propulsion Engineer II - Launch Vehicle Engine Integration",
+   "field": "education",
+   "pred": null,
+   "gold": "bachelor"
+  },
+  {
+   "job_id": "3886880767",
+   "title": "Outside Sales Representative (Entry Level)",
+   "field": "employment_type",
+   "pred": null,
+   "gold": "full-time"
+  },
+  {
+   "job_id": "3900069875",
+   "title": "Licensed Vocational Nurse LVN - Per Diem",
+   "field": "years_required",
+   "pred": null,
+   "gold": 1.0
+  },
+  {
+   "job_id": "3894213083",
+   "title": "Human Resources Operations Specialist",
+   "field": "education",
+   "pred": "bachelor",
+   "gold": null
+  },
+  {
+   "job_id": "3887876746",
+   "title": "EE-Project and Launch Manager",
+   "field": "work_mode",
+   "pred": "onsite",
+   "gold": null
+  },
+  {
+   "job_id": "3884440724",
+   "title": "Summer Camp Director ",
+   "field": "work_mode",
+   "pred": null,
+   "gold": "onsite"
+  },
+  {
+   "job_id": "itviec-data-leader-mymind-5956",
+   "title": "Data Leader",
+   "field": "education",
+   "pred": "bachelor",
+   "gold": null
+  },
+  {
+   "job_id": "itviec-ai-engineer-intern-8seneca-3514",
+   "title": "AI Engineer Intern",
+   "field": "work_mode",
+   "pred": "hybrid",
+   "gold": null
+  },
+  {
+   "job_id": "itviec-c-c-unity-cong-tac-vien-lam-viec-fulltime-tai-vp-dts-software-vietnam-4148",
+   "title": "C++/ C# Unity Cong tac vien lam viec fulltime tai VP",
+   "field": "work_mode",
+   "pred": null,
+   "gold": "onsite"
+  },
+  {
+   "job_id": "itviec-servicenow-javascript-fresher-dxc-vietnam-4352",
+   "title": "ServiceNow JavaScript Fresher",
+   "field": "education",
+   "pred": null,
+   "gold": "associate"
+  }
+ ]
+}

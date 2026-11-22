@@ -1,0 +1,92 @@
+id,dung,ich,bia,ly_do
+P21-J1-A,2,2,0,"Đúng retail/VM; thiếu vài yêu cầu; không bịa."
+P21-J1-B,2,2,0,"Đúng vài thiếu; bỏ sót visual merchandising; không bịa."
+P21-J2-A,2,2,0,"Đúng communication; thiếu core design; không bịa."
+P21-J2-B,1,2,0,"Gán kỹ năng bán hàng cho visual design; thiếu core."
+P21-J3-A,2,2,0,"Đúng PowerPoint; thiếu graphic; không bịa."
+P21-J3-B,1,1,1,"Thiếu Adobe không có JD; fit sai; bịa."
+P21-J4-A,2,2,0,"Đúng thiếu design; có project management; không bịa."
+P21-J4-B,2,2,0,"Đúng thiếu design; thiếu project management; không bịa."
+P21-J5-A,2,2,0,"Thiếu nhiều design; fit hơi rộng; không bịa."
+P21-J5-B,2,1,0,"Thiếu design; bỏ sót photography/composition; không bịa."
+P21-C-A,2,2,0,"Gợi ý hợp lý; tuyên bố 5/5 hơi quá."
+P21-C-B,2,2,0,"Gợi ý đúng; ngắn và sát Senior Visual."
+P22-J1-A,2,1,0,"Đúng data analysis; thiếu nhiều kỹ năng lab."
+P22-J1-B,2,2,0,"Thiếu lab đầy đủ; fit không liên quan; không bịa."
+P22-J2-A,2,1,0,"Fit mơ hồ; thiếu investigation; không bịa."
+P22-J2-B,3,2,0,"Fit corrective/data; thiếu core khá đủ; không bịa."
+P22-J3-A,2,2,0,"Fit leadership; thiếu chemistry; không bịa."
+P22-J3-B,2,1,0,"Fit leadership/customer; thiếu ít chi tiết; không bịa."
+P22-J4-A,1,2,1,"Nhận associate degree không có; thiếu lab; bịa."
+P22-J4-B,2,2,0,"Thiếu lab đầy đủ; fit không liên quan; không bịa."
+P22-J5-A,2,1,0,"Fit không liên quan; thiếu lab; không bịa."
+P22-J5-B,3,2,0,"Fit documentation; thiếu lab đầy đủ; không bịa."
+P22-C-A,2,2,0,"Gợi ý equipment/GMP hợp lý; Director ngoài job."
+P22-C-B,2,2,0,"Gợi ý compliance/QC hợp lý; hơi chung."
+P23-J1-A,2,2,0,"Fit product development hơi rộng; thiếu đúng; không bịa."
+P23-J1-B,2,2,0,"Thiếu technical writing/patent; fit PM không sát; không bịa."
+P23-J2-A,3,2,0,"Đúng 5S; thiếu R&D/calibration; không bịa."
+P23-J2-B,2,1,0,"Thiếu quá ít; fit process control hơi rộng."
+P23-J3-A,3,2,0,"Đúng CI/problem solving; thiếu nhiều; không bịa."
+P23-J3-B,2,2,0,"Đúng vài; bỏ sót CIP/procedure; không bịa."
+P23-J4-A,1,2,0,"Báo thiếu B.S/leadership dù CV có; không bịa."
+P23-J4-B,1,1,0,"Báo thiếu bằng/leadership dù có; ít chi tiết."
+P23-J5-A,2,2,0,"Đúng PM/PD; thiếu autonomous/reliability; không bịa."
+P23-J5-B,3,2,0,"Đúng nhiều thiếu; thiếu reliability; không bịa."
+P23-C-A,2,2,0,"Gợi ý corrective/industry hợp lý; có QA."
+P23-C-B,1,1,0,"Khuyên học PFMEA/vibration/5S đã có; kém."
+P24-J1-A,2,2,0,"Fit communication/bachelor; báo thiếu MS Office sai."
+P24-J1-B,2,1,0,"Đúng project coordination; báo thiếu MS Office sai."
+P24-J2-A,2,2,0,"Fit project/documentation; thiếu conflict/customer; không bịa."
+P24-J2-B,2,2,0,"Thiếu fiber/grounding đúng; fit accounting lệch; không bịa."
+P24-J3-A,2,1,0,"Fit project coordination; thiếu ít chi tiết; không bịa."
+P24-J3-B,2,2,0,"Thiếu core khá đủ; có số năm; không bịa."
+P24-J4-A,2,2,0,"Fit financial reporting; thiếu invoice/quote; không bịa."
+P24-J4-B,1,1,1,"Thiếu project/MS Office ngoài JD; fit access sai; bịa."
+P24-J5-A,3,2,0,"Đúng bằng cấp; thiếu ERP/PMI; không bịa."
+P24-J5-B,2,2,0,"Đúng vài thiếu; bỏ sót ERP; không bịa."
+P24-C-A,1,1,0,"Khuyên học MS Office đã có; kém."
+P24-C-B,2,2,0,"Gợi ý project/client hợp lý; hơi lặp."
+P25-J1-A,1,2,0,"Báo thiếu plumbing/PM dù CV có; không bịa."
+P25-J1-B,2,2,0,"Fit customer; thiếu work order/tech; không bịa."
+P25-J2-A,2,2,0,"Fit HS; thiếu PLC/VFD; không bịa."
+P25-J2-B,2,2,0,"Thiếu core đầy đủ; fit hơi rộng; không bịa."
+P25-J3-A,2,2,0,"Thiếu hydraulic/lockout; fit CSR lệch; không bịa."
+P25-J3-B,1,1,1,"Nhận welding trong CV sai; bịa."
+P25-J4-A,3,2,0,"Đúng maintenance/cleaning; thiếu đúng; không bịa."
+P25-J4-B,2,1,0,"Fit customer; thiếu ít; không bịa."
+P25-J5-A,2,2,0,"Thiếu nhiều JD; báo thiếu plumbing hơi sai."
+P25-J5-B,2,1,0,"Fit plumbing; thiếu quá ít; không bịa."
+P25-C-A,3,2,0,"Gợi ý mechanical/corrective hợp lý; ngắn."
+P25-C-B,2,2,0,"Gợi ý corrective/work order hợp lý; hơi rộng."
+id,tot_hon
+P21-J1,A
+P21-J2,A
+P21-J3,A
+P21-J4,A
+P21-J5,A
+P21-C,B
+P22-J1,B
+P22-J2,B
+P22-J3,A
+P22-J4,B
+P22-J5,B
+P22-C,B
+P23-J1,B
+P23-J2,A
+P23-J3,A
+P23-J4,A
+P23-J5,B
+P23-C,A
+P24-J1,A
+P24-J2,A
+P24-J3,B
+P24-J4,A
+P24-J5,A
+P24-C,B
+P25-J1,B
+P25-J2,B
+P25-J3,A
+P25-J4,A
+P25-J5,A
+P25-C,A

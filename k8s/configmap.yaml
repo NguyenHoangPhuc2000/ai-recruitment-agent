@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cv2job-config
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: cv_matching
+  DB_USER: postgres
+  QDRANT_URL: http://qdrant:6333
+  REDIS_URL: redis://redis:6379/0
+  OLLAMA_URL: http://ollama:11434/api/generate
+  CV2JOB_LLM: cv2job-core
+  PORT: "8000"
+  # vLLM thay Ollama: LLM_BACKEND=openai, LLM_BASE_URL=http://<service vllm>:8000
+  LLM_BACKEND: ollama

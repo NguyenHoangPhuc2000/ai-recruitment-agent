@@ -1,0 +1,161 @@
+{
+  "llm": [
+    "cv2job-core"
+  ],
+  "n_warm": 10,
+  "total": {
+    "n": 10,
+    "p50": 50.25,
+    "p95": 112.38,
+    "mean": 52.09,
+    "max": 112.6
+  },
+  "total_by_input": {
+    "pdf": {
+      "n": 5,
+      "p50": 53.1,
+      "p95": 103.41,
+      "mean": 61.33,
+      "max": 112.11
+    },
+    "images": {
+      "n": 5,
+      "p50": 47.51,
+      "p95": 100.68,
+      "mean": 42.84,
+      "max": 112.6
+    }
+  },
+  "steps": {
+    "parse_cv": {
+      "n": 10,
+      "p50": 4.32,
+      "p95": 20.05,
+      "mean": 8.44,
+      "max": 20.93
+    },
+    "review_profile": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    },
+    "record_feedback": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    },
+    "retrieve_jobs": {
+      "n": 10,
+      "p50": 5.77,
+      "p95": 38.5,
+      "mean": 10.9,
+      "max": 62.76
+    },
+    "rank_jobs": {
+      "n": 8,
+      "p50": 17.76,
+      "p95": 59.57,
+      "mean": 27.76,
+      "max": 63.63
+    },
+    "explain_jobs": {
+      "n": 10,
+      "p50": 0.0,
+      "p95": 0.01,
+      "mean": 0.0,
+      "max": 0.01
+    },
+    "verify_explanations": {
+      "n": 10,
+      "p50": 0.01,
+      "p95": 3.11,
+      "mean": 0.57,
+      "max": 5.64
+    },
+    "career_advice": {
+      "n": 10,
+      "p50": 10.32,
+      "p95": 18.83,
+      "mean": 9.84,
+      "max": 22.05
+    },
+    "log_to_db": {
+      "n": 10,
+      "p50": 0.06,
+      "p95": 0.17,
+      "mean": 0.08,
+      "max": 0.19
+    },
+    "reparse_cv": {
+      "n": 2,
+      "p50": 0.2,
+      "p95": 0.21,
+      "mean": 0.2,
+      "max": 0.21
+    },
+    "accept_result": {
+      "n": 2,
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "max": 0.0
+    }
+  },
+  "on_demand": {
+    "explain_job1": {
+      "n": 8,
+      "p50": 4.71,
+      "p95": 6.34,
+      "mean": 4.96,
+      "max": 7.1
+    },
+    "career_advice_llm": {
+      "n": 10,
+      "p50": 4.54,
+      "p95": 4.75,
+      "mean": 4.5,
+      "max": 4.8
+    }
+  },
+  "cold_start_total": null,
+  "resources": {
+    "rss_peak_mb": {
+      "n": 10,
+      "p50": 1258.0,
+      "p95": 1325.3,
+      "mean": 1195,
+      "max": 1346
+    },
+    "ram_avail_min_mb": {
+      "n": 10,
+      "p50": 13.5,
+      "p95": 145.7,
+      "mean": 38.8,
+      "max": 161
+    },
+    "gpu_mem_peak_mb": {
+      "n": 10,
+      "p50": 2470.0,
+      "p95": 2470.0,
+      "mean": 2470,
+      "max": 2470
+    },
+    "gpu_util_mean": {
+      "n": 10,
+      "p50": 16.95,
+      "p95": 30.8,
+      "mean": 16.96,
+      "max": 31.3
+    }
+  },
+  "decisions": {
+    "drop_ungrounded": 6,
+    "re_extract": 1,
+    "reparse_failed": 2,
+    "accept_result": 2
+  }
+}
