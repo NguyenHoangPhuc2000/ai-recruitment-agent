@@ -1,0 +1,295 @@
+% =====================================================================
+% references.bib
+% Bibliography database for the Capstone Project Document (IEEE style)
+%
+% Add your own sources below using the same entry types.
+% Cite anywhere in main.tex with \cite{key}, e.g. \cite{goodfellow2016deep}
+% Recompile with: pdflatex -> biber -> pdflatex -> pdflatex
+% =====================================================================
+
+@book{goodfellow2016deep,
+  author    = {Ian Goodfellow and Yoshua Bengio and Aaron Courville},
+  title     = {Deep Learning},
+  publisher = {MIT Press},
+  year      = {2016},
+  address   = {Cambridge, MA, USA}
+}
+
+@article{lecun2015deep,
+  author  = {Yann LeCun and Yoshua Bengio and Geoffrey Hinton},
+  title   = {Deep Learning},
+  journal = {Nature},
+  volume  = {521},
+  number  = {7553},
+  pages   = {436--444},
+  year    = {2015},
+  doi     = {10.1038/nature14539}
+}
+
+@inproceedings{vaswani2017attention,
+  author    = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N. Gomez and {\L}ukasz Kaiser and Illia Polosukhin},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {30},
+  pages     = {5998--6008},
+  year      = {2017}
+}
+
+@misc{tensorflow2015,
+  author       = {{Martín Abadi and others}},
+  title        = {{TensorFlow}: Large-Scale Machine Learning on Heterogeneous Systems},
+  year         = {2015},
+  howpublished = {\url{https://www.tensorflow.org/}},
+  note         = {Accessed: 2026-09-07}
+}
+
+@techreport{who2023ai,
+  author      = {{World Health Organization}},
+  title       = {Ethics and Governance of Artificial Intelligence for Health},
+  institution = {World Health Organization},
+  year        = {2023}
+}
+
+% =====================================================================
+% Core NLP / IR building blocks used by the proposed system
+% =====================================================================
+
+@article{robertson2009bm25,
+  author  = {Stephen Robertson and Hugo Zaragoza},
+  title   = {The Probabilistic Relevance Framework: {BM25} and Beyond},
+  journal = {Foundations and Trends in Information Retrieval},
+  volume  = {3},
+  number  = {4},
+  pages   = {333--389},
+  year    = {2009},
+  doi     = {10.1561/1500000019}
+}
+
+@inproceedings{devlin2019bert,
+  author    = {Jacob Devlin and Ming-Wei Chang and Kenton Lee and Kristina Toutanova},
+  title     = {{BERT}: Pre-training of Deep Bidirectional Transformers for Language Understanding},
+  booktitle = {Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL-HLT)},
+  pages     = {4171--4186},
+  year      = {2019}
+}
+
+@inproceedings{reimers2019sbert,
+  author    = {Nils Reimers and Iryna Gurevych},
+  title     = {Sentence-{BERT}: Sentence Embeddings using {Siamese BERT}-Networks},
+  booktitle = {Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing (EMNLP-IJCNLP)},
+  pages     = {3982--3992},
+  year      = {2019}
+}
+
+@article{chen2024bgem3,
+  author  = {Jianlv Chen and Shitao Xiao and Peitian Zhang and Kun Luo and Defu Lian and Zheng Liu},
+  title   = {{BGE M3-Embedding}: Multi-Lingual, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation},
+  journal = {arXiv preprint arXiv:2402.03216},
+  year    = {2024}
+}
+
+@inproceedings{lewis2020rag,
+  author    = {Patrick Lewis and Ethan Perez and Aleksandra Piktus and Fabio Petroni and Vladimir Karpukhin and Naman Goyal and Heinrich K{\"u}ttler and Mike Lewis and Wen-tau Yih and Tim Rockt{\"a}schel and Sebastian Riedel and Douwe Kiela},
+  title     = {Retrieval-Augmented Generation for Knowledge-Intensive {NLP} Tasks},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {33},
+  pages     = {9459--9474},
+  year      = {2020}
+}
+
+@article{hu2022lora,
+  author  = {Edward J. Hu and Yelong Shen and Phillip Wallis and Zeyuan Allen-Zhu and Yuanzhi Li and Shean Wang and Lu Wang and Weizhu Chen},
+  title   = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  journal = {arXiv preprint arXiv:2106.09685},
+  year    = {2022}
+}
+
+@inproceedings{dettmers2023qlora,
+  author    = {Tim Dettmers and Artidoro Pagnoni and Ari Holtzman and Luke Zettlemoyer},
+  title     = {{QLoRA}: Efficient Finetuning of Quantized {LLM}s},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {36},
+  year      = {2023}
+}
+
+@article{qwen2024,
+  author  = {{Qwen Team, Alibaba Group}},
+  title   = {Qwen Technical Report},
+  journal = {arXiv preprint arXiv:2309.16609},
+  year    = {2024}
+}
+
+@article{cormack2009rrf,
+  author  = {Gordon V. Cormack and Charles L. A. Clarke and Stefan Buettcher},
+  title   = {Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods},
+  journal = {Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval},
+  pages   = {758--759},
+  year    = {2009}
+}
+
+% =====================================================================
+% Domain-specific work: CV / resume--job matching and recommendation
+% =====================================================================
+
+@article{lavi2021consultantbert,
+  author  = {Dor Lavi and Volodymyr Medentsiy and David Graus},
+  title   = {con{S}ultant{BERT}: Fine-tuned Siamese Sentence-{BERT} for Matching Resumes with Jobs},
+  journal = {arXiv preprint arXiv:2109.06501},
+  year    = {2021}
+}
+
+@inproceedings{yu2024confit,
+  author    = {Xiao Yu and Jinzhong Zhang and Zhou Yu},
+  title     = {{ConFit}: Improving Resume-Job Matching using Data Augmentation and Contrastive Learning},
+  booktitle = {Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2024}
+}
+
+@inproceedings{qin2018enhancing,
+  author    = {Chuan Qin and Hengshu Zhu and Tong Xu and Chen Zhu and Liang Jiang and Enhong Chen and Hui Xiong},
+  title     = {Enhancing Person-Job Fit for Talent Recruitment: An Ability-aware Neural Network Approach},
+  booktitle = {The 41st International ACM SIGIR Conference on Research and Development in Information Retrieval},
+  pages     = {25--34},
+  year      = {2018}
+}
+
+@article{du2024girl,
+  author  = {Chen Du and others},
+  title   = {{GIRL}: Generative Interpretable Reinforcement Learning for Resume--Job Matching},
+  journal = {arXiv preprint},
+  year    = {2024},
+  note    = {Referenced via literature review; generative resume-JD matching with reinforcement-learning-based feedback}
+}
+
+@misc{vietjobs2026,
+  author       = {{VinNLP, VinUniversity}},
+  title        = {{VietJobs}: A Large-Scale Vietnamese Job Advertisement Dataset},
+  year         = {2026},
+  howpublished = {\url{https://github.com/VinNLP/VietJobs}},
+  note         = {Accessed: 2026-09-07}
+}
+
+% =====================================================================
+% Added for RP2 (Task 2)
+% =====================================================================
+
+@article{zhang2023miracl,
+  author  = {Zhang, Xinyu and Thakur, Nandan and Ogundepo, Odunayo and Kamalloo, Ehsan and Alfonso-Hermelo, David and Li, Xiaoguang and Liu, Qun and Rezagholizadeh, Mehdi and Lin, Jimmy},
+  title   = {{MIRACL}: A Multilingual Retrieval Dataset Covering 18 Diverse Languages},
+  journal = {Transactions of the Association for Computational Linguistics},
+  volume  = {11},
+  pages   = {1114--1131},
+  year    = {2023}
+}
+
+@article{zhang2025qwen3emb,
+  author  = {Zhang, Yanzhao and Li, Mingxin and Long, Dingkun and Zhang, Xin and Lin, Huan and Yang, Baosong and Xie, Pengjun and Yang, An and Liu, Dayiheng and Lin, Junyang and Huang, Fei and Zhou, Jingren},
+  title   = {{Qwen3 Embedding}: Advancing Text Embedding and Reranking Through Foundation Models},
+  journal = {arXiv preprint arXiv:2506.05176},
+  year    = {2025}
+}
+
+@inproceedings{zheng2023judging,
+  author    = {Zheng, Lianmin and Chiang, Wei-Lin and Sheng, Ying and Zhuang, Siyuan and Wu, Zhanghao and Zhuang, Yonghao and Lin, Zi and Li, Zhuohan and Li, Dacheng and Xing, Eric P. and Zhang, Hao and Gonzalez, Joseph E. and Stoica, Ion},
+  title     = {Judging {LLM}-as-a-Judge with {MT-Bench} and {Chatbot Arena}},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track},
+  year      = {2023}
+}
+
+@article{cohen1960kappa,
+  author  = {Cohen, Jacob},
+  title   = {A Coefficient of Agreement for Nominal Scales},
+  journal = {Educational and Psychological Measurement},
+  volume  = {20},
+  number  = {1},
+  pages   = {37--46},
+  year    = {1960}
+}
+
+@article{cohen1968weighted,
+  author  = {Cohen, Jacob},
+  title   = {Weighted Kappa: Nominal Scale Agreement with Provision for Scaled Disagreement or Partial Credit},
+  journal = {Psychological Bulletin},
+  volume  = {70},
+  number  = {4},
+  pages   = {213--220},
+  year    = {1968}
+}
+
+@article{jarvelin2002ndcg,
+  author  = {J{\"a}rvelin, Kalervo and Kek{\"a}l{\"a}inen, Jaana},
+  title   = {Cumulated Gain-Based Evaluation of {IR} Techniques},
+  journal = {ACM Transactions on Information Systems},
+  volume  = {20},
+  number  = {4},
+  pages   = {422--446},
+  year    = {2002}
+}
+
+@article{malkov2020hnsw,
+  author  = {Malkov, Yu. A. and Yashunin, D. A.},
+  title   = {Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs},
+  journal = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  volume  = {42},
+  number  = {4},
+  pages   = {824--836},
+  year    = {2020}
+}
+
+@misc{qdrant,
+  author       = {{Qdrant}},
+  title        = {Qdrant: Vector Database and Vector Search Engine},
+  howpublished = {\url{https://qdrant.tech}},
+  note         = {Accessed Oct. 2026}
+}
+
+@misc{langgraph,
+  author       = {{LangChain}},
+  title        = {{LangGraph}: Build Resilient Language Agents as Graphs},
+  howpublished = {\url{https://github.com/langchain-ai/langgraph}},
+  note         = {Accessed Oct. 2026}
+}
+
+@misc{kaggle_linkedin,
+  author       = {Kon, Arsh},
+  title        = {{LinkedIn} Job Postings (2023--2024)},
+  howpublished = {Kaggle, \url{https://www.kaggle.com/datasets/arshkon/linkedin-job-postings}},
+  note         = {Accessed Sep. 2026}
+}
+
+@misc{kaggle_resume,
+  author       = {Bhawal, Snehaan},
+  title        = {Resume Dataset},
+  howpublished = {Kaggle, \url{https://www.kaggle.com/datasets/snehaanbhawal/resume-dataset}},
+  note         = {Accessed Sep. 2026}
+}
+
+@inproceedings{greshake2023injection,
+  author    = {Greshake, Kai and Abdelnabi, Sahar and Mishra, Shailesh and Endres, Christoph and Holz, Thorsten and Fritz, Mario},
+  title     = {Not What You've Signed Up For: Compromising Real-World {LLM}-Integrated Applications with Indirect Prompt Injection},
+  booktitle = {Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec)},
+  pages     = {79--90},
+  year      = {2023},
+  doi       = {10.1145/3605764.3623985}
+}
+
+@incollection{brooke1996sus,
+  author    = {Brooke, John},
+  title     = {{SUS}: A ``Quick and Dirty'' Usability Scale},
+  booktitle = {Usability Evaluation in Industry},
+  editor    = {Jordan, P. W. and Thomas, B. and Weerdmeester, B. A. and McClelland, I. L.},
+  publisher = {Taylor \& Francis},
+  address   = {London},
+  pages     = {189--194},
+  year      = {1996}
+}
+
+@article{bangor2009sus,
+  author    = {Bangor, Aaron and Kortum, Philip and Miller, James},
+  title     = {Determining What Individual {SUS} Scores Mean: Adding an Adjective Rating Scale},
+  journal   = {Journal of Usability Studies},
+  volume    = {4},
+  number    = {3},
+  pages     = {114--123},
+  year      = {2009}
+}

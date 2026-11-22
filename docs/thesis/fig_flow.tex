@@ -1,0 +1,42 @@
+% Luồng xử lý một CV (chương V), theo graph trong src/agent/workflow.py và các bước trước graph trong src/web/runs.py.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\small, node distance=4mm and 6mm,
+  box/.style={draw=black!70, rounded corners=2pt, fill=black!4, align=center, text width=30mm, minimum height=9mm, inner sep=2pt},
+  llm/.style={box, fill=fptblue!10, draw=fptblue!70!black},
+  human/.style={box, fill=white, dashed},
+  stop/.style={draw=black!60, align=center, text width=26mm, minimum height=8mm, inner sep=2pt, font=\scriptsize},
+  arr/.style={-{Latex[length=2mm]}, black!70},
+  lab/.style={font=\scriptsize, black!70, inner sep=1pt}]
+  % cột 1: nhận CV
+  \node[box] (val) {File validation\\\scriptsize 4 rejection codes};
+  \node[box, below=of val] (read) {Read text\\\scriptsize text layer / OCR / pasted};
+  \node[box, below=of read] (guard) {\texttt{cv\_guard}\\\scriptsize visible text, risk level};
+  \node[llm, below=of guard] (parse) {\texttt{parse\_cv}\\\scriptsize core LLM $\rightarrow$ JSON, schema};
+  \node[box, below=of parse] (rules) {Grounding + rules\\\scriptsize years by code, inconsistencies};
+  \node[human, below=of rules] (review) {\texttt{review\_profile}\\\scriptsize user corrects profile};
+  % cột 2: tìm và xếp hạng
+  \node[box, right=14mm of val] (ret) {\texttt{retrieve\_jobs}\\\scriptsize hybrid search, top-10};
+  \node[box, right=20mm of ret] (adj) {\texttt{adjust\_retrieval}\\\scriptsize relax filters, retry};
+  \node[llm, below=of ret] (rank) {\texttt{rank\_jobs}\\\scriptsize job skills (LLM, cached),\\[-1pt]\scriptsize skill coverage $\rightarrow$ top-5};
+  \node[box, below=of rank] (expl) {\texttt{explain\_jobs}\\\scriptsize found / similar / not seen};
+  \node[box, below=of expl] (adv) {\texttt{career\_advice}\\\scriptsize template by default};
+  \node[box, below=of adv] (log) {\texttt{log\_to\_db}\\\scriptsize run record};
+  % cột 3: sau lượt chạy
+  \node[box, below right=4mm and 10mm of rank] (sess) {Session scoring\\\scriptsize vs.\ the session's JD};
+  \node[llm, below=of sess] (chat) {Chat\\\scriptsize code answers first,\\[-1pt]\scriptsize LLM with guardrails};
+  \node[stop, above=of val] (reject) {rejected: \texttt{bad\_signature}, \texttt{unreadable}, \texttt{no\_text}, \texttt{not\_cv}};
+
+  \foreach \a/\b in {val/read, read/guard, guard/parse, parse/rules, rules/review, rank/expl, expl/adv, adv/log}
+    \draw[arr] (\a) -- (\b);
+  \draw[arr] (val) -- (reject);
+  \draw[arr] (review.east) -| ([xshift=-5mm]ret.west) -- (ret.west);
+  \draw[arr] (ret) -- node[lab, right] {ok} (rank);
+  \draw[arr] ([yshift=2mm]ret.east) -- node[lab, above=0.5mm] {error, 0 jobs} ([yshift=2mm]adj.west);
+  \draw[arr] ([yshift=-2mm]adj.west) -- ([yshift=-2mm]ret.east);
+  \draw[arr] (log.east) -| node[lab, pos=0.25, below] {run finished} (chat.south);
+  \draw[arr] (log.east) -| (sess.south east);
+\end{tikzpicture}
+\caption{Processing of one CV. Blue steps call the core LLM; the dashed step waits for the user. Retrieval retries through \texttt{adjust\_retrieval} only when it fails or finds no job; otherwise it passes straight to ranking. The LLM never decides which requirements a CV meets.}\label{fig:flow}
+\end{figure}

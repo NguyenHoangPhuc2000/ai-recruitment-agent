@@ -155,12 +155,15 @@ def base_vocab() -> tuple:
 def template_explain(f: Dict) -> str:
     matched = [s for s, _ in f["matched"]]
     # không ghi "k/n": n sau khi lọc mục không phải kỹ năng khác số mục người đọc thấy trích từ JD (LLM-as-judge v2)
+    # câu ngắn: chỉ kể vài mục đầu, phần còn lại ghi "và N mục khác" để số đếm khớp danh sách (bảng phía trên có đủ)
+    more = lambda xs, n: f" và {len(xs) - n} mục khác" if len(xs) > n else ""  # noqa: E731
     parts = [f"Bạn đáp ứng {len(matched)} yêu cầu của vị trí {f['job_title']}"
-             + (f", gồm {_lines(matched[:4])}." if matched else ".")]
+             + (f", gồm {_lines(matched[:4])}{more(matched, 4)}." if matched else ".")]
     if f.get("similar"):
-        parts.append("Gần giống, cần xem lại: " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in f["similar"][:3]) + ".")
+        parts.append("Gần giống, cần xem lại: " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in f["similar"][:3])
+                     + more(f["similar"], 3) + ".")
     if f["missing"]:
-        parts.append(f"Chưa thấy trong CV: {_lines(f['missing'][:4])}.")
+        parts.append(f"Chưa thấy trong CV: {_lines(f['missing'][:4])}{more(f['missing'], 4)}.")
     if f.get("cv_years") is not None and f.get("job_level"):
         parts.append(f"Kinh nghiệm theo CV: {f['cv_years']} năm; cấp độ vị trí: {f['job_level']}.")
     return " ".join(parts)
