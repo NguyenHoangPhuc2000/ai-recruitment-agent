@@ -91,7 +91,8 @@ Nếu lệnh thứ hai báo không thấy file, tìm xem các file `.whl` đang 
 Docker dùng thêm `docker-compose.cpu.yml`, file bỏ yêu cầu GPU để LLM và tìm kiếm chạy trên CPU:
 
 ```bash
-cp bundle/env.example .env
+ls docker-compose.cpu.yml || git pull      # thiếu file này nghĩa là chưa lấy bản mới
+[ -f .env ] || cp bundle/env.example .env  # đã có .env thì giữ nguyên (trong đó có mật khẩu DB)
 echo 'COMPOSE_FILE=docker-compose.yml;docker-compose.cpu.yml' >> .env
 ```
 
