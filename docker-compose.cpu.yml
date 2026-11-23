@@ -1,0 +1,7 @@
+# Máy không có GPU NVIDIA: bỏ yêu cầu GPU, Ollama và retrieval tự chạy trên CPU (chậm hơn nhiều).
+# Dùng kèm file chính, ví dụ ghi vào .env: COMPOSE_FILE=docker-compose.yml;docker-compose.cpu.yml
+services:
+  retrieval:
+    deploy: !reset {}
+  ollama:
+    deploy: !reset {}
