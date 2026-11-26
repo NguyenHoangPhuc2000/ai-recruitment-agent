@@ -28,6 +28,23 @@ for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         _stream.reconfigure(encoding="utf-8", errors="replace")
 
+# torch 2.6 ném RuntimeError ở current_accelerator() khi máy không có GPU; transformers 5.x gọi hàm này ngay lúc
+# import -> máy chỉ có CPU không nạp được bge-m3. Trả None như torch bản mới hơn (transformers khi đó dùng CPU).
+try:
+    import torch
+
+    _current_accelerator = torch.accelerator.current_accelerator
+
+    def _accelerator_or_none(*args, **kwargs):
+        try:
+            return _current_accelerator(*args, **kwargs)
+        except RuntimeError:
+            return None
+
+    torch.accelerator.current_accelerator = _accelerator_or_none
+except ImportError:
+    pass
+
 _SRC = Path(__file__).resolve().parent
 sys.path[:0] = [str(_SRC), str(_SRC / "embeddings")]
 

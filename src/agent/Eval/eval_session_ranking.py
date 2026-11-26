@@ -13,6 +13,9 @@ Cấu hình so sánh:
   no_half        mục gần giống tính đủ điểm (cách tính trước 2026-11-10)
   parsed_only    chỉ so hồ sơ đã đọc, không có toàn văn (lượt chạy trước khi phiên có JD, server đã khởi động lại)
   text_only      bỏ hẳn bước so nghĩa bge-m3 (chỉ nguyên văn + text_evidence)
+  tiebreak       như phiên + cosine bge-m3(toàn văn CV, JD) CHỈ để phá hoà điểm kỹ năng (cách phiên xếp hạng hiện dùng)
+  blend_0.1/0.25 điểm kỹ năng + lambda x cosine (cosine có thể đảo thứ hạng giữa các điểm gần nhau)
+  sim_only       chỉ cosine toàn văn CV-JD (đường cơ sở không dùng kỹ năng)
 
 CHẠY (từ src/, cần Ollama cv2job-core + bge-m3 qua RETRIEVAL_URL; lần đầu cần Postgres để lấy JD):
   python -m agent.Eval.eval_session_ranking
@@ -29,6 +32,8 @@ import numpy as np
 
 import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.explain import SkillMatcher, cv_phrases, extract_job_skills, filter_requirements, normalize_skills, text_evidence
+from embedding import encode_documents  # noqa: E402  (src/embeddings, sys.path do agent.nodes)
+from web.sessions import sim_text  # noqa: E402  (cùng đoạn văn với xếp hạng của phiên)
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "results" / "session_ranking"
@@ -115,6 +120,7 @@ def metrics(scores: list, rel: list, seeds: int = 20) -> dict:
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     jds, cvs, matcher = load_jds(), load_cvs(), SkillMatcher()
+    cv_vecs = np.asarray(encode_documents([sim_text("", c["text"]) for c in cvs]), dtype=np.float32)  # 60 CV, một lần
     assert metrics([3, 2, 1, 0], [1, 1, 0, 0])["auc"] == 1.0 and metrics([0, 0, 1, 1], [1, 1, 0, 0])["auc"] == 0.0  # tự kiểm
     rows = []
     for jd in jds:
@@ -128,13 +134,19 @@ def main():
         text = [score(matcher, skills, c["cv"], c["text"], embed=False) for c in cvs]
         cfg = {"session": [(x["met"] + 0.5 * x["near"]) / n for x in full], "no_half": [(x["met"] + x["near"]) / n for x in full],
                "parsed_only": [(x["met"] + 0.5 * x["near"]) / n for x in parsed], "text_only": [x["met"] / n for x in text]}
+        sims = cv_vecs @ np.asarray(encode_documents([sim_text(jd["title"], jd["description"])])[0], dtype=np.float32)
+        base = cfg["session"]
+        cfg["tiebreak"] = [b + 1e-3 * float(x) for b, x in zip(base, sims)]  # 1e-3 x cosine < một bước điểm (0,5/số kỹ năng)
+        cfg["blend_0.1"] = [b + 0.1 * float(x) for b, x in zip(base, sims)]
+        cfg["blend_0.25"] = [b + 0.25 * float(x) for b, x in zip(base, sims)]
+        cfg["sim_only"] = [float(x) for x in sims]
         rows.append({"category": jd["category"], "job_id": jd["job_id"], "title": jd["title"], "skills": skills,
                      "zero_score_cvs": sum(s == 0 for s in cfg["session"]),
                      "mean_score_rel": round(float(np.mean([s for s, x in zip(cfg["session"], rel) if x])), 3),
                      "mean_score_other": round(float(np.mean([s for s, x in zip(cfg["session"], rel) if not x])), 3),
                      **{k: metrics(v, rel) for k, v in cfg.items()}})
         print(f"{jd['category']:<24} {jd['title'][:30]:<30} n={n:<2} session {rows[-1]['session']}", flush=True)
-    names = ["session", "no_half", "parsed_only", "text_only"]
+    names = ["session", "no_half", "parsed_only", "text_only", "tiebreak", "blend_0.1", "blend_0.25", "sim_only"]
     mean = {k: {m: round(float(np.mean([r[k][m] for r in rows])), 3) for m in ("p5", "p10", "ndcg10", "mrr", "auc")} for k in names}
     d = {"n_jd": len(rows), "n_cv": len(cvs), "random_p": round(N_CV / len(cvs), 3), "mean": mean, "rows": rows}
     (OUT / "session_ranking.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -144,7 +156,7 @@ def main():
          "| Cấu hình | P@5 | P@10 | nDCG@10 | MRR | AUC |", "|---|---|---|---|---|---|"]
     L += [f"| {k} | {v['p5']} | {v['p10']} | {v['ndcg10']} | {v['mrr']} | {v['auc']} |" for k, v in mean.items()]
     L += ["", "session = như phiên (toàn văn CV, gần giống nửa điểm); no_half = gần giống tính đủ điểm; parsed_only = chỉ hồ sơ đã đọc; "
-          "text_only = bỏ bước so nghĩa.", "", "## Từng JD (cấu hình session)", "",
+          "text_only = bỏ bước so nghĩa; tiebreak = session + cosine CV-JD chỉ phá hoà; blend_x = điểm + x * cosine; sim_only = chỉ cosine.", "", "## Từng JD (cấu hình session)", "",
           "| Ngành | JD | Số kỹ năng JD | P@5 | P@10 | nDCG@10 | AUC | Điểm TB CV cùng ngành | Điểm TB CV khác ngành | CV 0 điểm |", "|---|---|---|---|---|---|---|---|---|---|"]
     L += [f"| {r['category']} | {r['title']} ({r['job_id']}) | {len(r['skills'])} | {r['session']['p5']} | {r['session']['p10']} | "
           f"{r['session']['ndcg10']} | {r['session']['auc']} | {r['mean_score_rel']} | {r['mean_score_other']} | {r['zero_score_cvs']}/{len(cvs)} |" for r in rows]

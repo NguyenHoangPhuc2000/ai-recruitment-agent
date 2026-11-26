@@ -25,6 +25,7 @@ CHẠY (từ src/):  python main.py      -> http://localhost:8000
 Cần Postgres cv_matching (job_postings) + Ollama (qwen2.5:3b) như Agent.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -156,7 +157,7 @@ def delete_session(session_id: str):
 
 @app.get("/api/sessions/{session_id}/ranking")
 def session_ranking(session_id: str):
-    """Xếp hạng CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD)."""
+    """Rank completed CVs by JD skill evidence, hard requirements, and lexical JD similarity."""
     try:
         r = sessions.rank(session_id)
     except ValueError as e:
@@ -213,6 +214,8 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
         raise HTTPException(400, "File rỗng.")
     _check_signature(ext, data)
     _need_session(session_id)
+    if session_id and hashlib.sha256(data).hexdigest() in sessions.known_hashes(session_id):
+        raise HTTPException(409, "CV này đã có trong phiên.")
     run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters, session_id)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
@@ -243,10 +246,23 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
         data.append((f.filename, b))
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
     _need_session(session_id)
+    skipped = []
+    if session_id:
+        seen, fresh = sessions.known_hashes(session_id), []
+        for name, b in data:
+            h = hashlib.sha256(b).hexdigest()
+            if h in seen:
+                skipped.append(name)
+            else:
+                seen.add(h)
+                fresh.append((name, b))
+        data = fresh
+        if not data:
+            raise HTTPException(409, "Tất cả CV này đã có trong phiên.")
     batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters, session_id)
     if session_id:
         sessions.add_batch(session_id, batch_id)
-    return {"batch_id": batch_id}
+    return {"batch_id": batch_id, "skipped_duplicates": skipped}
 
 
 @app.get("/api/batches/{batch_id}")

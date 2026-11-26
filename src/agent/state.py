@@ -39,6 +39,7 @@ class AgentState(TypedDict, total=False):
     retrieve_strategy: str           # "cv_text" (mặc định, đã đo tốt nhất) | "profile" (chức danh + kỹ năng + học vấn)
     retrieve_status: str             # ok | weak | empty | error
     retrieve_top_sim: float          # cosine top-1 (semantic_sim) của lượt tìm gần nhất
+    retrieve_error: str              # lý do lượt tìm gần nhất lỗi (Qdrant + pgvector), hiện trong "Tự điều chỉnh"
     agent_decisions: List[Dict[str, Any]]
 
     # Tuỳ chọn chung

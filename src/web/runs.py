@@ -13,6 +13,7 @@ Bản máy đọc / bản đã sửa ("review") và các quyết định của a
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -306,7 +307,7 @@ def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batc
              for i, (n, lab) in enumerate(STEPS)]
     _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": steps, "result": None,
                      "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {},
-                     "batch": batch}
+                     "batch": batch, "sha256": hashlib.sha256(data).hexdigest()}
     if session:  # có ngay từ đầu: lượt xong là so được với JD của phiên (_session_fit)
         _runs[run_id]["session"] = session
     return run_id, cv_path

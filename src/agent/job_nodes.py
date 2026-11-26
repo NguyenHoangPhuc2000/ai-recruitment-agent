@@ -77,7 +77,8 @@ def parse_cv_node(state: AgentState) -> Dict:
     integ["cv_issues"] = cv_issues
     return {"parsed_cv": res["fields"], "cv_clean_text": res["text"], "cv_integrity": {"input_cv": integ},
             "token_usage": _add_tokens(state.get("token_usage"), res.get("tokens")),
-            "cv_meta": {"source": res["source"], "method": res["method"], "years_source": res.get("years_source")},
+            "cv_meta": {"source": res["source"], "method": res["method"], "years_source": res.get("years_source"),
+                        "llm_error": res.get("llm_error")},
             "execution_logs": _log(state, f"Parsed CV (source={res['source']}, method={res['method']}, "
                                           f"cv_guard={integ.get('level')})")}
 
@@ -132,6 +133,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     fetch = max(DEDUPE_FETCH, pool) if dedupe else pool
     backend = os.getenv("SEARCH_BACKEND", "qdrant")
     jobs = None
+    qdrant_err = ""
     if backend == "qdrant":
         try:
             from agent.explain import cv_phrases, remember_vectors
@@ -144,6 +146,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
                 remember_vectors(phrases, vecs)
         except Exception as e:  # Qdrant tắt / chưa nạp -> vẫn tìm được bằng pgvector
             print(f"[CV->Job 2] Qdrant lỗi ({type(e).__name__}: {e}) -> pgvector")
+            qdrant_err = f"Qdrant/retrieval: {type(e).__name__}: {str(e)[:160]}"
             backend = "pgvector (Qdrant lỗi)"
     try:
         if jobs is None:
@@ -159,8 +162,9 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
             else:
                 jobs = weighted_hybrid_search_top_k(query, k=fetch, raise_errors=True, filters=f)
     except Exception as e:
+        err = f"pgvector: {type(e).__name__}: {str(e)[:160]}" + (f"; {qdrant_err}" if qdrant_err else "")
         return {"retrieved_jobs": [], "retrieve_status": "error", "retrieve_attempts": attempts,
-                "execution_logs": _log(state, f"search.py lỗi ({strategy}): {type(e).__name__}: {e}")}
+                "retrieve_error": err, "execution_logs": _log(state, f"search.py lỗi ({strategy}): {err}")}
     sims = [j["semantic_sim"] for j in jobs if j.get("semantic_sim") is not None]
     top_sim = max(sims) if sims else 0.0
     status = "empty" if not jobs else ("weak" if top_sim < WEAK_SIM else "ok")

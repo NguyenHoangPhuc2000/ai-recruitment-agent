@@ -255,6 +255,19 @@ def test_name_gets_accents_back_from_cv_text():
     f = {"name": "Nguyễn Văn An"}
     assert "name" not in ground_fields(f, text)  # đã đúng: không đụng
     f = {"name": "Tran Thi B"}
-    assert "name" not in ground_fields(f, text) and f["name"] == "Tran Thi B"  # không có trong CV: giữ nguyên, không bịa
+    fixes = ground_fields(f, text)
+    assert f["name"] == "" and fixes["name"]["action"] == "cleared"  # không có trong CV: bỏ, giao diện hiện tên file
     f = {"name": "An Backend"}
     assert "name" not in ground_fields(f, text)  # không ghép chữ qua hai dòng
+
+
+def test_name_that_is_title_or_placeholder_is_cleared():
+    from parsers.cv_parser import ground_fields
+
+    text = ("Emerging Accountant\nJohn Doe\nCary R. Keisler\nCourt Appointed Special Advocate\n"
+            "Visionary Leader of IT Organizations\nSkills: Excel")
+    for bad in ("Emerging Accountant", "John Doe", "Court Appointed Special Advocate", "Visionary Leader of IT Organizations"):
+        f = {"name": bad}
+        assert ground_fields(f, text)["name"]["action"] == "cleared" and f["name"] == ""
+    f = {"name": "Cary R. Keisler"}
+    assert "name" not in ground_fields(f, text)  # tên thật có chữ lót: giữ nguyên

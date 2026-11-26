@@ -5,7 +5,8 @@ Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) go
 để HR xem lại lịch sử upload theo từng đợt thay vì một danh sách lượt rời rạc. Lưu logs/web_runs/session_<id>.json
 (cùng thư mục với lượt và lô, nên sống qua khởi động lại server).
 
-rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích).
+rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích;
+hai CV bằng điểm thì xếp theo cosine bge-m3 giữa toàn văn CV và JD, lưu trong session_fit["sim"]).
 Ba mức cho mỗi kỹ năng JD: "matched" (thấy chữ trong CV), "similar" (chỉ gần nghĩa với một cụm của CV, nửa điểm), "not_seen".
 Toàn văn CV không được lưu: match_run() so kỹ năng JD với toàn văn ngay khi lượt xong và chỉ lưu kết quả so ("session_fit"
 trong lượt). JD sửa / mới có sau khi lượt xong: rank() so lại với toàn văn còn trong bộ nhớ (runs.refit); server đã khởi động
@@ -26,6 +27,40 @@ from web import runs
 
 _lock = threading.Lock()
 _rank_cache: Dict[str, Any] = {}  # sid -> (các lượt đã xong, kết quả rank())
+_jd_vec: Dict[tuple, Any] = {}  # (sid, hash JD) -> vector bge-m3 của JD: encode một lần cho mỗi JD, không phải mỗi CV
+_SIM_CHARS = 2000  # như truy vấn tìm job (2.000 ký tự đầu của CV); bge-m3 tự cắt ở 1.024 token
+
+
+def sim_text(title: str, text: str) -> str:
+    """Đoạn văn đem encode để so CV với JD (dùng chung với agent/Eval/eval_session_ranking.py)."""
+    return f"{title}\n{text}".strip()[:_SIM_CHARS]
+
+
+def _similarity(s: Dict[str, Any], cv_text: str) -> Optional[float]:
+    """Cosine bge-m3 giữa toàn văn CV và JD của phiên: tiêu chí PHỤ khi hai CV bằng điểm kỹ năng (rank()). Không có text CV
+    hoặc encode lỗi -> None (xếp hạng vẫn chạy, chỉ không phá được hoà)."""
+    if not (cv_text or "").strip():
+        return None
+    try:
+        import numpy as np
+
+        from agent.explain import _ensure_paths
+
+        _ensure_paths()
+        from embedding import encode_documents
+
+        key = (s["id"], hash((s["jd_title"], s["jd_text"])))
+        with _lock:
+            jd = _jd_vec.get(key)
+        if jd is None:
+            jd = np.asarray(encode_documents([sim_text(s["jd_title"], s["jd_text"])])[0], dtype=np.float32)
+            with _lock:
+                _jd_vec[key] = jd
+        cv = np.asarray(encode_documents([sim_text("", cv_text)])[0], dtype=np.float32)
+        return float(np.dot(jd, cv))  # encode_documents đã chuẩn hoá -> tích vô hướng = cosine
+    except Exception as e:
+        print(f"[sessions] không tính được độ giống CV-JD ({type(e).__name__}: {e})")
+        return None
 
 
 def _path(sid: str):
@@ -146,7 +181,11 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
 
     skills, ph = _jd_skills(s), cv_phrases(cv)
     m = _match(SkillMatcher(), skills, ph, text or "\n".join(ph))
-    return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
+    fit = {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
+    sim = _similarity(s, text)
+    if sim is not None:
+        fit["sim"] = round(sim, 4)
+    return fit
 
 
 def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
@@ -191,8 +230,11 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         matched = [x[0] for x in m["matched"] if not str(x[1]).startswith("≈")]
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
                      "score": (len(matched) + 0.5 * len(similar)) / n if n else None, "matched": matched, "similar": similar,
-                     "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
-    rows.sort(key=lambda x: -(x["score"] or 0))
+                     "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed",
+                     "sim": m.get("sim") if full else None})
+    # điểm kỹ năng quyết định thứ hạng; CV bằng điểm xếp theo độ giống toàn văn CV-JD (không có -> cuối nhóm hoà). Số hạng
+    # hiển thị vẫn chỉ theo điểm (sessions.js), nên các CV hoà vẫn cùng hạng nhưng thứ tự trong nhóm có ý nghĩa.
+    rows.sort(key=lambda x: (-(x["score"] or 0), -(x["sim"] if x["sim"] is not None else -1.0)))
     out = {"jd": s["jd"], "ranking": rows}
     _rank_cache[sid] = (key, out)
     return out

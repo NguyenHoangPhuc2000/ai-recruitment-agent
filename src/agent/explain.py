@@ -3,7 +3,7 @@ explain.py
 -----------
 Giải thích gợi ý việc làm (CV -> Job) theo kiểu "LLM trích, code suy luận":
 
-  1. extract_job_skills : LLM chỉ trích danh sách kỹ năng/yêu cầu của JOB (việc giống JD parser, model nhỏ làm tốt).
+  1. extract_job_skills : extractor legacy; requirements V3 có cấu trúc được bật riêng bằng CV2JOB_REQUIREMENTS_V3=1.
   2. SkillMatcher        : so từng kỹ năng job với CV — khớp nếu (a) có nguyên văn trong CV, hoặc
                            (b) cosine bge-m3 với một kỹ năng trong CV >= threshold. Còn lại = thiếu.
                            "Khớp" và "thiếu" do code tính nên không thể mâu thuẫn nhau.
@@ -22,7 +22,7 @@ import threading
 import time
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -32,11 +32,15 @@ import numpy as np
 DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen2.5:3b")
 MATCH_THRESHOLD = 0.72      # cosine bge-m3; quét 0,65–0,85 + nguyên văn trên nhãn fit (Eval/tune_skill_match.py): 0,72 tốt nhất
 MAX_JOB_CHARS = 2500
+_STRUCTURED_EXACT_WEIGHT = 1.0
+_STRUCTURED_SEMANTIC_WEIGHT = 0.5
 # Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
 JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
+JOB_REQUIREMENTS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_requirements.jsonl"
 _cache_lock = threading.Lock()
 _file_lock = threading.Lock()
 _cache: Optional[Dict[str, List[str]]] = None
+_requirements_cache: Optional[Dict[str, Dict[str, Any]]] = None
 # Số lời gọi LLM trích kỹ năng chạy cùng lúc (Ollama gộp thành batch trên GPU). cv2job-core, RTX 3050 4 GB, 2026-10-14:
 # 1 luồng 3,4 s/job, 2 luồng 1,8 s/job, 4 luồng 1,6 s/job (cần Ollama nhận song song: OLLAMA_NUM_PARALLEL mặc định đủ).
 # Env CV2JOB_LLM_PARALLEL=1 để chạy tuần tự như cũ. A/B 8 nhóm × 10 job: agent/Eval/bench_skill_step.py.
@@ -76,6 +80,76 @@ Job: {title}
 {description}
 
 JSON:"""
+
+_JOB_REQUIREMENTS_PROMPT_V3 = """Extract structured requirements from this job description.
+
+Return only JSON matching the provided schema.
+
+{{
+  "skills": [
+    {{
+      "skill": "canonical skill name",
+      "jd_evidence": "short exact quote from the job description",
+      "aliases": ["specific JD phrase meaning the same skill"],
+      "requirement_type": "hard",
+      "category": "domain"
+    }}
+  ],
+  "hard_requirements": [
+    {{
+      "type": "education" | "min_years_experience" | "domain_experience" | "location" | "language",
+      "value": "requirement text",
+      "jd_evidence": "exact phrase copied from the job description"
+    }}
+  ]
+}}
+
+STRICT RULES:
+1. Include only skills and hard requirements explicitly stated in the JD; do not infer them.
+2. Keep jd_evidence short and copy it exactly from the JD. Never use text absent from the JD.
+3. Use short canonical skill names. Add aliases only when the JD uses a concrete alternative phrase for the same skill.
+4. Do not use generic aliases such as "management", "sales", "communication", "leadership", or "teamwork".
+5. Classify skills as hard when required and preferred only when explicitly optional/preferred.
+6. Exclude generic traits and soft skills unless the JD names a concrete, verifiable competency.
+7. Put explicit education, minimum-experience, domain-experience, location, and language constraints in hard_requirements.
+8. Return no more than 10 skills and 8 hard requirements. Return empty arrays when none are stated.
+
+Job: {title}
+{description}
+
+JSON:"""
+_JOB_REQUIREMENTS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "skills": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "skill": {"type": "string"},
+                    "jd_evidence": {"type": "string"},
+                    "aliases": {"type": "array", "items": {"type": "string"}},
+                    "requirement_type": {"type": "string", "enum": ["hard", "preferred"]},
+                    "category": {"type": "string", "enum": ["domain", "tool", "certification", "education", "experience", "compliance"]},
+                },
+                "required": ["skill", "jd_evidence"],
+            },
+        },
+        "hard_requirements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "type": {"type": "string", "enum": ["education", "min_years_experience", "domain_experience", "location", "language"]},
+                    "value": {"type": "string"},
+                    "jd_evidence": {"type": "string"},
+                },
+                "required": ["type", "value", "jd_evidence"],
+            },
+        },
+    },
+    "required": ["skills", "hard_requirements"],
+}
 
 
 def skills_label(model: str = DEFAULT_MODEL) -> str:
@@ -285,12 +359,13 @@ def text_evidence(skill: str, cv_text: str, window: int = 5) -> Optional[str]:
     return None
 
 
-def llm_json(prompt: str, model: str = DEFAULT_MODEL, num_ctx: int = 4096) -> Tuple[Dict, Dict[str, int], float]:
+def llm_json(prompt: str, model: str = DEFAULT_MODEL, num_ctx: int = 4096,
+             format_schema: Optional[Dict[str, Any]] = None) -> Tuple[Dict, Dict[str, int], float]:
     """Gọi Ollama ở chế độ JSON. Qwen3: tắt "thinking" (nhanh hơn nhiều, bài toán trích xuất không cần)."""
     from parsers.jd_parser import _extract_json
 
     t0 = time.perf_counter()
-    payload = {"model": model, "prompt": prompt, "stream": False, "format": "json",
+    payload = {"model": model, "prompt": prompt, "stream": False, "format": format_schema or "json",
                "options": {"temperature": 0, "num_ctx": num_ctx}}
     if model.startswith("qwen3"):
         payload["think"] = False
@@ -375,6 +450,130 @@ def extract_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str]
     return skills[:12], tokens, sec
 
 
+def extract_job_requirements(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[Dict, Dict[str, int], float]:
+    """Extract structured, JD-grounded skills and hard requirements."""
+    out, tokens, sec = llm_json(
+        _JOB_REQUIREMENTS_PROMPT_V3.format(
+            title=job.get("title", ""), description=(job.get("description") or "")[:MAX_JOB_CHARS]),
+        model, num_ctx=4096, format_schema=_JOB_REQUIREMENTS_SCHEMA)
+    return _normalize_job_requirements(out, job), tokens, sec
+
+
+def _normalize_job_requirements(raw: Dict[str, Any], job: Dict) -> Dict[str, Any]:
+    jd_text = f"{job.get('title', '')}\n{job.get('description') or ''}"
+    generic_aliases = {"management", "sales", "communication", "leadership", "teamwork"}
+    skills, seen = [], set()
+    for item in raw.get("skills") or []:
+        if not isinstance(item, dict):
+            continue
+        skill = str(item.get("skill") or "").strip(" .;:-")
+        if not skill or len(skill) > 60 or _normalize_key(skill) in seen:
+            continue
+        evidence = _literal_jd_phrase(str(item.get("jd_evidence") or ""), jd_text)
+        skill_evidence = _literal_jd_phrase(skill, jd_text)
+        if skill_evidence:
+            evidence = skill_evidence
+        if not evidence or not requirement_evidence_supports(skill, evidence):
+            continue
+        aliases, alias_seen = [], set()
+        raw_aliases = item.get("aliases") or []
+        if isinstance(raw_aliases, str):
+            raw_aliases = [raw_aliases]
+        for alias in raw_aliases:
+            if not isinstance(alias, str):
+                continue
+            alias = alias.strip()
+            key = _normalize_key(alias)
+            if (not alias or len(alias.split()) < 2 or len(alias.split()) > 5 or key in generic_aliases
+                    or key == _normalize_key(skill) or key in alias_seen or not _literal_jd_phrase(alias, jd_text)):
+                continue
+            aliases.append(alias)
+            alias_seen.add(key)
+            if len(aliases) == 4:
+                break
+        requirement_type = item.get("requirement_type")
+        if requirement_type not in ("hard", "preferred"):
+            requirement_type = "preferred"
+        category = item.get("category")
+        if category not in ("domain", "tool", "certification", "education", "experience", "compliance"):
+            category = "domain"
+        skills.append({
+            "skill": skill, "jd_evidence": evidence, "aliases": aliases,
+            "requirement_type": requirement_type, "category": category,
+        })
+        seen.add(_normalize_key(skill))
+
+    hard_requirements, hard_seen = [], set()
+    valid_types = {"education", "min_years_experience", "domain_experience", "location", "language"}
+    for item in raw.get("hard_requirements") or []:
+        if not isinstance(item, dict) or item.get("type") not in valid_types:
+            continue
+        value = str(item.get("value") or "").strip()
+        evidence = _literal_jd_phrase(str(item.get("jd_evidence") or ""), jd_text)
+        key = (item["type"], _normalize_key(value))
+        if not value or not evidence or key in hard_seen:
+            continue
+        hard_requirements.append({"type": item["type"], "value": value, "jd_evidence": evidence})
+        hard_seen.add(key)
+        if len(hard_requirements) == 8:
+            break
+    return {"skills": skills[:10], "hard_requirements": hard_requirements}
+
+
+def _normalize_key(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def _literal_jd_phrase(phrase: str, jd_text: str) -> Optional[str]:
+    words = (phrase or "").split()
+    if not words:
+        return None
+    pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in words) + r"(?!\w)"
+    match = re.search(pattern, jd_text or "", flags=re.IGNORECASE)
+    return match.group(0) if match else None
+
+
+def requirement_evidence_supports(label: str, evidence: str) -> bool:
+    """Require a meaningful lexical link between an extracted skill and its quoted JD evidence."""
+    if _literal_jd_phrase(label, evidence):
+        return True
+    generic_terms = {"customer", "customers", "client", "clients"}
+    label_terms = set(re.findall(r"\w+", _normalize_key(label)))
+    evidence_terms = set(re.findall(r"\w+", _normalize_key(evidence)))
+    return bool((label_terms & evidence_terms) - generic_terms)
+
+
+def requirements_label(model: str = DEFAULT_MODEL) -> str:
+    return f"{model}@req-v3"
+
+
+def _load_requirements_cache() -> Dict[str, Dict[str, Any]]:
+    global _requirements_cache
+    if _requirements_cache is None:
+        _requirements_cache = {}
+        if JOB_REQUIREMENTS_CACHE.exists():
+            with JOB_REQUIREMENTS_CACHE.open(encoding="utf-8") as cache_file:
+                for line in cache_file:
+                    item = json.loads(line)
+                    _requirements_cache[item["key"]] = item["requirements"]
+    return _requirements_cache
+
+
+def cached_job_requirements(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[Dict[str, Any], Dict[str, int], float, bool]:
+    key = f"{requirements_label(model)}|{job.get('job_id')}"
+    with _cache_lock:
+        hit = _load_requirements_cache().get(key)
+    if hit is not None:
+        return hit, {"prompt_tokens": 0, "completion_tokens": 0}, 0.0, True
+    requirements, tokens, sec = extract_job_requirements(job, model)
+    with _cache_lock:
+        _load_requirements_cache()[key] = requirements
+    JOB_REQUIREMENTS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with _file_lock, JOB_REQUIREMENTS_CACHE.open("a", encoding="utf-8") as cache_file:
+        cache_file.write(json.dumps({"key": key, "requirements": requirements}, ensure_ascii=False) + "\n")
+    return requirements, tokens, sec, False
+
+
 def remember_vectors(phrases: List[str], vecs) -> None:
     """Vector cụm đã encode (vd cụm CV encode cùng lời gọi /search) -> SkillMatcher.encode không gọi /embed lại.
     Chỉ bộ nhớ, không ghi skill_phrase_emb (dữ liệu người dùng): mỗi lời gọi /embed trên máy thiếu RAM tốn ~12–15 s."""
@@ -441,9 +640,12 @@ class SkillMatcher:
         return np.stack([known[p] for p in phrases])
 
     def match(self, job_skills: List[str], cv_skills: List[str], cv_text: str,
-              emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
+              emb: Optional[Dict[str, np.ndarray]] = None,
+              skill_specs: Optional[List[Dict[str, Any]]] = None) -> Dict:
         """{'matched': [(job_skill, bằng_chứng)], 'missing': [job_skill], 'text_only': [job_skill khớp chỉ nhờ text_evidence]}.
         cv_skills nên gồm cả chức danh và học vấn của CV (xem cv_phrases) để "Bachelor degree" không bị báo thiếu."""
+        if skill_specs is not None:
+            job_skills = [str(item.get("skill") or "") for item in skill_specs]
         matched, missing, text_only = [], [], []
         if emb is not None:  # embedding đã tính sẵn theo lô (explain_jobs)
             J = np.stack([emb[s] for s in job_skills]) if job_skills else np.zeros((0, 1), dtype=np.float32)
@@ -454,6 +656,11 @@ class SkillMatcher:
         for i, s in enumerate(job_skills):
             if _has(s, cv_text):
                 matched.append((s, f"nguyên văn trong CV{_at(s, cv_text)}"))
+            elif skill_specs is not None and _has(str(skill_specs[i].get("jd_evidence") or ""), cv_text):
+                matched.append((s, f"CV ghi yêu cầu JD: {skill_specs[i]['jd_evidence']}"))
+            elif skill_specs is not None and any(_has(str(alias), cv_text) for alias in skill_specs[i].get("aliases") or []):
+                alias = next(str(alias) for alias in skill_specs[i].get("aliases") or [] if _has(str(alias), cv_text))
+                matched.append((s, f"Khớp qua cụm tương đương “{alias}” trong CV"))
             elif sims.shape[1] and sims[i].max() >= self.threshold:
                 matched.append((s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
             elif ev := text_evidence(s, cv_text):  # sau cosine: text_only = đúng phần xếp hạng cũ tính là thiếu
@@ -543,10 +750,18 @@ def cv_phrases(cv: Dict) -> List[str]:
     return out
 
 
-def _rank_cov(m: Dict) -> float:
-    """Độ phủ kỹ năng cho XẾP HẠNG: như trước khi thêm text_evidence (mục chỉ khớp nhờ toàn văn CV tính là thiếu).
-    Ablation 20 CV 2026-10-16: tính cả text_evidence thì P@5 0,92 -> 0,90 (nDCG@5 0,679 -> 0,710) -> giữ cấu hình đã đo;
-    text_evidence chỉ sửa phần hiển thị / giải thích."""
+def _rank_cov(m: Dict, skill_specs: Optional[List[Dict[str, Any]]] = None) -> float:
+    """Độ phủ ranking: legacy giữ điểm cũ; V3 cho match chữ/alias đủ điểm và match ngữ nghĩa nửa điểm."""
+    if skill_specs is not None:
+        evidence = dict(m["matched"])
+        total = len(skill_specs)
+        if not total:
+            return 0.5
+        score = sum(
+            _STRUCTURED_SEMANTIC_WEIGHT if str(evidence[item["skill"]]).startswith("≈") else _STRUCTURED_EXACT_WEIGHT
+            for item in skill_specs if item["skill"] in evidence
+        )
+        return score / total
     n_ok = len(m["matched"]) - len(m["text_only"])
     n = len(m["matched"]) + len(m["missing"])
     return n_ok / n if n else 0.5
@@ -564,11 +779,16 @@ def template_reason(job: Dict, cv: Dict, matched: List[str], missing: List[str])
 
 def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model: str = DEFAULT_MODEL,
                 verbalize: bool = False, use_cache: bool = True, job_skills: Optional[List[str]] = None,
-                emb: Optional[Dict[str, np.ndarray]] = None) -> Dict:
+                emb: Optional[Dict[str, np.ndarray]] = None,
+                skill_specs: Optional[List[Dict[str, Any]]] = None) -> Dict:
     """Giải thích 1 job. Lỗi LLM ở bước nào thì bước đó rơi về cách đơn giản (ghi trong 'method')."""
     tokens = {"prompt_tokens": 0, "completion_tokens": 0}
     t0 = time.perf_counter()
     method = "llm"
+    if skill_specs is None:
+        job_skills = normalize_skills(job_skills) if job_skills is not None else None
+    elif job_skills is None:
+        job_skills = [str(item.get("skill") or "") for item in skill_specs]
     if job_skills is None:
         try:
             if use_cache:
@@ -580,8 +800,11 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
         except Exception as e:
             print(f"[explain] trích kỹ năng job {job.get('job_id')} lỗi ({type(e).__name__}: {e})")
             job_skills, method = [], "fallback"
-    job_skills = normalize_skills(job_skills)
-    m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
+    if skill_specs is None:
+        job_skills = normalize_skills(job_skills)
+        m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
+    else:
+        m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb, skill_specs=skill_specs)
     matched = [s for s, _ in m["matched"]]
     # Mục chỉ khớp nhờ so nghĩa ("≈ cụm của CV") mà toàn văn CV không có chữ nào của nó: mức "gần giống", phần HIỂN THỊ không
     # gọi là đã có (đo 2026-11-10: tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing").
@@ -604,32 +827,51 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
         except Exception as e:
             print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
     return {"job_skills": job_skills, "matched_skills": matched, "similar_skills": similar, "match_evidence": m["matched"],
-            "missing_skills": missing, "missing_all": m["missing"], "skill_cov": _rank_cov(m), "reason": reason, "tokens": tokens, "method": method,
+            "missing_skills": missing, "missing_all": m["missing"], "skill_cov": _rank_cov(m, skill_specs), "reason": reason, "tokens": tokens, "method": method,
             "latency_s": time.perf_counter() - t0}
 
 
 def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] = None,
                  verbalize: Optional[bool] = None) -> List[Dict]:
-    """verbalize mặc định theo env CV2JOB_VERBALIZE=1 (thêm 1 lần gọi LLM/job để viết câu tiếng Việt)."""
+    """verbalize mặc định theo env; requirements V3 bật riêng bằng CV2JOB_REQUIREMENTS_V3=1."""
     if verbalize is None:
         verbalize = os.getenv("CV2JOB_VERBALIZE", "0") == "1"
     model = model or DEFAULT_MODEL
     matcher = SkillMatcher()
-    prefetch_job_skills(jobs, model)  # 1 truy vấn DB cho cả lô; job chưa có mới gọi LLM
+    requirements_v3 = os.getenv("CV2JOB_REQUIREMENTS_V3", "0") == "1"
+    if not requirements_v3:
+        prefetch_job_skills(jobs, model)  # 1 truy vấn DB cho cả lô; job chưa có mới gọi LLM
     # 1) kỹ năng từng job (cache / LLM, LLM_PARALLEL luồng) + vector cụm kỹ năng job (cache / encode)
     # 2) encode cụm của CV (cụm job đã có vector)  3) so khớp từng job
 
     def one(j):
+        if requirements_v3:
+            try:
+                requirements, t, _, _ = cached_job_requirements(j, model)
+                specs = requirements["skills"]
+                j["skill_specs"] = specs
+                j["hard_requirements"] = requirements["hard_requirements"]
+                skills = [item["skill"] for item in specs]
+                phrases = skills + [alias for item in specs for alias in item["aliases"]]
+                try:
+                    matcher.warm(phrases)
+                except Exception as e:
+                    print(f"[explain] encode yêu cầu job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
+                return skills, t, "llm", specs, phrases
+            except Exception as e:
+                print(f"[explain] trích yêu cầu job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
+                j["skill_specs"], j["hard_requirements"] = [], []
+                return [], {"prompt_tokens": 0, "completion_tokens": 0}, "fallback", [], []
         try:
             sk, t, _, _ = cached_job_skills(j, model)
         except Exception as e:
             print(f"[explain] trích kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
-            return [], {"prompt_tokens": 0, "completion_tokens": 0}, "fallback"
+            return [], {"prompt_tokens": 0, "completion_tokens": 0}, "fallback", None, []
         try:
             matcher.warm(normalize_skills(sk))  # encode CPU chồng lên lúc các luồng khác chờ LLM
         except Exception as e:
             print(f"[explain] encode kỹ năng job {j.get('job_id')} lỗi ({type(e).__name__}: {e})")
-        return sk, t, "llm"
+        return sk, t, "llm", None, normalize_skills(sk)
 
     if LLM_PARALLEL > 1 and len(jobs) > 1:
         from concurrent.futures import ThreadPoolExecutor
@@ -638,12 +880,12 @@ def explain_jobs(jobs: List[Dict], cv: Dict, cv_text: str, model: Optional[str] 
             res = list(ex.map(one, jobs))
     else:
         res = [one(j) for j in jobs]
-    pre, toks, methods = (list(x) for x in zip(*res)) if res else ([], [], [])
-    phrases = list(dict.fromkeys(cv_phrases(cv) + [s for sk in pre for s in normalize_skills(sk)]))
+    pre, toks, methods, specs, job_phrases = (list(x) for x in zip(*res)) if res else ([], [], [], [], [])
+    phrases = list(dict.fromkeys(cv_phrases(cv) + [phrase for row in job_phrases for phrase in row]))
     emb = dict(zip(phrases, matcher.encode(phrases)))
     out = []
-    for j, sk, t, mth in zip(jobs, pre, toks, methods):
-        r = explain_job(j, cv, cv_text, matcher, model, verbalize, job_skills=sk, emb=emb)
+    for j, sk, t, mth, skill_specs in zip(jobs, pre, toks, methods, specs):
+        r = explain_job(j, cv, cv_text, matcher, model, verbalize, job_skills=sk, emb=emb, skill_specs=skill_specs)
         r["tokens"] = {k: r["tokens"][k] + t[k] for k in t}
         r["method"] = mth
         out.append(r)

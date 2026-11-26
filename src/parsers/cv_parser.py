@@ -164,15 +164,86 @@ def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) ->
 # --------------------------------------------------------------------------
 # 2. Trích JSON
 # --------------------------------------------------------------------------
+# Tiêu đề mục CV: không phải tên người, không phải chức danh (fallback từng lấy nhầm "Summary" làm chức danh).
+_SECTION_HEADINGS = {
+    "summary", "professional summary", "career overview", "objective", "career objective", "profile", "highlights",
+    "core qualifications", "qualifications", "skills", "technical skills", "key skills", "experience",
+    "work experience", "professional experience", "work history", "employment history", "education",
+    "education and training", "training", "certifications", "certification", "accomplishments", "affiliations",
+    "interests", "additional information", "languages", "awards", "references",
+    "tóm tắt", "mục tiêu nghề nghiệp", "kỹ năng", "kinh nghiệm", "kinh nghiệm làm việc", "học vấn",
+    "trình độ học vấn", "đào tạo", "chứng chỉ", "ngoại ngữ", "sở thích", "hoạt động",
+}
+_SKILL_HEADINGS = {"skills", "technical skills", "key skills", "kỹ năng"}
+_TITLE_WORD = re.compile(
+    r"\b(?:manager|engineer|developer|analyst|associate|assistant|specialist|officer|director|coordinator|"
+    r"representative|administrator|consultant|executive|supervisor|technician|teacher|instructor|nurse|chef|cook|"
+    r"designer|banker|writer|clerk|advisor|adviser|accountant|auditor|lead|intern|architect|scientist|recruiter|"
+    r"agent|driver|operator|mechanic|attorney|lawyer|therapist|trainer|planner|buyer|sales|marketing|"
+    r"kỹ sư|nhân viên|chuyên viên|giám đốc|trưởng phòng|quản lý|kế toán|giáo viên|lập trình viên|thực tập)\b", re.I)
+_CONTACT_LINE = re.compile(r"@|https?://|www\.|(?:\d[\s().-]?){7,}")
+
+
+def _is_heading(line: str) -> bool:
+    return re.sub(r"[\s:]+$", "", line).strip().lower() in _SECTION_HEADINGS
+
+
+def _looks_like_name(line: str) -> bool:
+    """2-4 từ chỉ gồm chữ (kể cả dấu tiếng Việt), không có từ chỉ nghề: \"Nguyễn Văn An\", không phải \"Client Service Associate\"."""
+    words = line.split()
+    return (2 <= len(words) <= 4 and not _TITLE_WORD.search(line) and not _is_heading(line)
+            and all(re.fullmatch(r"[^\W\d_]+(?:[.'’-][^\W\d_]*)*\.?", w) for w in words))
+
+
+def _head_lines(lines: List[str]) -> List[str]:
+    """Các dòng đầu CV trước tiêu đề mục đầu tiên, bỏ dòng liên hệ (email / sđt / link)."""
+    head = []
+    for l in lines[:8]:
+        if _is_heading(l):
+            break
+        if not _CONTACT_LINE.search(l):
+            head.append(l)
+    return head
+
+
+def _skills_from_sections(lines: List[str]) -> List[str]:
+    """Kỹ năng liệt kê trong mục Skills / Kỹ năng (tới tiêu đề kế tiếp), bỏ câu dài; không trùng, tối đa 30."""
+    out, in_skills = [], False
+    for l in lines:
+        key = re.sub(r"[\s:]+$", "", l).strip().lower()
+        if key in _SECTION_HEADINGS:
+            in_skills = key in _SKILL_HEADINGS
+            continue
+        if in_skills:
+            out += [p for p in split_skills(l) if len(p) <= 40 and len(p.split()) <= 5]
+    seen, uniq = set(), []
+    for p in out:
+        if p.lower() not in seen:
+            seen.add(p.lower())
+            uniq.append(p)
+    return uniq[:30]
+
+
 def _fallback_fields(text: str) -> Dict[str, Any]:
+    """Đọc CV bằng luật khi LLM lỗi. Không đoán: không chắc thì để trống (người dùng sửa ở bước kiểm tra hồ sơ).
+    Sửa 2026-11-25: trước đây tên = dòng 1, chức danh = dòng 2 (CV không ghi tên -> chức danh = \"Summary\"),
+    học vấn = dòng đầu có chữ \"associate\" (trùng chức danh), kỹ năng chỉ lấy danh sách kỹ năng IT cố định."""
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     low = text.lower()
-    skills = [s for s in _KNOWN_SKILLS if re.search(rf"(?<!\w){re.escape(s.lower())}(?!\w)", low)]
-    return to_fields({"name": lines[0] if lines else "", "email": text, "phone": text,
-                      "title": lines[1] if len(lines) > 1 else "",
+    head = _head_lines(lines)
+    name = next((l for l in head if _looks_like_name(l)), "")
+    rest = [l for l in head if l != name]
+    title = next((l for l in rest if _TITLE_WORD.search(l)), rest[0] if rest else "")
+    skills = _skills_from_sections(lines)
+    have = {s.lower() for s in skills}
+    skills += [s for s in _KNOWN_SKILLS if s.lower() not in have
+               and re.search(rf"(?<!\w){re.escape(s.lower())}(?!\w)", low)]
+    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
+    phone = re.search(r"\+?\(?\d[\d\s().-]{7,}\d", text)
+    return to_fields({"name": name, "email": email.group() if email else "", "phone": phone.group() if phone else "",
+                      "title": title,
                       "years_experience": (re.search(r"(\d+)\+?\s*years?", low) or [""])[0],
-                      "education": next((l for l in lines if re.search(r"bachelor|master|ph\.?d|associate|degree", l, re.I)), ""),
-                      "skills": ", ".join(skills)})
+                      "education": _degree_line(text), "skills": ", ".join(skills)})
 
 
 def _normalize_llm(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -276,6 +347,7 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
     except Exception as e:
         print(f"[cv_parser][FALLBACK] LLM lỗi ({type(e).__name__}: {e}) — dùng rule-based")
         return {"fields": _fallback_fields(text), "method": "fallback", "llm_s": time.perf_counter() - t0,
+                "llm_error": f"{type(e).__name__}: {str(e)[:200]}",
                 "tokens": {"prompt_tokens": 0, "completion_tokens": 0}}
 
 
