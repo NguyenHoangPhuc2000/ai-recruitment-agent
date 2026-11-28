@@ -39,7 +39,8 @@ def profile_problem(state: AgentState) -> str:
     cv = state.get("parsed_cv") or {}
     meta = state.get("cv_meta") or {}
     if meta.get("method") == "fallback":
-        return "LLM đọc CV lỗi, đang dùng rule-based"
+        err = meta.get("llm_error")
+        return "LLM đọc CV lỗi, đang dùng rule-based" + (f" ({err})" if err else "")
     if not cv.get("title") and not cv.get("skills"):
         return "thiếu cả chức danh lẫn kỹ năng"
     return ""
@@ -152,7 +153,8 @@ def accept_result_node(state: AgentState) -> Dict:
     n = len(state.get("retrieved_jobs") or [])
     return {"agent_decisions": decide(state, "retrieve_jobs", "accept_result",
                                       f"{state.get('retrieve_status')} sau {state.get('retrieve_attempts')} lần tìm, "
-                                      f"top-1 cosine {float(state.get('retrieve_top_sim') or 0):.2f}; dùng {n} job đang có")}
+                                      f"top-1 cosine {float(state.get('retrieve_top_sim') or 0):.2f}; dùng {n} job đang có"
+                                      + (f" [{state['retrieve_error']}]" if state.get("retrieve_error") else ""))}
 
 
 def route_after_accept(state: AgentState) -> str:
@@ -167,7 +169,8 @@ def adjust_retrieval_node(state: AgentState) -> Dict:
     cv = state.get("parsed_cv") or {}
     has_profile = bool(cv.get("title") or cv.get("skills"))
     if status == "error":
-        new, why = strategy, "lỗi DB (vd statement_timeout khi cache lạnh) -> thử lại cùng truy vấn"
+        new, why = strategy, "lỗi DB (vd statement_timeout khi cache lạnh) -> thử lại cùng truy vấn" + (
+            f" [{state['retrieve_error']}]" if state.get("retrieve_error") else "")
     elif strategy == "cv_text" and has_profile:
         sim = state.get("retrieve_top_sim")
         new, why = "profile", (f"{'0 job' if status == 'empty' else f'khớp kém (top-1 {sim:.2f} < {WEAK_SIM})'}"

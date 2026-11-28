@@ -95,20 +95,22 @@ Vì vậy hệ thống nói "chưa thấy trong CV" thay cho "thiếu", và ngư
 - Cờ mâu thuẫn trên 300 CV thật Resume.csv: 44 CV bị cờ (trước khi sửa 64). Đọc tay 84 cờ cũ (LLM đọc, không phải người làm HR): 32/79 cờ chồng thời gian có một bên không phải việc làm; luật đã sửa để chỉ xét khoảng dưới mục việc làm.
 - Giới hạn: CV dựng bằng mẫu, sạch hơn CV thật; mỗi nhóm nhỏ chỉ 6 file; chỉ đo bước đọc CV.
 
-## 8. Xếp hạng CV theo JD của phiên (2026-11-11)
+## 8. Xếp hạng CV theo JD của phiên (2026-11-11, đo lại 2026-11-28)
 
 `python -m agent.Eval.eval_session_ranking` (kết quả: `src/agent/Eval/results/session_ranking/`). 12 JD thật lấy từ kho tin tuyển dụng (2 mỗi ngành: kế toán, nhân sự, đầu bếp, giáo viên, IT, bán hàng) và 60 CV thật Resume.csv (10 mỗi ngành, đọc bằng LLM lõi). Mỗi JD xếp hạng cả 60 CV như trang phiên: trích kỹ năng JD, so với hồ sơ đã đọc và toàn văn CV, điểm = (đã có + 0,5 × gần giống) / số kỹ năng JD. CV "đúng" = cùng ngành với JD (10/60). Nhãn ngành có sẵn trong Resume.csv và là nhãn THAY THẾ cho độ phù hợp: CV cùng ngành chưa chắc hợp JD cụ thể. Xếp ngẫu nhiên cho P@k = 0,167 và AUC = 0,5.
 
 | Cấu hình | P@5 | P@10 | nDCG@10 | MRR | AUC |
 |---|---|---|---|---|---|
-| **Như phiên** (toàn văn CV, gần giống nửa điểm) | **0,745** | **0,613** | **0,669** | **0,896** | **0,847** |
-| Gần giống tính đủ điểm (cách tính trước 2026-11-10) | 0,717 | 0,593 | 0,645 | 0,877 | 0,837 |
+| **Như phiên** (toàn văn CV, gần giống nửa điểm) | **0,762** | **0,612** | **0,671** | **0,896** | **0,851** |
+| Gần giống tính đủ điểm (cách tính trước 2026-11-10) | 0,738 | 0,600 | 0,658 | 0,894 | 0,847 |
 | Bỏ bước so nghĩa (chỉ tìm chữ) | 0,724 | 0,579 | 0,639 | 0,882 | 0,829 |
-| Chỉ so hồ sơ đã đọc, không có toàn văn | 0,600 | 0,490 | 0,556 | 0,875 | 0,738 |
+| Chỉ so hồ sơ đã đọc, không có toàn văn | 0,603 | 0,492 | 0,557 | 0,875 | 0,740 |
 
-- Có toàn văn CV là yếu tố tạo khác biệt lớn nhất (P@5 0,600 → 0,745, AUC 0,738 → 0,847). Ba cấu hình có toàn văn chỉ lệch nhau 0,02–0,03 trên 12 JD, chưa đủ để nói cấu hình nào hơn.
-- Theo ngành không đều: kế toán, giáo viên, IT tốt (P@5 0,6–1,0; AUC 0,87–1,00); bán hàng và một JD đầu bếp kém (P@5 0,34–0,49). JD bán hàng yêu cầu kỹ năng chung (giao tiếp khách hàng, CRM) mà CV nhiều ngành đều có.
-- Hoà điểm nhiều: với 6/12 JD, từ 23 đến 51 trong 60 CV được 0 điểm, nên thứ tự phía dưới bảng là ngẫu nhiên. P@k và nDCG lấy trung bình 20 lần xáo để phá hoà.
+Đo lại 2026-11-28 sau khi thêm bộ lọc bằng chứng so nghĩa quá chung (`explain._has_specific_evidence`: cụm CV chỉ gồm từ như "customer service", "sales", "leadership" không còn được tính là gần giống), cùng kỹ năng JD đã trích lần trước. Tắt bộ lọc ra đúng số cũ (P@5 0,745, AUC 0,847); mức tăng 0,017 P@5 trên 12 JD nằm trong dao động, không coi là cải thiện.
+
+- Có toàn văn CV là yếu tố tạo khác biệt lớn nhất (P@5 0,603 → 0,762, AUC 0,740 → 0,851). Ba cấu hình có toàn văn chỉ lệch nhau 0,02–0,04 trên 12 JD, chưa đủ để nói cấu hình nào hơn.
+- Theo ngành không đều: kế toán, giáo viên, IT tốt (P@5 0,8–1,0; AUC 0,87–1,00); bán hàng và một JD đầu bếp kém (P@5 0,34–0,49). JD bán hàng yêu cầu kỹ năng chung (giao tiếp khách hàng, CRM) mà CV nhiều ngành đều có.
+- Hoà điểm nhiều: với 7/12 JD, từ 23 đến 51 trong 60 CV được 0 điểm, nên thứ tự phía dưới bảng là ngẫu nhiên. P@k và nDCG lấy trung bình 20 lần xáo để phá hoà.
 - Giới hạn: 12 JD, 60 CV, toàn tiếng Anh; nhãn ngành thay cho nhãn phù hợp; không có khoảng tin cậy; kỹ năng JD do LLM trích một lần, chạy lại có thể khác vài mục.
 
 ## 9. Dữ liệu CV dùng trong đánh giá: thật và tổng hợp
