@@ -18,6 +18,7 @@ Ablation (20 CV, 1028 nhãn fit, top-10 -> top-5, labeling_cv2job/ablation/ablat
 
 from __future__ import annotations
 
+import re
 from typing import Dict, Optional
 
 import numpy as np
@@ -54,3 +55,22 @@ def combine(features: Dict[str, np.ndarray], weights: Optional[Dict[str, float]]
         if features.get(k) is not None:
             total += w * zscore(np.asarray(features[k], dtype=float))
     return total
+
+
+# nguyên từ: chuỗi con "intern" bắt nhầm "International Sales Manager", "Internal Auditor"
+_INTERN = re.compile(r"\bintern(?:ship)?s?\b", re.I)
+
+
+def is_internship(job_title: str, job_experience: str = "") -> bool:
+    """Job có phải internship không, dựa trên tiêu đề và cấp độ."""
+    return bool(_INTERN.search(f"{job_title} {job_experience}"))
+
+
+def seniority_penalty(job_title: str, job_experience: str, candidate_years: float | None) -> tuple[float, bool]:
+    """Penalty nhẹ khi internship thấp hơn mức kinh nghiệm của CV (>= 5 năm).
+
+    Trả về (penalty, mismatch). Không loại job, chỉ hạ thứ hạng.
+    """
+    if candidate_years is None or candidate_years < 5 or not is_internship(job_title, job_experience):
+        return 0.0, False
+    return 0.25, True

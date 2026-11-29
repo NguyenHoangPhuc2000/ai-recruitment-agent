@@ -258,3 +258,13 @@ def test_name_gets_accents_back_from_cv_text():
     assert "name" not in ground_fields(f, text) and f["name"] == "Tran Thi B"  # không có trong CV: giữ nguyên, không bịa
     f = {"name": "An Backend"}
     assert "name" not in ground_fields(f, text)  # không ghép chữ qua hai dòng
+
+
+def test_fallback_skips_headings_and_reads_skill_section():
+    # CV không ghi tên: trước đây chức danh = "Summary"
+    f = cv_parser._fallback_fields("Client Service Associate\nSummary\nHelpful person.\nSkills\nCustomer service, Cash handling\n"
+                                   "Experience\nBank 2019\nContact: a.b@mail.com 0901 234 567")
+    assert f["name"] == "" and f["title"] == "Client Service Associate"
+    assert "Customer service" in f["skills"] and "Cash handling" in f["skills"]
+    g = cv_parser._fallback_fields("Nguyễn Văn An\nKỹ sư phần mềm\nan@mail.com\nKỹ năng\nPython, SQL")
+    assert g["name"] == "Nguyễn Văn An" and g["title"] == "Kỹ sư phần mềm"
