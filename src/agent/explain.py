@@ -185,6 +185,19 @@ _STOP = {"and", "or", "of", "the", "a", "an", "in", "for", "with", "to", "on", "
          "relationship", "relationships",
          # tiếng Việt: hư từ + "kỹ năng" / "kinh nghiệm" (như skill / experience)
          "và", "của", "cho", "các", "về", "kỹ", "năng", "kinh", "nghiệm"}
+
+# Bằng chứng semantic chỉ gồm các từ này thì quá chung ("customer service" ≈ mọi việc bán hàng). So theo TỪ đơn:
+# bằng chứng được tách thành từ, nên cụm hai từ trong danh sách phải tách ra mới khớp được.
+_GENERIC_EVIDENCE_WORDS = {w for t in ("management", "manager", "communication skills", "customer service", "sales",
+                                       "leadership", "teamwork", "analysis", "planning", "development", "support")
+                           for w in t.split()}
+
+
+def _has_specific_evidence(evidence: str) -> bool:
+    """Chặn bằng chứng semantic quá chung, nhưng không quá khắt khe (chỉ chặn khi MỌI từ đều chung)."""
+    tokens = set(re.findall(r"\w+", (evidence or "").lower()))
+    return bool(tokens) and not tokens <= _GENERIC_EVIDENCE_WORDS
+
 # -ation ~ -ated / -ating / -ate: "Lead generation" ~ "generated leads" (đo 2026-11-10: 5/6 ca cùng từ khác dạng trượt vì thiếu)
 _SUFFIXES = ("ations", "ation", "ating", "ated", "ates", "ate", "ings", "ing", "ments", "ment", "ions", "ion", "ers", "er", "es", "ed", "s")
 # sau _stem: customer ~ client, vendor ~ supplier, administered ~ administration, troubleshot ~ troubleshooting
@@ -229,6 +242,8 @@ _SYNONYMS = [
       "eligibility verification"]),
     (r"^(?:client|customer) (?:relationship )?management$|^crm$",
      ["client relation", "client management", "account management", "crm"]),
+    (r"^price (?:negotiation|negotiations?)$|^pricing negotiation$",
+     ["negotiate pricing", "pricing negotiation", "price negotiation", "negotiated price", "negotiate prices", "negotiation"]),
 ]
 
 
@@ -656,13 +671,11 @@ class SkillMatcher:
         for i, s in enumerate(job_skills):
             if _has(s, cv_text):
                 matched.append((s, f"nguyên văn trong CV{_at(s, cv_text)}"))
-            elif skill_specs is not None and _has(str(skill_specs[i].get("jd_evidence") or ""), cv_text):
-                matched.append((s, f"CV ghi yêu cầu JD: {skill_specs[i]['jd_evidence']}"))
-            elif skill_specs is not None and any(_has(str(alias), cv_text) for alias in skill_specs[i].get("aliases") or []):
-                alias = next(str(alias) for alias in skill_specs[i].get("aliases") or [] if _has(str(alias), cv_text))
-                matched.append((s, f"Khớp qua cụm tương đương “{alias}” trong CV"))
-            elif sims.shape[1] and sims[i].max() >= self.threshold:
-                matched.append((s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
+            elif (sims.shape[1] and sims[i].max() >= self.threshold
+                  and _has_specific_evidence(cv_skills[int(sims[i].argmax())])):
+                ev = text_evidence(s, cv_text)  # có cả chữ trong CV: nêu chữ đó thay vì cụm gần nghĩa
+                matched.append((s, f"CV ghi{_at(ev, cv_text)}: {ev}") if ev
+                               else (s, f"≈ {cv_skills[int(sims[i].argmax())]} ({sims[i].max():.2f})"))
             elif ev := text_evidence(s, cv_text):  # sau cosine: text_only = đúng phần xếp hạng cũ tính là thiếu
                 matched.append((s, f"CV ghi{_at(ev, cv_text)}: {ev}"))
                 text_only.append(s)
