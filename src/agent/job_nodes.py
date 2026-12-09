@@ -212,7 +212,7 @@ def rank_jobs_node(state: AgentState) -> Dict:
     import numpy as np
 
     from agent.explain import explain_jobs
-    from agent.rerank import combine, exp_fit
+    from agent.rerank import combine, exp_fit, seniority_penalty
 
     k = int(state.get("top_k") or DEFAULT_TOP_K)
     cv = state.get("parsed_cv") or {}
@@ -240,14 +240,16 @@ def rank_jobs_node(state: AgentState) -> Dict:
         except Exception as e:
             notes.append(f"bỏ yếu tố kỹ năng/cấp độ ({type(e).__name__}: {e})")
     if feats:
-        score = combine(feats)
+        pen = [seniority_penalty(j.get("title", ""), j.get("experience", ""), cv.get("years_experience")) for j in jobs]
+        score = combine(feats) - np.array([p for p, _ in pen], dtype=float)
         order = np.argsort(-score, kind="stable")
         for i in range(len(jobs)):
             jobs[i]["rerank_score"] = float(score[i])
+            jobs[i]["seniority_mismatch"], jobs[i]["seniority_penalty"] = pen[i][1], pen[i][0]
             for name, v in feats.items():
                 jobs[i][f"rerank_{name}"] = float(v[i])
         jobs = [jobs[i] for i in order]
-        msg = f"Reranked {len(order)} job (rerank: {', '.join(feats)}) -> top-{k}"
+        msg = f"Reranked {len(order)} job (rerank: {', '.join(feats)}, seniority penalty) -> top-{k}"
     else:
         msg = f"Rerank lỗi hết — giữ thứ tự hybrid, top-{k}"
     if timing:

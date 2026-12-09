@@ -335,11 +335,11 @@ def extract_fields(text: str) -> Dict[str, Any]:
     Số năm kinh nghiệm tính lại bằng code (parsers/experience.py): câu nêu thẳng > cộng khoảng thời gian làm việc
     > giá trị LLM. LLM hay tự cộng mọi mốc thời gian (CV ghi "2 years" -> 25).
     Chức danh / học vấn / kỹ năng không có căn cứ trong text bị sửa hoặc bỏ (ground_fields -> 'grounding')."""
-    from parsers.experience import years_of_experience
+    from parsers.experience import latest_year_as_of, years_of_experience
 
     res = _llm_or_fallback(text)
     res["grounding"] = ground_fields(res["fields"], text) if os.getenv("CV_GROUNDING", "1") == "1" else {}
-    years, src = years_of_experience(text, res["fields"].get("years_experience"))
+    years, src = years_of_experience(text, res["fields"].get("years_experience"), as_of=latest_year_as_of(text))
     res["fields"]["years_experience"] = years
     res["years_source"] = src
     return res

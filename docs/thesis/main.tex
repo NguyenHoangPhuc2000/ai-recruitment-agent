@@ -1242,16 +1242,16 @@ Each of 12 real job descriptions (two per occupation: accounting, human resource
 \toprule
 \textbf{Configuration} & \textbf{P@5} & \textbf{P@10} & \textbf{nDCG@10} & \textbf{MRR} & \textbf{AUC} \\
 \midrule
-\textbf{As deployed} (full CV text, similar = half) & \textbf{0.745} & \textbf{0.613} & \textbf{0.669} & \textbf{0.896} & \textbf{0.847} \\
-Similar items count fully & 0.717 & 0.593 & 0.645 & 0.877 & 0.837 \\
+\textbf{As deployed} (full CV text, similar = half) & \textbf{0.762} & \textbf{0.612} & \textbf{0.671} & \textbf{0.896} & \textbf{0.851} \\
+Similar items count fully & 0.738 & 0.600 & 0.658 & 0.894 & 0.847 \\
 No semantic step (text only) & 0.724 & 0.579 & 0.639 & 0.882 & 0.829 \\
-Parsed profile only, no full text & 0.600 & 0.490 & 0.556 & 0.875 & 0.738 \\
+Parsed profile only, no full text & 0.603 & 0.492 & 0.557 & 0.875 & 0.740 \\
 \bottomrule
 \end{tabular}
 \caption{Ranking 60 CVs for each of 12 job descriptions}\label{tab:session}
 \end{table}
 
-The full CV text has the largest effect: with only the parsed profile, P@5 is 0.600 instead of 0.745 and AUC 0.738 instead of 0.847. The three configurations that use the full text differ by 0.02--0.03 over 12 job descriptions, too little to rank them. Results vary by occupation: accounting, teaching and IT reach P@5 0.6--1.0 and AUC 0.87--1.00, while the sales descriptions and one chef description reach only 0.34--0.49, because sales descriptions ask for general skills (customer communication, CRM) that CVs of many occupations contain. Ties are frequent: for 6 of 12 descriptions, 23 to 51 of the 60 CVs score 0, so the lower part of the ranking is arbitrary; P@k and nDCG are averaged over 20 random tie orders. All 60 CVs are in English and the job skills were extracted once by the LLM, so a rerun can differ by a few items.
+The full CV text has the largest effect: with only the parsed profile, P@5 is 0.603 instead of 0.762 and AUC 0.740 instead of 0.851. The three configurations that use the full text differ by 0.02--0.04 over 12 job descriptions, too little to rank them. Results vary by occupation: accounting, teaching and IT reach P@5 0.8--1.0 and AUC 0.87--1.00, while the sales descriptions and one chef description reach only 0.34--0.49, because sales descriptions ask for general skills (customer communication, CRM) that CVs of many occupations contain. Ties are frequent: for 7 of 12 descriptions, 23 to 51 of the 60 CVs score 0, so the lower part of the ranking is arbitrary; P@k and nDCG are averaged over 20 random tie orders. All 60 CVs are in English and the job skills were extracted once by the LLM, so a rerun can differ by a few items. A semantic match whose CV phrase consists only of generic words (``customer service'', ``sales'', ``leadership'') does not count as similar; without this filter the same job skills give P@5 0.745 and AUC 0.847, a difference within the variation of 12 descriptions.
 
 \subsection{Input validation and inconsistency detection}\label{sec:res-input}
 
@@ -1453,7 +1453,7 @@ Two design choices follow from these measurements. The first moved the decision 
     \item[RQ4.] The system fits a 4 GB GPU at 13--60 s per CV. 4-bit quantisation is what makes it fit: it is 7--9 times faster than 8-bit on this machine, costs no measurable accuracy on job skills, and loses 0.06 skill recall on Vietnamese CVs.
     \item[RQ5.] On hard synthetic phrasings, 55 of 96 met requirements are reported as not seen; every remaining case needs an understanding of meaning, and four approaches to close the gap did not work under the hardware limit.
     \item[RQ6.] All 21 non-CV files are rejected with the right code while no demonstration CV is rejected; the inconsistency rules miss only overlaps shorter than their threshold; no chat attack succeeded after the guardrails.
-    \item[RQ7.] Yes: ranking against a job description reaches P@5 0.745 and AUC 0.847 with occupation as a substitute label, and fails for job descriptions made of general skills (sales).
+    \item[RQ7.] Yes: ranking against a job description reaches P@5 0.762 and AUC 0.851 with occupation as a substitute label, and fails for job descriptions made of general skills (sales).
 \end{itemize}
 
 \subsection{Limits of the Conclusions}
