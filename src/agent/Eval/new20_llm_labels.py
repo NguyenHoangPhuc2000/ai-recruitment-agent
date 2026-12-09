@@ -1,21 +1,3 @@
-"""
-new20_llm_labels.py
---------------------
-#15 Mở rộng ground truth CV -> Job bằng nhãn LLM: thêm 20 CV thật (Resume.csv, 1 CV / ngành, KHÔNG trùng 20 CV đã có nhãn
-người). Nhãn fit 0/1/2 do LLM (Claude) đọc CV + mô tả việc rồi chấm MÙ (không biết việc nào do cấu hình nào đưa ra);
-đây là LLM-as-judge, không phải nhãn người, nên lưu RIÊNG (tên file không khớp glob fit_labels*.csv của eval_ablation)
-và báo cáo riêng, không trộn vào bảng P@5 chính.
-
-  pool  : đọc kết quả lô agent (top-5 cuối = V3) qua API, chạy 3 cấu hình cơ sở trên Postgres (keyword, dense, hybrid),
-          gộp top-5 mỗi cấu hình thành pool, xáo, xuất gói đọc cho người / LLM chấm (judge_pack_*.txt, việc ghi J1..Jn).
-  score : đọc llm_labels.csv (cv_id, job_id, label) -> P@5, MRR, nDCG@5 từng cấu hình (ngưỡng nhãn >= 1 và >= 2).
-
-CHẠY (từ src/; pool cần app :8000 đã chạy xong lô, Postgres, RETRIEVAL_URL):
-  python -m agent.Eval.new20_llm_labels pool --batch <batch_id>
-  python -m agent.Eval.new20_llm_labels score
-ĐẦU RA: results/labeling_cv2job/new20_llm/{pool.json, judge_pack_*.txt, llm_labels.csv, new20_llm.md}
-"""
-
 from __future__ import annotations
 
 import argparse

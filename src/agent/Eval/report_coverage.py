@@ -1,15 +1,3 @@
-"""
-report_coverage.py
--------------------
-Gom coverage của pytest theo gói, tách code chạy trong sản phẩm (agent / web / parsers / security / main.py...) khỏi
-script đánh giá, crawler, fine-tune, baseline (không chạy khi người dùng dùng web nên unit test không nhắm tới).
-
-CHẠY (từ gốc repo):
-  python -m pytest tests -q --cov=src --cov-report=json:src/agent/Eval/results/coverage/coverage.json
-  python src/agent/Eval/report_coverage.py
-ĐẦU RA: src/agent/Eval/results/coverage/coverage.md
-"""
-
 import json
 from pathlib import Path
 

@@ -1,20 +1,3 @@
-"""
-tune_cv2job_weights.py
------------------------
-Đo lại trọng số semantic/keyword của search.weighted_hybrid_search_top_k() cho chiều CV -> Job, bằng NHÃN FIT
-THẬT (labeling_cv2job: 20 CV, 243 cặp) — sau khi sửa FTS (commit 745da14: OR thay AND, fts_tokens 'simple').
-Trọng số 0,9/0,1 cũ được chọn lúc nhánh keyword gần như hỏng nên cần đo lại.
-
-Với mỗi CV x query (agent | rawtext) x trọng số: lấy top-K job, chấm bằng nhãn 0/1/2.
-Job chưa có nhãn (ngoài pool) tính là KHÔNG phù hợp (pooling chuẩn) -> báo kèm judged@K (tỉ lệ top-K đã có nhãn);
-judged thấp nghĩa là cấu hình đó bị chấm thiệt -> xuất unjudged_pairs.jsonl để gán bổ sung (--write-supplement).
-
-CHẠY (từ src/, cần Postgres cv_matching):
-  python -m agent.Eval.tune_cv2job_weights
-  python -m agent.Eval.tune_cv2job_weights --write-supplement      # tạo labeling_supplement.html cho cặp chưa nhãn
-ĐẦU RA: agent/Eval/results/labeling_cv2job/weights/{weights.md, weights.json, runs.jsonl}
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,16 +1,3 @@
-"""
-bench_quantization_vi.py
--------------------------
-Bổ sung cho bench_quantization (mục 12 EVALUATION.md): bước ĐỌC CV của Q8_0 và Q4_K_M trên cả 24 CV tiếng Việt của
-diverse_cv (6 hồ sơ x 4 bố cục: DOCX / PDF, một cột / sidebar). Lần đo chính chỉ có 6 CV tiếng Việt (DOCX một cột) và Q4
-kém Q8 ở 2/6. Cùng prompt, tham số, hậu xử lý và cách chấm như bench_quantization; mỗi CV một lần (temperature 0, đã kiểm
-3 lượt cho câu trả lời giống hệt).
-
-CHẠY (từ src/, cần Ollama có cv2job-core và cv2job-core-q8):  python -m agent.Eval.bench_quantization_vi
-ĐẦU RA: results/quantization/vi24.{json,md}
-Giới hạn: 6 nội dung hồ sơ khác nhau (mỗi hồ sơ 4 bố cục), CV tổng hợp; không đo tốc độ (xem mục 12).
-"""
-
 from __future__ import annotations
 
 import json

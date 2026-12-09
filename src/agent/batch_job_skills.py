@@ -1,20 +1,3 @@
-"""
-batch_job_skills.py
---------------------
-Trích SẴN kỹ năng cho job trong Postgres (cột job_postings.job_skills), để bước rerank / giải thích của Agent
-CV -> Job không phải gọi LLM lúc người dùng chờ (demo 2026-10-12: rank_jobs 150–180 s vì trích 10 job mới).
-
-Chạy được nhiều lần, tiếp tục từ chỗ dừng (chỉ lấy job còn thiếu, theo id tăng dần). Toàn bộ 94k job với
-qwen2.5:3b (mặc định) trên RTX 3050 4 GB ~3 s/job (~80 giờ; qwen3:4b ~10 s/job) -> chạy dần, hoặc trên GPU mạnh hơn.
-
-CHẠY (từ src/):
-  python -m agent.batch_job_skills --init                 # thêm cột + nhập cache cũ data/cache/job_skills.jsonl
-  python -m agent.batch_job_skills --limit 500            # trích thêm 500 job còn thiếu
-  python -m agent.batch_job_skills --limit 5000 --vn      # chỉ tin Việt Nam (phạm vi mặc định của web)
-  python -m agent.batch_job_skills --vectors --vn         # encode sẵn cụm kỹ năng job (bge-m3) vào skill_phrase_emb
-  python -m agent.batch_job_skills --status
-"""
-
 from __future__ import annotations
 
 import argparse

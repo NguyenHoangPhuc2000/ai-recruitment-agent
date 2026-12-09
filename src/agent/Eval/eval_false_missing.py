@@ -1,26 +1,4 @@
-"""
-eval_false_missing.py
-----------------------
-Đo tỉ lệ báo "chưa thấy trong CV" NHẦM của SkillMatcher trên CV tổng hợp có nhãn theo cách xây dựng
-(false_missing_cases.json): mỗi CV gồm các cặp (kỹ năng JD, câu CV chứng minh kỹ năng đó) -> nhãn "có", và các kỹ năng
-không có trong CV -> nhãn "không có": "absent" = khác nghề (dễ), "absent_near" = CÙNG nghề (khó, giống JD thật). So đúng như phiên / giải thích: match(kỹ năng JD, cv_phrases, toàn văn).
-
-Kiểu diễn đạt (kind): verbatim (nguyên văn, mẫu đối chứng), inflect (cùng từ khác dạng: "Lesson planning" ~ "planned
-lessons"), paraphrase (việc cụ thể, không chung từ: "Content creation" ~ "wrote press releases"), abbrev (viết tắt),
-tool (công cụ ngầm chứa kỹ năng), vi_verbatim / vi_paraphrase (JD và CV tiếng Việt), crosslang (JD tiếng Anh, CV tiếng Việt).
-
-Giới hạn: các cặp do LLM (Claude) viết, không phải người làm HR; chỉ đo các kiểu diễn đạt đã nghĩ ra; CV ngắn (8 dòng
-kinh nghiệm), "kỹ năng đã parse" lấy thẳng từ dòng Skills (không qua LLM đọc CV) nên không đo lỗi của bước đọc CV.
-
-CHẠY (từ src/):  python -m agent.Eval.eval_false_missing            (cần bge-m3 hoặc RETRIEVAL_URL)
-                 python -m agent.Eval.eval_false_missing --no-embed  (bỏ bước so nghĩa: chỉ nguyên văn + text_evidence)
-                 python -m agent.Eval.eval_false_missing --rich     (hồ sơ đã parse = công cụ + cả 8 kỹ năng CV có:
-                                                                     trần trên của bước đọc CV; chỉ để đo báo "đã có" nhầm)
-ĐẦU RA: results/false_missing/false_missing[_noembed|_rich].{json,md}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 from collections import Counter

@@ -1,9 +1,3 @@
-"""
-demo_timed.py — chạy trọn Agent CV -> Job cho 1 hay nhiều CV, đo thời gian từng node (LangGraph stream),
-in hồ sơ parse, top-k job (rerank, kỹ năng khớp/thiếu, lý do), token và log; ghi agent_runs (persist=True).
-Cần Postgres cv_matching + Ollama (qwen2.5:3b, qwen3:4b). Chạy từ src/:
-  python -m agent.Eval.demo_timed parsers/Eval/cv_synth/pdf/cv_007.pdf parsers/Eval/cv_synth/images/cv_003.png
-"""
 import json
 import sys
 import time

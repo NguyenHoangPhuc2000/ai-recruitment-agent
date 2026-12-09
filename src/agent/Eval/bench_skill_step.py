@@ -1,18 +1,3 @@
-"""
-bench_skill_step.py
---------------------
-A/B bước kỹ năng của rank_jobs / career_advice (agent/explain.explain_jobs) trên CÙNG các nhóm job, không đụng cache thật:
-  old  : gọi LLM tuần tự, encode mọi cụm (CV + job) một lô sau cùng            (trước 2026-10-14)
-  new  : LLM_PARALLEL luồng, mỗi luồng encode luôn cụm kỹ năng job vừa trích (chồng lên lúc chờ LLM)
-Hai trạng thái cache:
-  cold : job chưa có kỹ năng, cụm chưa có vector (cache bộ nhớ + DB bị tắt, không ghi gì)
-  warm : kỹ năng job đã có (cả hai); new còn có sẵn vector cụm job (bảng skill_phrase_emb)
-Nhóm job = 10 job top hybrid của mỗi CV (như rank_jobs). Thứ tự old/new đảo xen kẽ giữa các nhóm.
-
-CHẠY (từ src/, cần Postgres + Ollama):  python -m agent.Eval.bench_skill_step --n 8
-ĐẦU RA: agent/Eval/results/latency_v2/bench_skill_step.json
-"""
-
 from __future__ import annotations
 
 import argparse

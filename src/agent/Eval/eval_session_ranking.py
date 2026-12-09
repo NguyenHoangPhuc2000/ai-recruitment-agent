@@ -1,27 +1,3 @@
-"""
-eval_session_ranking.py
-------------------------
-Đo xếp hạng CV theo JD của PHIÊN tuyển dụng (web/sessions.py: trích kỹ năng JD -> so với hồ sơ đã đọc + toàn văn CV ->
-điểm = (đã có + 0,5 x gần giống) / số kỹ năng JD), trên JD thật và CV thật có nhãn ngành.
-
-Dữ liệu: 6 ngành x 2 JD (tin tuyển dụng thật trong Postgres, lưu lại ở session_ranking_jds.json) và 6 ngành x 10 CV
-(Resume.csv, cột Category do người lập bộ dữ liệu gán). Mỗi JD xếp hạng cả 60 CV; CV "đúng" = cùng ngành với JD (10/60).
-Nhãn ngành là nhãn THAY THẾ cho độ phù hợp: CV cùng ngành chưa chắc hợp JD, CV khác ngành hiếm khi hợp. Ngẫu nhiên: P@k = 0,167.
-
-Cấu hình so sánh:
-  session        đúng như phiên: toàn văn CV, ba mức (gần giống tính nửa điểm)
-  no_half        mục gần giống tính đủ điểm (cách tính trước 2026-11-10)
-  parsed_only    chỉ so hồ sơ đã đọc, không có toàn văn (lượt chạy trước khi phiên có JD, server đã khởi động lại)
-  text_only      bỏ hẳn bước so nghĩa bge-m3 (chỉ nguyên văn + text_evidence)
-  tiebreak       như phiên + cosine bge-m3(toàn văn CV, JD) CHỈ để phá hoà điểm kỹ năng (cách phiên xếp hạng hiện dùng)
-  blend_0.1/0.25 điểm kỹ năng + lambda x cosine (cosine có thể đảo thứ hạng giữa các điểm gần nhau)
-  sim_only       chỉ cosine toàn văn CV-JD (đường cơ sở không dùng kỹ năng)
-
-CHẠY (từ src/, cần Ollama cv2job-core + bge-m3 qua RETRIEVAL_URL; lần đầu cần Postgres để lấy JD):
-  python -m agent.Eval.eval_session_ranking
-ĐẦU RA: results/session_ranking/{cvs.jsonl (hồ sơ đã đọc, chạy lại không gọi LLM), session_ranking.json, session_ranking.md}
-"""
-
 from __future__ import annotations
 
 import json

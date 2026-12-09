@@ -1,26 +1,3 @@
-"""
-eval_job_skills.py
--------------------
-Skill Extraction P / R / F1 phía JOB: bước trích kỹ năng job của agent (explain.extract_job_skills + normalize_skills,
-đúng thứ rank_jobs / giải thích dùng) so với nhãn gold trên 40 JD thật (20 LinkedIn + 10 itviec + 10 vietnamworks — 40
-JD đầu của mẫu eval_job_metadata, seed cố định).
-
-Nhãn (results/job_skills/gold_skills.jsonl): Claude gán, đọc nguyên văn JD đã cắt MAX_JOB_CHARS (đúng phần model thấy),
-KHÔNG xem output model. Gold = thứ ứng viên phải CÓ: kỹ năng, công cụ, chứng chỉ, giấy phép, bằng cấp, ngoại ngữ ghi là
-yêu cầu. Bỏ: mục "preferred / plus / ưu tiên / lợi thế", phẩm chất chung (trung thực, chủ động), thể lực, tuổi, giới tính,
-số năm kinh nghiệm. Gold viết bằng cụm tiếng Anh (như prompt yêu cầu model). Lý do loại trừ ghi ở cột note.
-
-So khớp 1-1 (tham lam theo độ giống giảm dần), một cặp (dự đoán, gold) khớp khi:
-  exact : giống nhau sau chuẩn hoá (chữ thường, bỏ dấu câu, bỏ đuôi "skills/experience/...")
-  soft  : exact, HOẶC cosine bge-m3 >= ngưỡng (mặc định 0,72 = MATCH_THRESHOLD agent dùng để so kỹ năng job với CV)
-  P = khớp / số dự đoán, R = khớp / số gold, F1 micro (cộng dồn cả 40 JD) + macro (trung bình theo JD), CI 95% bootstrap JD.
-Model chỉ trả tối đa 12 mục -> JD có > 12 gold không thể đạt R = 1 (báo kèm "R trần").
-
-CHẠY (từ src/, cần Ollama; không cần Postgres):
-  python -m agent.Eval.eval_job_skills [--models cv2job-core qwen2.5:3b qwen3:4b] [--thr 0.72]
-ĐẦU RA: agent/Eval/results/job_skills/{pred_<model>.jsonl (cache), job_skills.md, job_skills.json}
-"""
-
 from __future__ import annotations
 
 import argparse

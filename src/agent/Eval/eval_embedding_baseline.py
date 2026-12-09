@@ -1,35 +1,3 @@
-"""
-eval_embedding_baseline.py
----------------------------
-Baseline đề bài "Qwen Embedding" so với bge-m3 (model của hệ thống) cho bước tìm job CV -> Job, chấm bằng NHÃN FIT
-THẬT (labeling_cv2job: 20 CV, nhãn 0/1/2).
-
-Không nhúng lại cả 95k job: corpus con = mọi job đã có nhãn + N job ngẫu nhiên làm nhiễu (seed cố định). HAI model nhúng
-CÙNG văn bản job ("title. description", cắt 1024 token) trên GPU -> khác nhau chỉ ở model. Truy vấn = text CV thô
-2000 ký tự (agent/job_nodes.build_job_query), mỗi model theo cách khuyến nghị:
-  bge-m3        : tiền tố EMBEDDING_INSTRUCTION của hệ thống
-  Qwen3-Emb-0.6B: "Instruct: <nhiệm vụ>\\nQuery:<CV>" (model card), văn bản job không tiền tố
-Chỉ nhánh dense (cosine) — đúng phần đề bài so sánh; hệ thống thật còn nhánh keyword + rerank.
-Thêm 1 dòng đối chiếu "bge-m3 (vector DB)": vector đang dùng thật (văn bản ghép kèm lương / địa điểm, encode CPU).
-
-Thiên lệch pooling: nhãn gom từ top-K của các cấu hình dùng bge-m3 -> job Qwen tìm ra mà chưa nhãn bị tính "không phù
-hợp". Báo judged@K; --write-supplement xuất trang gán nhãn bổ sung cho cặp chưa nhãn trong top-K của mọi model.
-
-CHẠY (từ src/, cần Postgres; GPU khuyến nghị — script tạm dỡ model Ollama khỏi VRAM):
-  python -m agent.Eval.eval_embedding_baseline --n-distract 10000
-  python -m agent.Eval.eval_embedding_baseline --write-supplement      # sau khi đã chạy, tạo trang gán nhãn
-ĐẦU RA: agent/Eval/results/labeling_cv2job/embedding_baseline/{baseline.md, baseline.json, rankings.json}
-Cache vector (lớn, không commit): data/cache/emb_baseline/
-
-Embedding API thương mại (đề: "OpenAI Embedding — chỉ benchmark"; hệ thống chạy local, không gọi API):
-  openai-3-small : text-embedding-3-small, chạy KHI có OPENAI_API_KEY (~8M token ≈ 0,16 USD)
-  gemini-emb-001 : gemini-embedding-001 (3072 chiều), chạy KHI có GEMINI_API_KEY; job taskType RETRIEVAL_DOCUMENT,
-                   CV RETRIEVAL_QUERY (cách khuyến nghị của API)
-Không có key -> bỏ qua. Cùng văn bản job / CV, cắt 1024 token (đếm bằng tiktoken cl100k — xấp xỉ cho Gemini).
-Gửi ~10,5k JD công khai + 20 CV Resume.csv (dataset công khai). Tiến độ lưu dần ({model}_{tag}_partial.npz) -> lỗi
-quota giữa chừng chạy lại tiếp được.
-"""
-
 from __future__ import annotations
 
 import argparse

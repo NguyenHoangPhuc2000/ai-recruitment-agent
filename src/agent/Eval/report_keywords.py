@@ -1,18 +1,3 @@
-"""
-report_keywords.py
--------------------
-Báo cáo phân tích keyword (kỹ năng) trích từ JD và CV, không gọi LLM: đọc kết quả có sẵn.
-  - JD: 200 job đã trích (results/labeling_cv2job/rerank/skills_cv2job-core_v2.jsonl)
-  - CV: 24 CV đã parse (cv2job_cvs.jsonl, trường parsed.skills)
-  - Coverage: tỉ lệ kỹ năng JD xuất hiện trong CV, trên các cặp đã gán nhãn fit 0/1/2 (fit_labels.csv;
-    cột 'jd_id' trong file này thực ra là id CV, 'cv_id' là id job — tên cột bị đặt ngược)
-Phân loại bằng LUẬT (không phải model): education | certification | soft_skill | tool_tech | domain_skill.
-Khớp: strict = cụm từ nằm trọn trong text CV (ranh giới từ); relaxed = >= 50% từ có nghĩa của kỹ năng có trong CV.
-
-CHẠY (từ gốc repo):  python src/agent/Eval/report_keywords.py
-ĐẦU RA: src/agent/Eval/results/keywords/{keywords.md, keywords.json}
-"""
-
 from __future__ import annotations
 
 import csv

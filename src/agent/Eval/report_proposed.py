@@ -1,16 +1,3 @@
-"""
-report_proposed.py
--------------------
-Hình + bảng cho báo cáo Task 2 chương III (Proposed method), từ kết quả eval_ablation (không chạy lại search / LLM):
-  5_ablation_progress.png   P@5 và nDCG@5 qua B1 -> B2 -> V1 -> V2 -> V3 -> V-final (đọc ablation/ablation.json)
-  6_confusion_v1_v3.png     "confusion matrix" top-5 trên pool đã nhãn của mỗi CV: dự đoán phù hợp = nằm trong top-5,
-                            thật = nhãn >= 1; V1 hybrid vs V3 đa yếu tố
-  failure_cases.md          job nhãn 0 lọt top-5 của V1 (kèm cấp độ, số năm CV) + P@5 từng CV V1 -> V3
-
-CHẠY (từ src/, sau eval_ablation --stage eval): python -m agent.Eval.report_proposed
-ĐẦU RA: agent/Eval/results/data_stats/
-"""
-
 from __future__ import annotations
 
 import json

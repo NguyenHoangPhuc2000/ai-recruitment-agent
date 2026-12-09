@@ -1,16 +1,3 @@
-"""
-eval_ablation_at10.py
-----------------------
-nDCG@10 / P@10 / judged@10 của Baseline 1 (BM25) và Baseline 2 (bge-m3 dense) — số @10 trên slide 10, để so với
-nDCG@10 trong paper BGE-M3. Dùng lại top-10 đã lưu của eval_ablation (bm25_runs.jsonl, runs.jsonl sw 1,0), cùng
-công thức eval_rerank.metrics, chỉ đổi K = 10. Job chưa nhãn = không phù hợp (xem judged@10).
-Chỉ nhãn người (1.028 cặp như ablation.md): bỏ fit_labels_*_llm.csv (110 nhãn LLM của eval_embedding_baseline,
-gán sau ablation; load_labels() gom mọi CSV nên chạy lại ablation hôm nay sẽ tính cả chúng).
-
-CHẠY (từ src/, không cần DB):  python -m agent.Eval.eval_ablation_at10
-ĐẦU RA: labeling_cv2job/ablation/ablation_at10.{json,md}
-"""
-
 import json
 
 import numpy as np

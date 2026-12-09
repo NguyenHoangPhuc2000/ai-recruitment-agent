@@ -1,18 +1,3 @@
-"""
-eval_search_time.py
---------------------
-Số liệu vận hành trên slide 8 / 18, đo trên stack Docker đang chạy:
-  - thời gian 1 lần tìm job cho 20 CV eval: Qdrant (hybrid_search, dense + sparse) vs pgvector + FTS
-    (search.weighted_hybrid_search_top_k), cùng query agent (build_job_query), k = 20 như retrieve_jobs_node.
-    Cả hai nhúng query qua service retrieval (RETRIEVAL_URL) -> cùng model, cùng máy. Mỗi CV đo 1 lần / hệ,
-    đảo thứ tự hệ giữa các CV; 1 query làm nóng không tính. Cache Redis 600 s: CV chưa tìm trong 10 phút = không trúng cache.
-  - dung lượng: model LLM (Ollama /api/tags), collection Qdrant "jobs" (RAM container + thư mục trên đĩa).
-
-CHẠY (từ src/, stack Docker đang chạy, KHÔNG có lượt CV nào đang chạy trên web):
-  RETRIEVAL_URL=http://127.0.0.1:8001 python -m agent.Eval.eval_search_time
-ĐẦU RA: labeling_cv2job/qdrant/search_time.{json,md}
-"""
-
 import json
 import os
 import subprocess

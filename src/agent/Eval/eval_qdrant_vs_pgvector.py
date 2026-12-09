@@ -1,18 +1,3 @@
-"""
-eval_qdrant_vs_pgvector.py
----------------------------
-Chất lượng bước retrieve_jobs trên TOÀN BỘ job_postings sau gộp trùng (66.088 job): Qdrant "jobs" (hybrid_search,
-dense + sparse bge-m3) so với pgvector + FTS (search.weighted_hybrid_search_top_k), cùng truy vấn agent
-(build_job_query), cùng cách agent lấy ứng viên: 20 kết quả -> agent/dedupe.py -> giữ 10.
-Nhãn fit thật 20 CV (LABEL_FILES, có fit_labels_dedup.csv) + nhãn bổ sung trong thư mục qdrant/.
-Δ = Qdrant − pgvector, CI 95% bootstrap ghép cặp theo CV; c_* = chỉ chấm trên job đã có nhãn (condensed).
-
-CHẠY (từ src/, cần Postgres + Qdrant):
-  python -m agent.Eval.eval_qdrant_vs_pgvector --write-supplement   # chạy search, tạo trang gán nhãn cặp chưa nhãn
-  python -m agent.Eval.eval_qdrant_vs_pgvector --rescore            # chấm lại runs.jsonl sau khi lưu CSV nhãn
-ĐẦU RA: agent/Eval/results/labeling_cv2job/qdrant/{qdrant_vs_pgvector.md, runs.jsonl, labeling_supplement.html}
-"""
-
 from __future__ import annotations
 
 import argparse

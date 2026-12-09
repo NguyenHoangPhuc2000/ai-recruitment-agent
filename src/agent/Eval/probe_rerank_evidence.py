@@ -1,16 +1,3 @@
-"""
-probe_rerank_evidence.py
--------------------------
-Thử: cross-encoder (bge-reranker-v2-m3, đã có trong cache HF) chấm cặp (kỹ năng JD, từng dòng CV) có tách được các cặp
-SkillMatcher báo "chưa thấy" NHẦM khỏi kỹ năng thật sự không có không? Dùng bộ false_missing_cases.json và kết quả
-results/false_missing/false_missing.json (chạy eval_false_missing trước). Điểm của một kỹ năng = max trên các dòng CV.
-
-Chỉ là phép thử trên bộ tổng hợp (cặp do LLM viết); KHÔNG nối vào agent.
-
-CHẠY (từ src/):  python -m agent.Eval.probe_rerank_evidence
-ĐẦU RA: results/false_missing/rerank_probe.{json,md}
-"""
-
 from __future__ import annotations
 
 import json

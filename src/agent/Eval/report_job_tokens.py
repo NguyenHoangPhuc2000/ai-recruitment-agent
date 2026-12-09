@@ -1,14 +1,3 @@
-"""
-report_job_tokens.py
----------------------
-Thống kê token (tokenizer bge-m3) của corpus JOB đang nạp vào Qdrant "jobs" (Task 2 mục 1.5: embedding & kiểm soát token).
-Văn bản = đúng văn bản nhúng của chế độ whole: "title. description" (qdrant_jobs.job_points / job_sections.chunk_job),
-mô hình cắt ở settings.max_seq_length.
-
-CHẠY (từ src/, cần Postgres; tokenizer lấy từ cache HF): python -m agent.Eval.report_job_tokens
-ĐẦU RA: agent/Eval/results/data_stats/{job_tokens.md, job_tokens.json, 7_job_token_hist.png}
-"""
-
 from __future__ import annotations
 
 import json

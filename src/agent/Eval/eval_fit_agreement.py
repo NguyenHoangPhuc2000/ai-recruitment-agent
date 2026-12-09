@@ -1,22 +1,4 @@
-"""
-eval_fit_agreement.py
-----------------------
-Độ đồng thuận giữa người gán NHÃN FIT CV -> Job (Task 2 mục 1.2, inter-annotator agreement).
-
---make : lấy ~100 cặp (CV, job) phân tầng theo nhãn 0/1/2 từ mọi fit_labels*.csv (seed cố định), xuất trang gán nhãn
-         MÙ (không hiện nhãn cũ, thứ tự xáo trộn) cho người gán thứ 2. Danh sách cặp (không có nhãn) -> sample.json.
---score: đọc CSV người thứ 2 xuất từ trang, so với nhãn hiện có trên đúng các cặp trong sample.json:
-         tỉ lệ trùng, Cohen's κ (không trọng số), κ trọng số bậc hai (thang thứ bậc 0/1/2), κ nhị phân (≥ 1),
-         CI 95% bootstrap theo cặp, ma trận nhầm lẫn 3x3.
-
-CHẠY (từ src/; --make cần Postgres để lấy văn bản job):
-  python -m agent.Eval.eval_fit_agreement --make
-  python -m agent.Eval.eval_fit_agreement --score path/to/rater2.csv --rater "tên hoặc model"
-ĐẦU RA: labeling_cv2job/agreement/{sample.json, labeling_supplement.html, agreement.md, agreement.json}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import random
