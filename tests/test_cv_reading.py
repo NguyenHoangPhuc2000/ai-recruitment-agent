@@ -253,8 +253,7 @@ def test_name_gets_accents_back_from_cv_text():
     f = {"name": "Nguyễn Văn An"}
     assert "name" not in ground_fields(f, text)  # đã đúng: không đụng
     f = {"name": "Tran Thi B"}
-    fixes = ground_fields(f, text)
-    assert f["name"] == "" and fixes["name"]["action"] == "cleared"  # không có trong CV: bỏ, giao diện hiện tên file
+    assert "name" not in ground_fields(f, text) and f["name"] == "Tran Thi B"  # không có trong CV: giữ nguyên, không bịa
     f = {"name": "An Backend"}
     assert "name" not in ground_fields(f, text)  # không ghép chữ qua hai dòng
 

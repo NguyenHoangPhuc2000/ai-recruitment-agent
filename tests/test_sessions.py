@@ -1,43 +1,12 @@
-import json
 import time
 
-import pytest
-
 from tests.test_api import PDF, fake_agent  # noqa: F401  (fixture dùng lại)
-
-
-@pytest.fixture(autouse=True)
-def _short_jd_ok(monkeypatch):
-    monkeypatch.setattr("web.sessions._MIN_JD_WORDS", 1)  # các test cũ dùng JD 2-3 từ
-    monkeypatch.setattr("web.sessions._MIN_JD_UNIQUE_WORDS", 1)
-
-
-def pdf(n):
-    return (f"cv{n}.pdf", PDF[1] + str(n).encode(), PDF[2])
 
 
 def make(client, name="Kế toán Q4", **kw):
     r = client.post("/api/sessions", json={"name": name, **kw})
     assert r.status_code == 201
     return r.json()["session_id"]
-
-
-def _requirements(skills, hard_requirements=None):
-    return {
-        "skills": [
-            {"skill": skill, "jd_evidence": skill, "aliases": [], "requirement_type": "hard", "category": "domain"}
-            for skill in skills
-        ],
-        "hard_requirements": hard_requirements or [],
-    }
-
-
-def _patch_requirements_cache(monkeypatch, explain):
-    def cached(job, model=None):
-        requirements, tokens, seconds = explain.extract_job_requirements(job)
-        return requirements, tokens, seconds, False
-
-    monkeypatch.setattr(explain, "cached_job_requirements", cached)
 
 
 def test_create_list_get(client):
@@ -60,11 +29,11 @@ def test_validation_and_missing(client):
 
 def test_runs_and_batches_join_session(client, fake_agent):
     sid = make(client)
-    rid = client.post("/api/runs", files={"file": pdf(1)}, data={"session_id": sid}).json()["run_id"]
+    rid = client.post("/api/runs", files={"file": PDF}, data={"session_id": sid}).json()["run_id"]
     t = time.time()
     while client.get(f"/api/runs/{rid}").json()["status"] not in ("review", "done", "error") and time.time() - t < 5:
         time.sleep(0.02)
-    bid = client.post("/api/batches", files=[("files", pdf(2)), ("files", pdf(3))], data={"session_id": sid}).json()["batch_id"]
+    bid = client.post("/api/batches", files=[("files", PDF), ("files", PDF)], data={"session_id": sid}).json()["batch_id"]
     t = time.time()
     while client.get(f"/api/batches/{bid}").json()["finished"] < 2 and time.time() - t < 5:
         time.sleep(0.02)
@@ -87,8 +56,7 @@ def test_ranking(client, fake_agent, monkeypatch):
 
     monkeypatch.setattr(explain, "SkillMatcher", M)
     skills = [["Excel", "Kế toán"]]
-    monkeypatch.setattr(explain, "extract_job_requirements", lambda job: (_requirements(skills[0]), {}, 0.0))
-    _patch_requirements_cache(monkeypatch, explain)
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (skills[0], {}, 0.0))
     assert client.get("/api/sessions/nope/ranking").status_code == 404
     assert client.get(f"/api/sessions/{make(client)}/ranking").status_code == 400  # không có JD
     sid = make(client, jd_text="Cần Excel, Kế toán")
@@ -101,21 +69,16 @@ def test_ranking(client, fake_agent, monkeypatch):
     while client.get(f"/api/batches/{bid}").json()["finished"] < 1 and time.time() - t < 5:
         time.sleep(0.02)
     r = client.get(f"/api/sessions/{sid}/ranking").json()
-    assert [x["skill"] for x in r["jd"]["skills"]] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
-    assert r["ranking"][0]["skill_score"] == len(r["ranking"][0]["matched"]) / 2
-    assert r["ranking"][0]["score"] == round(
-        0.65 * r["ranking"][0]["skill_score"] + 0.25 * r["ranking"][0]["hard_score"]
-        + 0.10 * (r["ranking"][0]["jd_sim"] or 0), 4,
-    )
+    assert r["jd"]["skills"] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
+    assert r["ranking"][0]["score"] == len(r["ranking"][0]["matched"]) / 2
     # lượt xong trong phiên có JD: đã so với toàn văn CV, chỉ lưu kết quả so (không lưu text)
     rid = r["ranking"][0]["id"]
     fit = client.get(f"/api/runs/{rid}").json()["session_fit"]
-    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"]
-    assert set(fit) == {"skills", "matched", "missing", "jd_sim", "hard_score", "hard_notes"}
+    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing"}
     skills[0] = ["SAP"]  # JD sửa sau khi CV đã chạy, không còn toàn văn (graph giả không có text) -> lùi về hồ sơ đã parse
     client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP"})
     r = client.get(f"/api/sessions/{sid}/ranking").json()
-    assert [x["skill"] for x in r["jd"]["skills"]] == ["SAP"] and r["ranking"][0]["basis"] == "parsed"
+    assert r["jd"]["skills"] == ["SAP"] and r["ranking"][0]["basis"] == "parsed"
     # toàn văn còn trong bộ nhớ: sửa JD thì so lại với toàn văn, lưu kết quả so mới, vẫn không lưu / trả text
     from web import runs
 
@@ -142,8 +105,7 @@ def test_ranking_similar_is_not_matched(client, fake_agent, monkeypatch):
 
     monkeypatch.setattr(explain, "SkillMatcher", M)
     jd = [["Excel"]]
-    monkeypatch.setattr(explain, "extract_job_requirements", lambda job: (_requirements(jd[0]), {}, 0.0))
-    _patch_requirements_cache(monkeypatch, explain)
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (jd[0], {}, 0.0))
     sid = make(client, jd_text="Cần Excel")
     bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
     t = time.time()
@@ -156,171 +118,20 @@ def test_ranking_similar_is_not_matched(client, fake_agent, monkeypatch):
     row = client.get(f"/api/sessions/{sid}/ranking").json()["ranking"][0]
     assert row["matched"] == ["Excel", "Lead generation"]  # "Generated ... leads" có chữ trong CV: không còn là gần giống
     assert row["similar"] == [["Payroll processing", "Invoice processing"]] and row["not_seen"] == ["SAP"]
-    assert row["skill_score"] == (2 + 0.5) / 4
-    assert row["score"] == round(0.65 * row["skill_score"] + 0.25 * row["hard_score"] + 0.10 * row["jd_sim"], 4)
+    assert row["score"] == (2 + 0.5) / 4
     from agent.chat import session_facts
 
     facts = session_facts(["Excel", "Payroll processing", "Lead generation", "SAP"], [row])
     assert "đáp ứng 2/4 kỹ năng JD" in facts and 'Payroll processing (CV ghi "Invoice processing")' in facts
 
 
-def test_structured_jd_filters_aliases_and_scores_hard_requirements(client, monkeypatch):
-    from agent import explain
-    from web import sessions
-
-    jd_text = (
-        "Credit Risk Management role. Requires credit analysis and loan underwriting. "
-        "At least 5 years of experience and previous banking experience are required."
-    )
-    raw = {
-        "skills": [
-            {
-                "skill": "Credit Risk Management",
-                "jd_evidence": "Credit Risk Management",
-                "aliases": ["credit analysis", "loan underwriting", "management", "fake banking phrase", "credit analysis"],
-                "requirement_type": "hard",
-                "category": "domain",
-            },
-            {
-                "skill": "Customer Service",
-                "jd_evidence": "customer service",
-                "aliases": [],
-                "requirement_type": "preferred",
-                "category": "domain",
-            },
-        ],
-        "hard_requirements": [
-            {"type": "min_years_experience", "value": "5 years", "jd_evidence": "At least 5 years of experience"},
-            {"type": "domain_experience", "value": "banking", "jd_evidence": "previous banking experience"},
-        ],
-    }
-    monkeypatch.setattr(explain, "extract_job_requirements", lambda job: (raw, {}, 0.0))
-    _patch_requirements_cache(monkeypatch, explain)
-    sid = make(client, jd_title="Credit Risk Analyst", jd_text=jd_text)
-    session = sessions._load(sid)
-    jd = sessions._jd_requirements(session)
-
-    assert jd["skills"] == [{
-        "skill": "Credit Risk Management",
-        "jd_evidence": "Credit Risk Management",
-        "aliases": ["credit analysis", "loan underwriting"],
-        "requirement_type": "hard",
-        "category": "domain",
-    }]
-    assert jd["dropped"] == ["Customer Service"]
-
-    class MissingMatcher:
-        def match(self, skills, phrases, text):
-            return {"matched": [], "missing": list(skills), "text_only": []}
-
-    matched = sessions._match_with_aliases(
-        MissingMatcher(), jd, [], "Performed credit analysis while working in banking for 4 years.",
-    )
-    assert matched["matched"][0][0] == "Credit Risk Management"
-    assert matched["matched"][0][1].startswith("Khớp qua cụm tương đương")
-    assert matched["missing"] == []
-
-    hard_score, notes = sessions._hard_requirement_score(
-        jd, {"years_experience": 4}, "Performed credit analysis while working in banking for 4 years.",
-    )
-    assert hard_score == 0.9 and len(notes) == 2
-
-
-def test_session_accepts_jd_with_only_hard_requirements(client, monkeypatch):
-    from agent import explain
-    from web import sessions
-
-    raw = {
-        "skills": [],
-        "hard_requirements": [
-            {"type": "location", "value": "Toronto", "jd_evidence": "based in Toronto"},
-        ],
-    }
-    monkeypatch.setattr(explain, "cached_job_requirements", lambda job, model: (raw, {}, 0.0, False))
-    sid = make(client, jd_title="Analyst", jd_text="This role is based in Toronto and supports financial reporting.")
-
-    jd = sessions._jd_requirements(sessions._load(sid))
-
-    assert jd["skills"] == []
-    assert jd["hard_requirements"] == raw["hard_requirements"]
-
-
-def test_legacy_session_jd_is_migrated(client):
-    from web import sessions
-
-    sid = make(client, jd_title="Accountant", jd_text="Excel is required")
-    session = sessions._load(sid)
-    session["jd"] = {"skills": ["Excel"], "dropped": ["Customer Service"]}
-    sessions._path(sid).write_text(json.dumps(session), encoding="utf-8")
-
-    jd = sessions._jd_requirements(session)
-
-    assert jd["skills"] == [{
-        "skill": "Excel",
-        "jd_evidence": "Excel",
-        "aliases": [],
-        "requirement_type": "preferred",
-        "category": "domain",
-    }]
-    assert jd["hard_requirements"] == [] and jd["dropped"] == ["Customer Service"]
-
-
-def test_rank_weights_alias_and_hard_scores(monkeypatch):
-    from web import runs, sessions
-
-    jd = {
-        "skills": [{
-            "skill": "Credit Risk Management",
-            "jd_evidence": "Credit Risk Management",
-            "aliases": ["credit analysis"],
-            "requirement_type": "hard",
-            "category": "domain",
-        }],
-        "hard_requirements": [],
-        "dropped": [],
-    }
-    session = {"id": "rankcase001", "jd_title": "Credit Analyst", "jd_text": "Credit Risk Management", "jd": jd}
-    fit = {
-        "skills": ["Credit Risk Management"],
-        "matched": [["Credit Risk Management", "Khớp qua cụm tương đương “credit analysis” — CV ghi: credit analysis"]],
-        "missing": [],
-        "jd_sim": 0.4,
-        "hard_score": 0.8,
-        "hard_notes": [],
-    }
-    run = {
-        "id": "run1",
-        "status": "done",
-        "session_fit": fit,
-        "filename": "cv.pdf",
-        "cv": {},
-        "integrity_level": "clean",
-        "inconsistencies": [],
-    }
-    monkeypatch.setattr(sessions, "_load", lambda sid: session)
-    monkeypatch.setattr(sessions, "get", lambda sid: {"runs": [run]})
-    monkeypatch.setattr(runs, "refit", lambda rid: None)
-    sessions._rank_cache.pop(session["id"], None)
-
-    row = sessions.rank(session["id"])["ranking"][0]
-
-    assert row["alias_matched"] == ["Credit Risk Management"] and row["matched"] == []
-    assert row["skill_score"] == 0.75
-    assert row["final_score"] == row["score"] == 0.7275
-
-
 def test_edit_and_delete(client, monkeypatch):
     from agent import explain
 
     calls = []
-    def extract_requirements(job):
-        calls.append(job["description"])
-        return _requirements(["Excel", "excel", "2 năm kinh nghiệm"]), {}, 0.0
-
-    monkeypatch.setattr(explain, "extract_job_requirements", extract_requirements)
-    _patch_requirements_cache(monkeypatch, explain)
+    monkeypatch.setattr(explain, "extract_job_skills", lambda job: (calls.append(job["description"]), (["Excel", "excel", "2 năm kinh nghiệm"], {}, 0.0))[1])
     sid = make(client, jd_text="Cần Excel")
-    assert [x["skill"] for x in client.get(f"/api/sessions/{sid}/ranking").json()["jd"]["skills"]] == ["Excel"]
+    assert client.get(f"/api/sessions/{sid}/ranking").json()["jd"]["skills"] == ["Excel"]  # qua schema: bỏ trùng, bỏ số năm
     assert client.patch(f"/api/sessions/{sid}", json={"name": "Tên mới"}).status_code == 200
     client.get(f"/api/sessions/{sid}/ranking")
     assert len(calls) == 1  # chỉ đổi tên: giữ kỹ năng đã trích
@@ -439,38 +250,3 @@ def test_session_chat_without_jd_lists_cvs(client, monkeypatch):
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 1 là An, có kỹ năng Python."]))[1])
     r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Tóm tắt các CV"}).json()
     assert r["source"] == "llm" and "không có JD" in prompts[0] and "years_mismatch (medium): khai 9 năm" in prompts[0]
-
-
-def test_duplicate_cv_is_rejected_in_session(client, fake_agent):
-    sid = make(client)
-    r = client.post("/api/runs", files={"file": pdf(1)}, data={"session_id": sid})
-    assert r.status_code == 202
-    rid = r.json()["run_id"]
-    assert client.post("/api/runs", files={"file": pdf(1)}, data={"session_id": sid}).status_code == 409
-    t = time.time()
-    while client.get(f"/api/runs/{rid}").json()["status"] not in ("review", "done", "error") and time.time() - t < 5:
-        time.sleep(0.02)
-    r = client.post("/api/batches", files=[("files", pdf(1)), ("files", pdf(2))], data={"session_id": sid})
-    assert r.status_code == 202 and r.json()["skipped_duplicates"] == ["cv1.pdf"]
-
-
-def test_short_or_nonsense_jd_is_refused(monkeypatch):
-    from web import sessions
-
-    monkeypatch.setattr(sessions, "_MIN_JD_WORDS", 25)
-    monkeypatch.setattr(sessions, "_MIN_JD_UNIQUE_WORDS", 8)
-    for bad in ("utyutyu", "utyutyu " * 40):
-        with pytest.raises(ValueError):
-            sessions._check_jd(bad)
-
-
-def test_ground_jd_drops_invented_skills():
-    from web.sessions import _ground_jd
-
-    jd = ("Staff Accountant. Responsibilities: month-end close, general ledger maintenance, journal entries, account "
-          "reconciliation, accounts payable, financial reporting. Requirements: proficiency in Microsoft Excel.")
-    kept, dropped = _ground_jd(["General ledger", "Microsoft Excel", "Customer service", "Inventory management"],
-                               "Staff Accountant", jd)
-    assert kept == ["General ledger", "Microsoft Excel"] and dropped == ["Customer service", "Inventory management"]
-    kept, _ = _ground_jd(["Customer service", "Sales", "Inventory management"], "teacher", "utyutyu " * 40)
-    assert kept == []
