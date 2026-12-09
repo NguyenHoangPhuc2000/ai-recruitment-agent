@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 import re
 import threading
@@ -10,40 +11,6 @@ from web import runs
 
 _lock = threading.Lock()
 _rank_cache: Dict[str, Any] = {}  # sid -> (các lượt đã xong, kết quả rank())
-_jd_vec: Dict[tuple, Any] = {}  # (sid, hash JD) -> vector bge-m3 của JD: encode một lần cho mỗi JD, không phải mỗi CV
-_SIM_CHARS = 2000  # như truy vấn tìm job (2.000 ký tự đầu của CV); bge-m3 tự cắt ở 1.024 token
-
-
-def sim_text(title: str, text: str) -> str:
-    """Đoạn văn đem encode để so CV với JD (dùng chung với agent/Eval/eval_session_ranking.py)."""
-    return f"{title}\n{text}".strip()[:_SIM_CHARS]
-
-
-def _similarity(s: Dict[str, Any], cv_text: str) -> Optional[float]:
-    """Cosine bge-m3 giữa toàn văn CV và JD của phiên: tiêu chí PHỤ khi hai CV bằng điểm kỹ năng (rank()). Không có text CV
-    hoặc encode lỗi -> None (xếp hạng vẫn chạy, chỉ không phá được hoà)."""
-    if not (cv_text or "").strip():
-        return None
-    try:
-        import numpy as np
-
-        from agent.explain import _ensure_paths
-
-        _ensure_paths()
-        from embedding import encode_documents
-
-        key = (s["id"], hash((s["jd_title"], s["jd_text"])))
-        with _lock:
-            jd = _jd_vec.get(key)
-        if jd is None:
-            jd = np.asarray(encode_documents([sim_text(s["jd_title"], s["jd_text"])])[0], dtype=np.float32)
-            with _lock:
-                _jd_vec[key] = jd
-        cv = np.asarray(encode_documents([sim_text("", cv_text)])[0], dtype=np.float32)
-        return float(np.dot(jd, cv))  # encode_documents đã chuẩn hoá -> tích vô hướng = cosine
-    except Exception as e:
-        print(f"[sessions] không tính được độ giống CV-JD ({type(e).__name__}: {e})")
-        return None
 
 
 def _path(sid: str):
@@ -164,11 +131,7 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
 
     skills, ph = _jd_skills(s), cv_phrases(cv)
     m = _match(SkillMatcher(), skills, ph, text or "\n".join(ph))
-    fit = {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
-    sim = _similarity(s, text)
-    if sim is not None:
-        fit["sim"] = round(sim, 4)
-    return fit
+    return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
 
 
 def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
@@ -213,11 +176,8 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         matched = [x[0] for x in m["matched"] if not str(x[1]).startswith("≈")]
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
                      "score": (len(matched) + 0.5 * len(similar)) / n if n else None, "matched": matched, "similar": similar,
-                     "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed",
-                     "sim": m.get("sim") if full else None})
-    # điểm kỹ năng quyết định thứ hạng; CV bằng điểm xếp theo độ giống toàn văn CV-JD (không có -> cuối nhóm hoà). Số hạng
-    # hiển thị vẫn chỉ theo điểm (sessions.js), nên các CV hoà vẫn cùng hạng nhưng thứ tự trong nhóm có ý nghĩa.
-    rows.sort(key=lambda x: (-(x["score"] or 0), -(x["sim"] if x["sim"] is not None else -1.0)))
+                     "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
+    rows.sort(key=lambda x: -(x["score"] or 0))
     out = {"jd": s["jd"], "ranking": rows}
     _rank_cache[sid] = (key, out)
     return out
@@ -245,3 +205,14 @@ def chat_stream(sid: str, question: str, history: list):
             yield from answer_session_stream(jd, rows, question, history)
 
     return events()
+
+def known_hashes(sid: str) -> set[str]:
+    """Tập mã SHA-256 của các CV đã có trong phiên."""
+    s =_load(sid)
+    if s is None:
+        return set()
+    return {
+        r["sha256"]
+        for rid in s.get("runs", [])
+        if (r := runs.get(rid)) and r.get("sha256")
+    }
