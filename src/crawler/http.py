@@ -1,13 +1,4 @@
-"""
-http.py
---------
-HTTP "lịch sự" cho crawler: tôn trọng robots.txt (kể cả Crawl-delay), giãn cách tối thiểu giữa 2 request tới cùng
-host, thử lại khi lỗi mạng / 5xx, và DỪNG nguồn khi bị chặn (403 / 429 / trang challenge chống bot). Không giả lập
-trình duyệt, không vượt captcha / Cloudflare: trang nào chặn bot thì bỏ trang đó.
-"""
-
 from __future__ import annotations
-
 import time
 import urllib.robotparser
 from typing import Dict, Optional

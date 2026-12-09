@@ -1,21 +1,3 @@
-"""
-rerank.py
-----------
-Rerank đa yếu tố cho Agent CV -> Job (cấu hình R2_multifactor / R3_agent trong agent/Eval/eval_rerank.py):
-
-    điểm = 1 · z(thứ hạng hybrid) + 2 · z(độ phủ kỹ năng) + 0 · z(khớp cấp độ)
-
-  - thứ hạng hybrid: vị trí trong danh sách search (n .. 1), giống eval_rerank.cv_matrix
-  - độ phủ kỹ năng : số yêu cầu của job mà CV đáp ứng / tổng (agent/explain.py: LLM lõi trích, bge-m3 so khớp)
-  - khớp cấp độ    : số năm KN của CV so với Internship / Entry / Associate / Mid-Senior / Director / Executive;
-                     vẫn tính và lưu (rerank_exp) nhưng trọng số 0
-  z = chuẩn hoá z-score trong danh sách ứng viên của MỘT CV. Trọng số chọn leave-one-CV-out (20/20 fold cùng chọn).
-  Không dùng cross-encoder: CE một mình không giúp (V2_ce nDCG@5 0,598 < hybrid 0,619) và tốn VRAM / thời gian.
-
-Ablation (20 CV, 1028 nhãn fit, top-10 -> top-5, labeling_cv2job/ablation/ablation.md): P@5 0,92, nDCG@5 0,679
-(cấu hình cũ CE 0,5 + kỹ năng 1 + cấp độ 0,5: 0,90 / 0,657).
-"""
-
 from __future__ import annotations
 
 from typing import Dict, Optional

@@ -1,21 +1,4 @@
-"""
-real_config.py
-----------------
-Cấu hình riêng cho chế độ chạy baseline trên DATA THẬT:
-  - 100 CV thật (PDF) từ src/db/data/data/<NGÀNH>/<id>.pdf
-  - JD thật từ bảng job_postings trong Postgres (đã có embedding BGE-M3 sẵn,
-    nhưng baseline ở đây tự encode lại từ description để 2 baseline được so
-    sánh công bằng như nhau — xem ghi chú trong real_data_loader.py).
-
-QUAN TRỌNG — vì sao tách file config riêng thay vì sửa config.py:
-- config.py gốc phục vụ chế độ dataset HuggingFace/synthetic (có cột label
-  0/1/2 sẵn). Chế độ data thật có bài toán khác hẳn (retrieval không giám sát,
-  relevance suy ra từ keyword ngành nghề) nên tách riêng để không phá vỡ
-  đường chạy cũ (--synthetic / --csv / --hf-dataset vẫn hoạt động y nguyên).
-"""
-
 from __future__ import annotations
-
 import os
 import sys
 from pathlib import Path

@@ -1,17 +1,3 @@
-"""
-chat.py
---------
-Chatbox cho HR hỏi về MỘT lượt chạy đã xong (CV đọc được, việc hợp nhất và bằng chứng, cờ bất thường), hoặc về cả MỘT PHIÊN
-tuyển dụng (nhiều CV xếp theo JD của phiên: answer_session_stream).
-Không RAG mới: toàn bộ dữ kiện của lượt (vài trăm token) đưa thẳng vào prompt cùng vài lượt hỏi đáp gần nhất,
-LLM lõi chỉ được trả lời từ dữ kiện đó. Nội dung do ứng viên viết (tên, kỹ năng, tên việc) bọc <cv_data> như các node khác.
-
-Giới hạn: câu trả lời tự do của LLM chỉ qua usable() (khác giải thích từng job có check()); với model 3B có thể trả lời
-lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt này, kiểm lại ở bảng kết quả". Cấp phiên: các câu hay hỏi (hợp nhất,
-cần xem lại, so sánh hai CV, ai có / chưa thấy một kỹ năng JD) trả thẳng bằng code (direct_session), không qua LLM; câu tự do
-qua session_fix() (kiểm từng vế câu với dữ kiện của CV được nhắc).
-"""
-
 from __future__ import annotations
 
 import os

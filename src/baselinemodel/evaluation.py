@@ -1,19 +1,6 @@
-"""
-evaluation.py
----------------
-Tính các metric Retrieval & Ranking chuẩn (Slide 9 - Tier 1):
-  Precision@K, Recall@K, Hit Rate@K, nDCG@K
-
-Input của evaluate_single_query(): 1 list `ranked_relevance` - relevance đã
-được baseline sắp xếp theo điểm số giảm dần (xem
-baseline1_lexical.LexicalBaseline.rank_group / baseline2_semantic.SemanticBaseline.rank_group).
-"""
-
 from __future__ import annotations
-
 import math
 from typing import Dict, List
-
 import config
 
 

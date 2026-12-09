@@ -1,20 +1,4 @@
-"""
-explain.py
------------
-Giải thích gợi ý việc làm (CV -> Job) theo kiểu "LLM trích, code suy luận":
-
-  1. extract_job_skills : extractor legacy; requirements V3 có cấu trúc được bật riêng bằng CV2JOB_REQUIREMENTS_V3=1.
-  2. SkillMatcher        : so từng kỹ năng job với CV — khớp nếu (a) có nguyên văn trong CV, hoặc
-                           (b) cosine bge-m3 với một kỹ năng trong CV >= threshold. Còn lại = thiếu.
-                           "Khớp" và "thiếu" do code tính nên không thể mâu thuẫn nhau.
-  3. verbalize           : (tuỳ chọn) LLM viết 1 câu tiếng Việt CHỈ từ các dữ kiện đã kiểm ở bước 1-2.
-
-Lý do thiết kế: chạy thật cho thấy qwen2.5:3b khi tự so CV với JD đã gọi kỹ năng ứng viên có là "thiếu".
-So sánh các cách ở agent/Eval/eval_explain.py.
-"""
-
 from __future__ import annotations
-
 import json
 import os
 import re

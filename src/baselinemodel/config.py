@@ -1,12 +1,3 @@
-"""
-config.py
----------
-Cấu hình dùng chung cho toàn bộ pipeline đánh giá 2 baseline
-(Lexical: TF-IDF/BM25  |  Semantic: SBERT / BGE-M3).
-
-Chỉnh các giá trị bên dưới cho phù hợp với dataset và tài nguyên máy của bạn.
-"""
-
 from pathlib import Path
 
 # ---------------------------------------------------------------------------

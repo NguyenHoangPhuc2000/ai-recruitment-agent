@@ -1,31 +1,4 @@
-"""
-make_label_sheet.py
---------------------
-Tạo bộ nhãn "fit" thật (0/1/2) bằng POOLING MÙ cho khoảng 30 JD.
-
-Quy trình
-  1. Chọn N JD (mặc định 30) từ nửa TEST của vector_db_tuning.py (cùng seed / cùng split),
-     chia đều theo ngành (round-robin) để không bị IT áp đảo.
-  2. Với mỗi JD chạy các cấu hình: dense, hybrid_new (min-max 0,95/0,05), hybrid_old (1/(1+d)),
-     bm25 và (tùy chọn) rerank. Lấy top-K (mặc định 10) mỗi cấu hình, gộp thành MỘT pool.
-  3. Xáo thứ tự JD và CV trong pool, KHÔNG hiển thị tên cấu hình, thứ hạng, điểm số hay ngành của CV
-     (ngành sẽ làm lộ weak label) -> người gán nhãn không thiên về cấu hình nào.
-  4. Xuất:
-        results/labeling/labeling.html   giao diện gán nhãn (mở bằng trình duyệt, tự lưu, xuất/nhập CSV)
-        results/labeling/label_pool.json bản đồ bí mật: JD, pool, thứ hạng từng cấu hình (cho eval_fit_labels.py)
-
-Thang điểm: 0 = không phù hợp | 1 = phù hợp một phần (đáng phỏng vấn nếu thiếu người) | 2 = phù hợp tốt.
-
-CHẠY (từ src/embeddings/)
-  python Eval/make_label_sheet.py --model bge-m3 --jd-source pg
-  python Eval/make_label_sheet.py --model bge-m3 --jd-source pg --reranker BAAI/bge-reranker-v2-m3
-  python Eval/make_label_sheet.py --n-jds 30 --pool-k 10 --jd-source csv --jd-csv jds.csv
-
-Lưu ý: dùng cùng --seed / --max-jds-per-category / --jd-source với vector_db_tuning.py để split TEST khớp.
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import random

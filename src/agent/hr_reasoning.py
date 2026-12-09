@@ -1,17 +1,3 @@
-"""
-hr_reasoning.py
-----------------
-Nhiệm vụ "suy luận HR" của LLM lõi (đề FA26AI45: fine-tune LLM cho HR reasoning), dùng CHUNG cho dựng dữ liệu SFT
-(finetune/build_hr_sft_data.py) và lúc agent chạy -> prompt khi train và khi suy luận giống hệt nhau.
-
-  explain : dữ kiện 1 cặp CV–job (đã kiểm bằng code: kỹ năng khớp + bằng chứng, còn thiếu, cấp độ) -> 2–3 câu tiếng Việt.
-  career  : kỹ năng nên học (bao nhiêu việc cần) + hướng nghề cấp tiếp theo (đã có / cần bổ sung) -> 3–4 câu tư vấn.
-
-Nguyên tắc như explain.py: CODE quyết định nội dung (kỹ năng nào khớp / thiếu / nên học), LLM chỉ DIỄN ĐẠT.
-grounding_violations() bắt câu nhắc kỹ năng ngoài dữ kiện (so với từ vựng kỹ năng) -> dùng để lọc dữ liệu train,
-chấm độ trung thực, và để agent bỏ câu của LLM khi vi phạm (dùng câu mẫu thay).
-"""
-
 from __future__ import annotations
 
 import json

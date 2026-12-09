@@ -1,19 +1,3 @@
-"""
-feedback.py
-------------
-Vòng phản hồi từ người dùng: so hồ sơ máy đọc (cv_parser) với bản người dùng sửa ở review_profile -> nhãn đo độ
-chính xác của bộ đọc CV trên CV THẬT, và (khi người dùng đồng ý) mẫu SFT cho lần fine-tune sau
-(finetune/export_feedback_sft.py). In số đo: python -m agent.feedback
-
-Chống nhãn bẩn: người dùng có thể thêm kỹ năng mình không có để được gợi ý tốt hơn. Vì vậy mỗi thay đổi kỹ năng được
-đối chiếu với TEXT CV:
-  added_in_text      thêm, có trong CV         -> máy bỏ sót (lỗi recall của parser)       — dùng làm nhãn
-  added_not_in_text  thêm, không có trong CV   -> lời khai của người dùng (không phải lỗi parser) — KHÔNG làm nhãn
-  removed_not_in_text xoá, không có trong CV   -> máy bịa (lỗi precision)                   — dùng làm nhãn
-  removed_in_text    xoá, có trong CV          -> người dùng không muốn nêu (không chắc là lỗi) — không làm nhãn
-Riêng tư: chỉ lưu text CV khi người dùng tích "cho phép dùng CV để cải thiện mô hình"; không thì chỉ lưu thống kê.
-"""
-
 from __future__ import annotations
 
 import re

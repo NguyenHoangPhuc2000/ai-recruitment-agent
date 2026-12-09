@@ -1,20 +1,4 @@
-"""
-run.py — crawl job từ các trang tuyển dụng Việt Nam (crawler/sources.py) và nạp vào Vector DB (job_postings).
-
-CHẠY (từ src/):
-  python -m crawler.run itviec vietnamworks --limit 20              # chỉ crawl -> data/crawl/<nguồn>.jsonl
-  python -m crawler.run itviec vietnamworks --limit 20 --ingest     # crawl + nhúng bge-m3 + ghi Postgres
-  python -m crawler.run --ingest-only                               # nạp lại các file jsonl đã crawl
-  powershell -ExecutionPolicy Bypass -File crawler/crawl_batches.ps1  # chạy theo lô tới 07:30 (xem file)
-
-Mỗi request cách nhau >= 3 s / host (crawler.http), 20 job/nguồn ~ 1–2 phút. Job đã crawl (jsonl) hoặc đã có trong
-DB thì bỏ qua. Nạp DB: cùng cách với ingestion.py (nhúng mô tả + địa điểm/lương, không kèm tiêu đề; fts_tokens do
-trigger tạo) rồi upsert vào Qdrant (qdrant_jobs.sync_jobs) và trích sẵn kỹ năng (--no-skills để bỏ). Tin đăng lại
-(trùng mô tả / tiêu đề + công ty với job đã có) bị bỏ, không ghi DB; thêm cột source, url, location, salary, date_posted, source_skills, crawled_at nếu chưa có.
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import os

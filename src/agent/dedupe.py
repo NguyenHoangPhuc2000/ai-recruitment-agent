@@ -1,17 +1,3 @@
-"""
-dedupe.py
-----------
-Gộp tin tuyển dụng trùng trong danh sách ứng viên của Agent CV -> Job.
-
-job_postings có nhiều tin gần như là một (đo 2026-10-13 trên 94.440 job): 13.935 job (14,8%) có mô tả giống hệt một
-job khác, 21.427 job trùng tiêu đề + công ty (chuỗi cửa hàng đăng mỗi chi nhánh 1 tin, vd J. Galt "Sales Manager"
-475 tin). Đó là tin thật nên KHÔNG xoá khỏi DB; chỉ gộp khi gợi ý để top-K không lặp và không phải trích kỹ năng
-(LLM) lại cho từng bản sao. Trên bộ eval 20 CV, 7 CV có job trùng ngay trong top-10.
-
-Hai tin cùng nhóm nếu: mô tả giống hệt sau khi bỏ khác biệt khoảng trắng / hoa-thường, HOẶC cùng tiêu đề gốc
-(bỏ phần chi nhánh sau " - ", "(", ",") và cùng công ty.
-"""
-
 from __future__ import annotations
 
 import hashlib

@@ -1,16 +1,4 @@
-"""
-data_loader.py
----------------
-Load dataset gốc (resume_text, job_description_text, label) và dựng lại thành
-bài toán Retrieval: mỗi CV (query) được ghép với 1 pool candidate JD gồm:
-  - JD "đúng" (ghép cùng dòng trong dataset gốc)  -> relevance = label gốc (0/1/2)
-  - N JD "nhiễu" (negative) lấy random từ các dòng khác -> relevance = 0
-
-Dùng chung cho baseline1_lexical.py, baseline2_semantic.py, run_compare.py.
-"""
-
 from __future__ import annotations
-
 import random
 from dataclasses import dataclass
 from pathlib import Path

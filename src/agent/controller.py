@@ -1,20 +1,3 @@
-"""
-controller.py
---------------
-Bộ điều khiển của Agent CV -> Job: các nhánh điều kiện + vòng tự sửa (LangGraph conditional edges, interrupt).
-Quyết định bằng LUẬT trên dữ kiện đo được, không để LLM chọn bước (Qwen 3B tự gọi công cụ không ổn định; agent chỉ
-dùng 1 LLM lõi cho các bước trích xuất). Mỗi quyết định ghi vào state["agent_decisions"] -> admin đếm được.
-
-Điểm quyết định (đều dựa trên lỗi đã gặp khi chạy thật):
-  sau parse_cv      : LLM lỗi (rơi về rule-based, Ollama 500 khi thiếu RAM) hoặc thiếu cả chức danh lẫn kỹ năng
-                      -> reparse_cv (tối đa 1 lần; PDF ít chữ -> ép OCR).
-  review_profile    : web bật human_review -> interrupt chờ người dùng sửa hồ sơ (LangGraph checkpointer).
-  sau retrieve_jobs : lỗi DB (statement_timeout khi cache lạnh) -> thử lại 1 lần;
-                      0 job hoặc cosine top-1 < WEAK_SIM -> đổi sang truy vấn hồ sơ (chức danh + kỹ năng + học vấn).
-                      WEAK_SIM = 0,60: 24 CV bình thường top-1 >= 0,656, CV gần như rỗng 0,52–0,55 (đo 2026-10-13).
-  verify_explanations: bỏ mục "còn thiếu" không có từ nào trong JD (chống LLM bịa), trích lại job mà LLM lỗi.
-"""
-
 from __future__ import annotations
 
 import time

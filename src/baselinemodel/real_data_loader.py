@@ -1,31 +1,4 @@
-"""
-real_data_loader.py
-----------------------
-Dựng RetrievalGroup từ DATA THẬT (thay cho data_loader.py vốn cần dataset
-dạng (resume_text, job_description_text, label) có sẵn cặp và nhãn).
-
-Bài toán ở đây KHÁC bài toán dataset HuggingFace gốc:
-  - 100 CV thật (PDF) không được ghép cặp sẵn với JD nào, không có nhãn fit.
-  - JD thật lấy từ Postgres (bảng job_postings) — không có cột category.
-  - => Coi là retrieval KHÔNG GIÁM SÁT: mỗi CV là 1 query, pool candidate là
-    JD lấy mẫu từ Postgres, relevance nhị phân suy ra bằng cách khớp keyword
-    ngành nghề (tên thư mục CV) với title của JD ("weak/proxy label").
-
-GIỚI HẠN CẦN GHI RÕ TRONG BÁO CÁO (đã thống nhất với người dùng):
-  "Relevance là proxy theo category (suy từ keyword trong title JD, không
-   phải nhãn fit thật). Chỉ dùng để so sánh TƯƠNG ĐỐI giữa Baseline 1 và
-   Baseline 2 trên cùng 1 pool JD — không phản ánh chất lượng match tuyệt
-   đối, và không nên dùng để báo cáo 'hệ thống đạt Precision@5 = X%' như một
-   con số tuyệt đối đáng tin."
-
-Cách dùng:
-    from real_data_loader import build_real_retrieval_groups
-
-    groups = build_real_retrieval_groups()
-"""
-
 from __future__ import annotations
-
 import os
 import random
 import sys

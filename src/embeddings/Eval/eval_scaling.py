@@ -1,21 +1,4 @@
-"""
-eval_scaling.py
-----------------
-#14 Tìm kiếm theo QUY MÔ dữ liệu: thời gian tìm top-10 (hybrid dense + sparse như agent, và riêng dense) khi kho Qdrant có
-1k / 10k / 50k tin tuyển dụng, so với collection thật "jobs" (toàn bộ). Kho Qdrant của hệ thống chứa TIN TUYỂN DỤNG
-(agent tìm việc cho CV), không chứa CV, nên "quy mô" ở đây là số tin.
-
-Cách làm: chép N point đầu (vector dense + sparse + payload, không nhúng lại) từ "jobs" sang collection tạm scale_<N> cùng
-cấu hình (ensure_collection), chờ Qdrant lập chỉ mục, đo, rồi XOÁ collection tạm. Câu truy vấn = vector của 20 tin nằm ngoài
-50k tin đã chép (không cần nạp bge-m3; thời gian nhúng câu hỏi không phụ thuộc quy mô kho nên không đo ở đây).
-
-CHẠY (từ src/, cần Qdrant):  python -m embeddings.Eval.eval_scaling
-ĐẦU RA: src/embeddings/Eval/results/scaling/{scaling.json, scaling.md}
-shortcut: N point đầu theo thứ tự id, không lấy mẫu ngẫu nhiên; chất lượng (nDCG) không so được giữa các kho khác nhau nên chỉ đo thời gian.
-"""
-
 from __future__ import annotations
-
 import json
 import time
 from pathlib import Path

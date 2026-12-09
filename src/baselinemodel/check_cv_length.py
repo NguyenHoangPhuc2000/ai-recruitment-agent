@@ -1,16 +1,3 @@
-"""
-check_cv_length.py
---------------------
-Kiem tra do dai thuc te (so ky tu + so token uoc luong qua tokenizer cua
-BGE-M3) cua cac CV that, so sanh voi SEMANTIC_MAX_SEQ_LENGTH dang dung
-(real_config.py). Neu nhieu CV bi vuot qua max_seq_length, nghia la BGE-M3
-dang CAT (truncate) mat phan cuoi CV khi encode -> anh huong chat luong
-Semantic baseline.
-
-Cach dung:
-    python check_cv_length.py --cv-sample-size 100
-"""
-
 from __future__ import annotations
 
 import argparse

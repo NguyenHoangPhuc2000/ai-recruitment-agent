@@ -1,19 +1,4 @@
-"""
-sources.py
------------
-Nguồn job Việt Nam cho crawler. Chỉ dùng trang cho phép crawl (robots.txt) và trả HTML cho bot bình thường:
-
-  itviec        : sitemap twinnings_jobs_desc_{en,vn}.xml -> trang job có JSON-LD schema.org JobPosting.
-  vietnamworks  : API tìm việc công khai (tin mới trước; sitemap bị gỡ 2026-10-13) -> trang job (Next.js); dữ liệu job
-                  nằm trong payload React Server Components (self.__next_f.push) của trang đó -> đọc bằng parse_rsc().
-Đã thử và BỎ (kiểm tra 2026-10-13): TopCV, JobsGO trả Cloudflare challenge (HTTP 403) cho bot -> không vượt;
-CareerViet không có sitemap (404).
-
-Mỗi job chuẩn hoá về cùng dạng với job_postings (+ nguồn, url): xem make_job().
-"""
-
 from __future__ import annotations
-
 import json
 import re
 from datetime import datetime, timezone

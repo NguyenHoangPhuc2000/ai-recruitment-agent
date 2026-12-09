@@ -1,36 +1,7 @@
-"""
-run_compare.py
----------------
-Chạy cả 2 baseline trên cùng một tập dữ liệu và xuất bảng so sánh metric
-(giống format cần trình bày ở Slide 9 - Tier 1: Retrieval & Ranking).
-
-Cách chạy:
-    # Test nhanh với dữ liệu giả lập (không cần mạng/GPU)
-    python run_compare.py --synthetic --n 200
-
-    # Chạy trên dataset thật (cần internet để tải từ HuggingFace, hoặc --csv)
-    python run_compare.py --csv data/resume_job_fit.csv
-    python run_compare.py --hf-dataset cnamuangtoun/resume-job-description-fit
-
-    # Chạy trên DATA THẬT của bạn: 100 CV (PDF, src/db/data/data/<NGÀNH>/) +
-    # JD thật lấy mẫu từ Postgres (bảng job_postings). Relevance ở chế độ này
-    # là WEAK LABEL suy từ keyword ngành nghề khớp với title JD (không phải
-    # nhãn fit thật) — chỉ dùng để so sánh TƯƠNG ĐỐI 2 baseline.
-    # Cần: Postgres đang chạy (Docker), .env đã cấu hình đúng DB_HOST/DB_PORT.
-    python run_compare.py --real-data
-    python run_compare.py --real-data --cv-sample-size 20 --jd-pool-size 100  # chạy nhanh để test
-
-    # Bỏ qua baseline semantic nếu chưa cài sentence-transformers / chưa có GPU
-    python run_compare.py --synthetic --skip-semantic
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
-
 import pandas as pd
-
 import config
 from data_loader import build_retrieval_groups, load_dataset, make_synthetic_dataset
 from evaluation import aggregate_metrics, evaluate_single_query

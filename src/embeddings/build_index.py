@@ -1,15 +1,3 @@
-"""
-build_index.py
-----------------
-Script DOC LAP, KHONG phu thuoc main.py/argparse - chi lam dung 1 viec:
-goi db.build_ivfflat_index_optimized(). Tach rieng de loai tru hoan
-toan kha nang van de nam o main.py (dong lenh, argparse, import khac)
-thay vi o ban than qua trinh build index.
-
-Chay:
-    python build_index.py
-"""
-
 import sys
 import time
 
