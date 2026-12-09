@@ -1,14 +1,4 @@
-"""
-redis_cache.py
----------------
-Cache Redis cho kết quả tìm job (qdrant_jobs.hybrid_search): cùng CV gửi lại, tìm "vị trí cấp tiếp theo" lặp truy vấn
--> bỏ qua bước nhúng query (~2,5 s CPU) + Qdrant. Bật bằng REDIS_URL (vd redis://localhost:6379/0); TTL REDIS_TTL
-giây (mặc định 600). Không đặt REDIS_URL, chưa cài gói redis hoặc Redis lỗi -> gọi thẳng hàm, không bao giờ làm hỏng
-tìm kiếm. Job thêm / xoá (admin, crawler) -> clear("search") xoá cả namespace để không trả job cũ.
-"""
-
 from __future__ import annotations
-
 import hashlib
 import json
 import os

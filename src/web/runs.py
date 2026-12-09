@@ -1,18 +1,4 @@
-"""
-runs.py
---------
-Chạy Agent CV -> Job cho web app ở thread nền, ghi tiến độ THẬT từng node (LangGraph stream) để giao diện hiển thị
-trong lúc chờ (1–5 phút trên máy 4 GB VRAM). Mỗi lượt xong được lưu logs/web_runs/<id>.json -> xem lại bằng id,
-kể cả sau khi khởi động lại server. Chỉ chạy MỘT lượt mỗi lúc (máy không đủ RAM/VRAM cho 2 lượt song song).
-
-Human-in-the-loop bằng interrupt của LangGraph: graph dừng ở node review_profile (agent/controller.py), lượt chuyển
-status "review" (nhả khoá máy) để người dùng sửa chức danh / số năm / học vấn / kỹ năng; confirm() chạy tiếp
-CÙNG thread bằng Command(resume=hồ sơ đã sửa). Checkpoint ở bộ nhớ (InMemorySaver): khởi động lại server thì tải lại CV.
-Bản máy đọc / bản đã sửa ("review") và các quyết định của agent ("decisions") được lưu cùng kết quả.
-"""
-
 from __future__ import annotations
-
 import hashlib
 import json
 import os

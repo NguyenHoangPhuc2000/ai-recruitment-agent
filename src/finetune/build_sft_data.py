@@ -1,26 +1,4 @@
-"""
-build_sft_data.py
-------------------
-Dựng dữ liệu SFT (định dạng chat messages, dùng cho train_qlora.py) cho 2 việc LLM làm trong Agent CV -> Job:
-
-  cv_parse   : text CV -> JSON {name, email, phone, title, years_experience, education, skills}
-               Nhãn CHÍNH XÁC từ bộ sinh synth_cvs.make_record (không cần LLM). Thêm nhiễu kiểu OCR
-               (dính chữ, sai ký tự, xuống dòng lạ) cho một phần mẫu để model chịu được text từ PP-OCR.
-               Prompt giống hệt parsers/cv_parser.py để model sau fine-tune thay thế trực tiếp.
-  job_skills : mô tả job -> {"required_skills": [...]}
-               Chưng cất từ teacher (mặc định qwen3:4b qua Ollama), CHỈ giữ kỹ năng có từ nội dung xuất hiện
-               trong JD (lọc bịa), bỏ job còn < 3 kỹ năng. Prompt giống agent/explain.py.
-
-Không train ở đây (máy 4 GB VRAM không đủ cho 7B): chạy train_qlora.py trên Colab/Kaggle GPU.
-
-CHẠY (từ src/)
-  python -m finetune.build_sft_data --task cv_parse --n 2000
-  python -m finetune.build_sft_data --task job_skills --jobs agent/Eval/cv2job_jobs.jsonl --teacher qwen3:4b
-ĐẦU RA: data/sft/{task}_{train,val}.jsonl  (ở thư mục gốc repo)
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import random

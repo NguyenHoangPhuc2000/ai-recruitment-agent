@@ -1,21 +1,4 @@
-"""
-sessions.py
-------------
-Phiên tuyển dụng: một vị trí đang tuyển (tên + JD tuỳ chọn) gom các lượt chạy CV (đơn lẻ hoặc lô) nộp cho vị trí đó,
-để HR xem lại lịch sử upload theo từng đợt thay vì một danh sách lượt rời rạc. Lưu logs/web_runs/session_<id>.json
-(cùng thư mục với lượt và lô, nên sống qua khởi động lại server).
-
-rank(): xếp hạng các CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD, cùng SkillMatcher với phần giải thích;
-hai CV bằng điểm thì xếp theo cosine bge-m3 giữa toàn văn CV và JD, lưu trong session_fit["sim"]).
-Ba mức cho mỗi kỹ năng JD: "matched" (thấy chữ trong CV), "similar" (chỉ gần nghĩa với một cụm của CV, nửa điểm), "not_seen".
-Toàn văn CV không được lưu: match_run() so kỹ năng JD với toàn văn ngay khi lượt xong và chỉ lưu kết quả so ("session_fit"
-trong lượt). JD sửa / mới có sau khi lượt xong: rank() so lại với toàn văn còn trong bộ nhớ (runs.refit); server đã khởi động
-lại thì không còn text, lượt đó chỉ so kỹ năng + chức danh + học vấn đã parse;
-số năm kinh nghiệm chỉ hiển thị, không vào điểm; một lượt thuộc nhiều nhất một phiên; xoá phiên không xoá các lượt CV.
-"""
-
 from __future__ import annotations
-
 import json
 import re
 import threading

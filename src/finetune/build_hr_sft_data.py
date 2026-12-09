@@ -1,22 +1,4 @@
-"""
-build_hr_sft_data.py
----------------------
-Dựng dữ kiện cho 2 nhiệm vụ "suy luận HR" của LLM lõi (agent/hr_reasoning.py) để thầy qwen3:4b viết câu trả lời trên
-Colab (colab_multitask_qlora.ipynb). Dữ kiện tính bằng CHÍNH code của agent -> định dạng khớp lúc chạy thật:
-
-  - Job: 1.600 job đã xuất (export_job_skills_jobs.py, đã loại job của bộ eval) + nhãn kỹ năng của thầy
-    (data/sft/job_skills_teacher.jsonl, lọc như notebook: bỏ đuôi, có căn cứ trong JD, >= 3 mục).
-  - CV: hồ sơ CV tổng hợp của cv_parse_train.jsonl (nhãn chính xác) + text CV trong prompt.
-  - Ghép: bge-m3 nhúng "chức danh + kỹ năng" của CV và job; mỗi CV lấy job gần nhất (ca hợp) + 1 job ngẫu nhiên
-    (ca không hợp) -> explain_job() tính khớp / thiếu; top-5 gần nhất -> career.skill_gaps(); vị trí cấp tiếp theo
-    gần nhất trong tập job (career.current_level / next_level) -> đã có / cần bổ sung.
-
-CHẠY (từ src/, cần Postgres để lấy cấp độ + mô tả job):  python -m finetune.build_hr_sft_data
-ĐẦU RA: data/sft/hr_tasks.jsonl  {task, id, prompt, facts}  +  data/sft/hr_vocab.json (từ vựng kỹ năng để kiểm bịa)
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import random

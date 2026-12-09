@@ -1,5 +1,3 @@
-"""Gia co cv_guard: file hong/qua lon khong lam sap lo, mau DOCX hong khong lot, injection bat dung."""
-
 import zipfile
 
 import docx

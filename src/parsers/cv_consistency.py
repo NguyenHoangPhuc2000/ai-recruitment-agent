@@ -1,23 +1,4 @@
-"""
-cv_consistency.py
-------------------
-Phát hiện MÂU THUẪN trong CV (khác cv_guard: cv_guard chống thao túng chữ ẩn / nhồi từ khoá / prompt injection).
-Dựa trên regex ngày của experience.py, chỉ xét khoảng thời gian nằm ngoài mục Education / Training.
-
-Quy tắc (mỗi finding: {"type": "inconsistency", "rule", "severity", "detail"}):
-  future_date          khoảng làm việc bắt đầu sau hôm nay                                  high
-  reversed_range       ngày kết thúc trước ngày bắt đầu                                     medium
-  overlap              hai công việc chồng nhau > 12 tháng (có thể làm song song thật)      low
-  years_mismatch       số năm khai ("5 years of experience") lệch >= 3 năm và > 1,5 lần
-                       so với tổng khoảng thời gian làm việc đã gộp                          medium
-  skill_years_exceeds  "8 years Python" nhưng tổng sự nghiệp (cộng thời gian) ngắn hơn >= 2 năm medium
-
-Chữ OCR: xem tham số `ocr` của check_consistency. Không kết luận gian lận, chỉ gắn cờ để người duyệt xem. Shortcut: chỉ bắt định dạng ngày của experience.py,
-không đọc CV mô tả mốc thời gian bằng chữ ("three years ago").
-"""
-
 from __future__ import annotations
-
 import re
 from datetime import date
 from typing import Any, Dict, List, Optional

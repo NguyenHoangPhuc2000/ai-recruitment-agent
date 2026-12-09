@@ -1,5 +1,3 @@
-"""redis_cache (cache tìm job) và llm_client (Ollama / server kiểu OpenAI như vLLM) — không cần Redis, Ollama hay vLLM."""
-
 import llm_client
 import redis_cache
 

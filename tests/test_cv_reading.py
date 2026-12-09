@@ -1,5 +1,3 @@
-"""Đọc CV bố cục lạ + chữ ẩn: tự sinh file, không cần LLM. OCR được thay bằng giả nên không cần model."""
-
 import docx
 import pytest
 from docx.oxml import parse_xml

@@ -1,17 +1,3 @@
-"""
-ingestion_service.py — service Data Ingestion: crawl job (ITviec, VietnamWorks) -> làm sạch / metadata -> nhúng (qua
-service retrieval) -> ghi Postgres + Qdrant -> trích sẵn kỹ năng (LLM). Không nạp bge-m3 (RETRIEVAL_URL).
-
-  POST /crawl            {limit}  -> việc nền crawl + nạp (web.admin.start_crawl), 409 khi đang có việc cùng loại
-  POST /extract-skills   {limit}  -> trích sẵn kỹ năng job chưa có (web.admin.start_extract_skills)
-  GET  /tasks                     -> tiến độ các việc
-  GET  /health
-
-Trang admin của app (main.py) gọi qua INGESTION_URL. Chạy tay không qua HTTP: python -m crawler.run ... (xem crawler/run.py).
-
-CHẠY (từ src/):  python ingestion_service.py   -> http://localhost:8002
-"""
-
 import os
 import sys
 from pathlib import Path

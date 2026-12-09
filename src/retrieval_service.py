@@ -1,19 +1,3 @@
-"""
-retrieval_service.py — service Retrieval: nơi DUY NHẤT nạp bge-m3 và đọc / ghi Qdrant.
-
-  POST /search       {query, k, filters, collection?}  -> qdrant_jobs.hybrid_search (danh sách job, cache Redis)
-  POST /embed        {texts, query?, batch_size?}      -> {"vectors"}: bge-m3 dense chuẩn hoá; query=true thêm
-                                                         instruction (embedding.encode_query), chỉ 1 text
-  POST /jobs/sync    {job_ids, collection?}            -> upsert job từ Postgres vào Qdrant {"n"}
-  POST /jobs/delete  {job_ids, collection?}            -> xoá job khỏi Qdrant
-  GET  /health
-
-App (main.py) và crawler gọi qua embeddings/retrieval_client.py khi có RETRIEVAL_URL. Service này KHÔNG đặt
-RETRIEVAL_URL (nếu có sẽ tự gọi lại chính nó).
-
-CHẠY (từ src/):  python retrieval_service.py   -> http://localhost:8001
-"""
-
 import os
 import sys
 import threading

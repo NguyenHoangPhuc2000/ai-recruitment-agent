@@ -1,8 +1,3 @@
-"""
-test_data_pipeline.py — các bước của pipeline nạp job (crawler -> làm sạch -> chống trùng -> text nhúng), không cần mạng,
-Postgres hay model. Metadata (lương, số năm, loại việc...) đã có ở test_job_sections.py.
-"""
-
 import pytest
 
 from agent.dedupe import dedupe_jobs

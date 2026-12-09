@@ -1,20 +1,3 @@
-"""
-synth_cvs.py
--------------
-Sinh bộ CV dạng ẢNH có ground truth để đánh giá trích xuất CV bằng OCR / OCR-free.
-
-Resume.csv không có tên/email/sđt (đã ẩn danh) và không có ảnh, nên mỗi CV ở đây gồm:
-  - trường có nhãn (sinh ngẫu nhiên): tên, email, sđt, chức danh, số năm kinh nghiệm, bằng cấp, kỹ năng
-  - phần nội dung thật lấy từ Resume.csv (cùng ngành) làm "nhiễu" thực tế cho phần Experience
-Hai layout: "single" (1 cột) và "sidebar" (2 cột: liên hệ/kỹ năng/học vấn bên trái).
-CV có chỉ số lẻ được làm giống ảnh scan (xoay nhẹ, nhiễu, xám, JPEG).
-Ảnh KHÔNG có text layer -> bắt buộc OCR hoặc mô hình OCR-free.
-
-CHẠY (từ src/)
-  python -m parsers.cv_ocr.synth_cvs --n 60
-ĐẦU RA: src/parsers/Eval/cv_synth/{images/*.png, pdf/*.pdf, labels.jsonl}
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,21 +1,4 @@
-"""
-eval_tracking.py
------------------
-Ghi kết quả eval vào MLflow: mỗi lần chạy 1 script eval = 1 run trong experiment cùng tên script. Metric = mọi số
-trong dict kết quả (lồng nhau -> "a/b/c"; danh sách dòng bảng -> theo cột "name"/"system"/"model" nếu có), param =
-tham số dòng lệnh, artifact = file kết quả (.md / .json / nhãn), tag = git commit.
-
-Mặc định lưu cục bộ ở gốc repo: mlflow.db (SQLite) + mlruns/ (artifact); đổi bằng MLFLOW_TRACKING_URI.
-Xem:  mlflow ui --backend-store-uri sqlite:///mlflow.db     (từ gốc repo) -> http://localhost:5000
-Lỗi MLflow (chưa cài, DB khoá...) chỉ in cảnh báo: eval vẫn ghi file kết quả như cũ.
-
-W&B (tuỳ chọn, ghi SONG SONG với MLflow): đặt WANDB_PROJECT (vd cv2job-eval) -> mỗi lần chạy thêm 1 run W&B cùng
-metric (summary), param (config), artifact. Chưa có tài khoản: WANDB_MODE=offline (lưu wandb/ ở gốc repo, đẩy sau bằng
-`wandb sync wandb/offline-run-*`). Không đặt WANDB_PROJECT -> bỏ qua.
-"""
-
 from __future__ import annotations
-
 import os
 import re
 import subprocess

@@ -1,7 +1,3 @@
-"""
-test_rerank.py — điểm rerank của Agent (agent/rerank.combine) xếp giống eval_rerank.rank_ids, không cần model/DB.
-"""
-
 import numpy as np
 
 from agent.rerank import WEIGHTS, combine, zscore

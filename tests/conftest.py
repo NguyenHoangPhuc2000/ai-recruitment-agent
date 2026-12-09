@@ -1,5 +1,3 @@
-"""Pytest cho API web (src/main.py): không cần Postgres / Ollama / model — phần nặng (agent, DB) được thay bằng giả."""
-
 import sys
 from pathlib import Path
 

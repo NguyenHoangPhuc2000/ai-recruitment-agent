@@ -1,22 +1,4 @@
-"""
-cv_validate.py
----------------
-Nhận diện file nộp nhầm / hỏng trước khi chạy agent. Mã lỗi (code) -> thông báo tiếng Việt cho HR:
-  bad_signature  nội dung không khớp đuôi file (đổi đuôi giả, file hỏng ngay từ đầu)
-  unreadable     mở / đọc file lỗi (DOCX, PDF hỏng, ảnh không giải mã được)
-  no_text        không đọc ra chữ nào (PDF toàn ảnh trống, ảnh trắng, OCR rỗng)
-  not_cv         có chữ nhưng không giống CV (hoá đơn, sách, bài báo...)
-
-`check_signature(ext, data)` rẻ, chạy ngay lúc upload. `check_text(text)` chạy trên text đã đọc (không đọc file lần 2).
-`check_cv_file(path)` = đọc + kiểm hết, dùng cho API /api/validate-cv.
-
-Nhận diện "không phải CV" là heuristic: cần liên hệ (email/sđt), tiêu đề mục CV (ít nhất một mục cốt lõi: kinh nghiệm /
-học vấn / kỹ năng) và khoảng thời gian; đo trên
-Resume.csv + demo_cvs để không từ chối nhầm CV thật (xem Eval/negative_cv.py).
-"""
-
 from __future__ import annotations
-
 import re
 import zipfile
 from io import BytesIO

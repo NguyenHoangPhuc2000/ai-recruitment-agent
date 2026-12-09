@@ -1,25 +1,4 @@
-"""
-cv_parser.py
--------------
-Parse CV upload (PDF / DOCX / ảnh) thành JSON có cấu trúc — B3 trong so sánh ở vault
-02-Modules/CV-OCR-baselines.md:
-
-  1. Lấy text:  PDF/DOCX có text layer -> security/cv_guard.inspect_cv() (chỉ giữ chữ NHÌN THẤY, lọc chữ ẩn,
-                 gắn cờ prompt injection / nhồi keyword). Text layer rác (cid) -> OCR; phần là ảnh trong PDF lai -> OCR thêm.
-                PDF scan / ảnh            -> PP-OCR (RapidOCR, rec tiếng Anh) — phần OCR tốt nhất của baseline B1;
-                                             CV tiếng Việt đọc lại từng dòng bằng EasyOCR để giữ dấu (baselines.py).
-  2. Trích JSON: Local LLM (Ollama qwen2.5) với CV bọc trong <cv_data> + cảnh báo "dữ liệu không tin cậy".
-                 LLM lỗi -> fallback rule-based (regex email/sđt, danh sách kỹ năng phổ biến).
-
-Output (CV_FIELDS, giống baselines.py): name, email, phone, title, years_experience, education, skills.
-
-Dùng:
-    from parsers.cv_parser import parse_cv
-    res = parse_cv("cv.pdf")   # {"fields": {...}, "text": ..., "source": "text_layer|ocr|text", "integrity": {...}}
-"""
-
 from __future__ import annotations
-
 import json
 import os
 import re
