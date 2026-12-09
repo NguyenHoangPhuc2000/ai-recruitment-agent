@@ -1,15 +1,5 @@
-"""
-text_cleaning.py
-==================
-Ham tien xu ly (lam sach) van ban CV truoc khi tokenize.
-Tach rieng ra file nay de de test / thay doi logic lam sach
-ma khong dung cham den phan tokenizer hay thong ke.
-"""
-
 import re
-
 import pandas as pd
-
 # Ky tu rac thuong gap do loi OCR / font bi loi khi export tu PDF/Word.
 # Giu lai: chu (bao gom tieng Viet co dau), so, va cac dau cau can thiet
 # cho ngu nghia CV: . , ; : - – — • ( ) / & % $ # @ + * ' " ! ?

@@ -1,11 +1,3 @@
-"""
-token_stats.py
-================
-Tinh toan chi so token: theo tung dong (RowTokenStats) va tong hop
-toan bo tap du lieu (CorpusStats). Day la phan logic "loi" cua tool,
-tach rieng de de viet unit test doc lap voi I/O (doc CSV, ghi Markdown).
-"""
-
 import sys
 from dataclasses import dataclass, field
 from typing import Optional

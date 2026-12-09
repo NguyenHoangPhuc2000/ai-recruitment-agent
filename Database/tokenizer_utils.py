@@ -1,12 +1,3 @@
-"""
-tokenizer_utils.py
-====================
-Khoi tao tokenizer cua mo hinh embedding BAAI/bge-m3.
-Tach rieng ra file nay vi day la phan phu thuoc mang/HuggingFace Hub,
-de neu can thay doi model sau nay (vi du sang mot bien the bge khac)
-thi chi can sua 1 file duy nhat.
-"""
-
 from config import MODEL_NAME
 
 

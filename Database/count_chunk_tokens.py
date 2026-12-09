@@ -1,31 +1,4 @@
-"""
-count_chunk_tokens.py
-========================
-Dem token THAT (dung tokenizer cua bge-m3) tren tung CHUNK - sau khi da
-chay ca 2 lop phong thu cua pipeline:
-    LOP 1: RecursiveCharacterTextSplitter (separators da dieu chinh)
-    LOP 2: merge_small_chunks() (gop cac chunk mo coi < 50 token)
-
-Ban truoc cua script nay chi dem token SAU LOP 1 (truoc khi merge), nen
-khong phan anh dung so chunk/token se thuc su duoc embed vao Qdrant. Ban
-nay dem token o dung buoc CUOI CUNG truoc khi embed - giong het thu tu
-xu ly trong main() cua build_resume_vectorstore.py - de bao cao phan anh
-chinh xac nhung gi se duoc dua vao vector store.
-
-Tai su dung truc tiep tu build_resume_vectorstore.py:
-    load_dataframe, build_documents, chunk_documents,
-    merge_small_chunks, load_merge_tokenizer
-de dam bao khong bi lech logic giua 2 script.
-
-Cai dat:
-    pip install pandas transformers torch tqdm langchain langchain-text-splitters
-
-Chay:
-    python count_chunk_tokens.py --input Resume.csv --output chunk_token_report.md
-"""
-
 from __future__ import annotations
-
 import argparse
 import logging
 from pathlib import Path
@@ -178,7 +151,7 @@ def build_sizing_note(df: pd.DataFrame) -> str:
 
     if max_tokens > MAX_CONTEXT_TOKENS:
         lines.append(
-            f"- ⚠️ Phat hien chunk co **{int(max_tokens):,} token**, VUOT nguong "
+            f"-  Phat hien chunk co **{int(max_tokens):,} token**, VUOT nguong "
             f"context {MAX_CONTEXT_TOKENS:,} cua bge-m3."
         )
     else:

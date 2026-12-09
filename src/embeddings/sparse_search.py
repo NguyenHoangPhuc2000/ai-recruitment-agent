@@ -1,22 +1,3 @@
-"""
-sparse_search.py
-------------------
-Tìm kiếm theo từ khóa (lexical / sparse retrieval) dùng full-text
-search có sẵn của PostgreSQL (tsvector + ts_rank), đóng vai trò tương
-đương BM25 trong kiến trúc Hybrid Search đã mô tả ở đề cương và ở
-Chương 3 (Literature Review) của báo cáo — không cần thêm service mới
-(Elasticsearch...), tận dụng đúng hạ tầng Postgres đang có.
-
-Cột `fts_tokens` (loại TSVECTOR) được tạo và tự động cập nhật bởi
-trigger `trg_job_postings_fts_tokens` (xem db.py:create_job_postings_table).
-
-QUAN TRỌNG: dùng dictionary 'simple' (không phải 'english') cho cả
-phía index (db.py) lẫn phía query (hàm dưới đây), để nhất quán với
-cách notebook gốc xử lý — 'simple' không áp dụng stemming, phù hợp hơn
-khi JD chứa nhiều mã công nghệ/tên riêng mà 'english' dictionary có
-thể biến dạng không mong muốn.
-"""
-
 import math
 import os
 import re
