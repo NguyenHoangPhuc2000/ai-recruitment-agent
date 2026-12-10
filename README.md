@@ -32,9 +32,11 @@ git checkout feature/thang-vector-db
 Dữ liệu và model không nằm trong git. Tải **`bundle.7z`** (~3,5 GB) từ Google Drive của nhóm, giải nén vào **thư mục
 gốc repo** sao cho có đường dẫn `ai-recruitment-agent/bundle/cv_matching.dump` (không để lồng `bundle/bundle/`).
 
+Link drive nhóm : https://drive.google.com/file/d/1lntITLRBMaPK1BzyxfFGTT9yK13XDVoJ/view?usp=drive_link
+
+
 Nếu chưa có image app dựng sẵn: tải thêm **`wheels.7z`** (~3,2 GB, gói Python để build offline) và giải nén thành
 `docker/wheels/`, hoặc tự tải theo [docker/README.md](docker/README.md#gói-python-cài-offline-dockerwheels).
-
 ## 4. Chạy (một lệnh)
 
 ```bash
