@@ -34,7 +34,7 @@ gốc repo** sao cho có đường dẫn `ai-recruitment-agent/bundle/cv_matchin
 
 Nếu chưa có image app dựng sẵn: tải thêm **`wheels.7z`** (~3,2 GB, gói Python để build offline) và giải nén thành
 `docker/wheels/`, hoặc tự tải theo [docker/README.md](docker/README.md#gói-python-cài-offline-dockerwheels).
-
+Link drive nhóm : https://drive.google.com/file/d/1lntITLRBMaPK1BzyxfFGTT9yK13XDVoJ/view?usp=drive_link
 ## 4. Chạy (một lệnh)
 
 ```bash
