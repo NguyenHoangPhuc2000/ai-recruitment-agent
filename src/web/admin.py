@@ -1,20 +1,4 @@
-"""
-admin.py
----------
-Phần admin của web app (đề FA26AI45: quản lý job, giám sát, cập nhật Vector DB, quản lý model).
-
-  - Giám sát   : tổng hợp logs/web_runs/*.json (thời gian từng bước, lỗi, tỉ lệ người dùng sửa hồ sơ) + DB + Ollama.
-  - Job        : tìm / xem / thêm / xoá job trong job_postings. Job thêm mới được nhúng bge-m3 ngay (cùng cách với
-                 ingestion: nhúng phần mô tả, không kèm tiêu đề); fts_tokens do trigger của DB tự tạo.
-  - Vector DB  : việc nền "nhúng job thiếu vector" và "trích sẵn kỹ năng cho N job" (agent.batch_job_skills).
-                 Mỗi lô nhỏ giữ khoá máy của web (runs._busy) -> lượt của ứng viên chen vào giữa các lô được.
-  - Model      : xem model từng bước; đổi model đọc CV lúc chạy (parsers.cv_parser.CV_PARSER_MODEL).
-
-Bảo vệ bằng biến môi trường ADMIN_TOKEN (header X-Admin-Token). Không đặt ADMIN_TOKEN -> mọi API admin trả 503.
-"""
-
 from __future__ import annotations
-
 import hmac
 import json
 import os

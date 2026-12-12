@@ -1,25 +1,4 @@
-"""
-eval_job_metadata.py
----------------------
-Đo độ đúng metadata job (job_sections.extract_metadata / parse_salary_column) — đúng payload qdrant_jobs.job_points
-nạp vào Qdrant — trên ~100 JD gán tay: employment_type, work_mode, years_required, education, salary.
-
-Mẫu: 60 LinkedIn + 20 itviec + 20 vietnamworks (seed cố định). Nhãn = điều JD THẬT SỰ ghi (không suy đoán): không
-ghi -> để trống. years = số năm tối thiểu; education = bằng tối thiểu được yêu cầu (preferred không tính);
-salary = khoảng lương ghi trong tin (VN: cột lương của trang + mô tả).
-
-  precision = đúng / số job hệ thống trả giá trị;  recall = đúng / số job có nhãn.
-  salary đúng khi cùng currency + period và min/max lệch <= 1% (thiếu một đầu thì đầu đó phải cùng thiếu).
-
-CHẠY (từ src/):
-  python -m embeddings.Eval.eval_job_metadata --sample   # chọn mẫu -> jds.jsonl + labels.csv trống
-  python -m embeddings.Eval.eval_job_metadata            # chấm labels.csv -> metadata_accuracy.md / .json
-  --holdout: 30 JD MỚI (15 LinkedIn + 8 itviec + 7 vietnamworks, không trùng 100 JD trên) gán nhãn TRƯỚC khi sửa luật
-  theo lỗi đo trên 100 JD -> số sau sửa trên holdout không lạc quan. File *_holdout.
-"""
-
 from __future__ import annotations
-
 import argparse
 import csv
 import json

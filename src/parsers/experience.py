@@ -1,20 +1,4 @@
-"""
-experience.py
---------------
-Số năm kinh nghiệm của CV tính bằng CODE thay vì để LLM tự cộng (demo 2026-10-12: CV "Line Cook" ghi rõ
-"2 years of experience" nhưng qwen2.5:3b trả 25 vì cộng lẫn mọi mốc thời gian -> rerank phạt nhầm job Entry level).
-
-Thứ tự ưu tiên:
-  1. "statement": câu nêu thẳng — "with 3 years of experience", "over 10 years of professional experience"
-     (lấy câu xuất hiện SỚM nhất: thường ở phần Summary).
-  2. "date_ranges": cộng các khoảng làm việc "05/2009 to Current", "Jan 2010 - Jun 2011", "2015 - 2018"
-     sau khi GỘP các khoảng chồng nhau; bỏ khoảng nằm trong mục Education / Training / Certifications.
-     "Current/Present/Now" = `as_of` (mặc định hôm nay).
-  3. "llm": không có 1 và 2 thì giữ giá trị LLM trả.
-"""
-
 from __future__ import annotations
-
 import re
 from datetime import date
 from typing import List, Optional, Tuple

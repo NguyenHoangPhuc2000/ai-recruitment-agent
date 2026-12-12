@@ -1,20 +1,4 @@
-"""
-export_feedback_sft.py
------------------------
-Xuất mẫu SFT cv_parse từ phản hồi người dùng (bảng cv_feedback, agent/feedback.py) — CHỈ các lượt người dùng đồng ý
-lưu CV. Nhãn chỉ lấy phần kiểm chứng được bằng text CV:
-  skills    = giữ nguyên + thêm-có-trong-CV (máy bỏ sót) + xoá-nhưng-có-trong-CV (CV có thật, parser đúng);
-              bỏ thêm-không-có-trong-CV (lời khai) và xoá-không-có-trong-CV (máy bịa).
-  title / education : nhận bản người dùng sửa nếu có trong text CV; sửa mà không có trong CV -> bỏ cả mẫu (không chắc).
-  years_experience  : sửa thì chỉ nhận khi CV có "<số> year(s)" khớp; không thì bỏ mẫu.
-Prompt giống hệt parsers/cv_parser.py (như build_sft_data.py) -> trộn được với cv_parse_train.jsonl khi train lại.
-
-CHẠY (từ src/, cần Postgres):  python -m finetune.export_feedback_sft
-ĐẦU RA: data/sft/cv_parse_feedback.jsonl
-"""
-
 from __future__ import annotations
-
 import json
 import re
 from pathlib import Path

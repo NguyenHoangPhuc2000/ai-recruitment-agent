@@ -1,26 +1,4 @@
-"""
-eval_core_llm.py
------------------
-So LLM lõi (model gốc qwen2.5:3b vs cv2job-core = QLoRA 4 nhiệm vụ) trên CHÍNH code agent chạy thật, bộ cặp ngoài
-dữ liệu train: 24 CV thật (Resume.csv, 1/ngành) x top-5 job của eval CV -> Job (fixture của eval_explain.py).
-
-Mỗi model, mỗi cặp (CV, job):
-  1. trích kỹ năng job (explain.extract_job_skills, không cache) -> so khớp với CV (SkillMatcher)
-       grounded   : tỉ lệ kỹ năng trích được có từ nội dung xuất hiện trong JD (đo bịa)
-       contradict : kỹ năng "thiếu" thật ra có trong CV (eval_explain.score)
-  2. giải thích (hr_reasoning.generate "explain") trên dữ kiện của bước 1
-Mỗi CV: tư vấn nghề (hr_reasoning.generate "career") từ skill_gaps của top-5 + cấp hiện tại / tiếp theo.
-  (Không gồm "vị trí cấp tiếp theo" vì cần Postgres -> tư vấn ở đây chỉ dựa trên kỹ năng nên học.)
-Chỉ số giải thích / tư vấn: llm_ok = qua bộ kiểm của agent (đúng JSON, tiếng Việt, không quá dài, không nhắc kỹ năng
-ngoài dữ kiện) -> không phải rơi về câu mẫu; lý do hỏng; số từ; thời gian.
-Khoảng tin cậy 95%: bootstrap theo CV.
-
-CHẠY (từ src/, cần Ollama):  python -m agent.Eval.eval_core_llm [--models qwen2.5:3b cv2job-core] [--limit 5]
-ĐẦU RA: src/agent/Eval/results/core_llm/{rows_<model>.jsonl, core_llm.md, core_llm.json}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import time

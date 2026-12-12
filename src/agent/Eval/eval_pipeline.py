@@ -1,24 +1,3 @@
-"""
-eval_pipeline.py — DEPRECATED, giữ lại chỉ để không vỡ import cũ.
---------------------------------------------------------------------
-Eval 2 baseline (JD Parser + Candidate Retrieval) giờ đã nằm THẲNG
-trong agent/workflow.py và chạy mặc định khi gọi đúng entry point
-production:
-
-    cd src
-    python -m agent.workflow
-    python -m agent.workflow --k 5 --n-samples 30
-
-(dùng --demo nếu chỉ muốn chạy 1 lần demo đơn giản như code cũ, không
-eval). Không cần gọi file này nữa — toàn bộ logic (sample job that,
-app.invoke(), tinh metric, ghi log vao <repo_root>/logs/) da chuyen
-vao workflow.py::run_evaluation() de dam bao chi co MOT noi dinh nghia
-"eval nghia la gi" (goi dung app.invoke() that), tranh 2 ban logic
-lech nhau theo thoi gian.
-
-File nay chi con la wrapper mong, goi lai ham that trong workflow.py.
-"""
-
 from __future__ import annotations
 
 import sys

@@ -1,29 +1,3 @@
-"""
-make_cv2job_label_sheet.py
----------------------------
-Tạo bộ nhãn "fit" thật (0/1/2) cho Agent CV -> Job bằng POOLING MÙ — cùng quy trình với
-embeddings/Eval/make_label_sheet.py (JD -> CV), đổi vai: truy vấn = CV, ứng viên được gán nhãn = JOB.
-
-  1. Dùng 24 CV (1/ngành) đã parse sẵn trong cv2job_cvs.jsonl (cùng bộ với eval CV -> Job / eval_explain).
-  2. Mỗi CV chạy 4 cấu hình truy xuất trên job_postings (Postgres):
-       hybrid_agent   : query của Agent (chức danh + kỹ năng + CV) — weighted hybrid min-max 0,9/0,1
-       hybrid_rawtext : chỉ text CV thô (không có phần parse)       — weighted hybrid
-       dense          : query của Agent — chỉ semantic (pgvector)
-       keyword        : query của Agent — chỉ full-text dạng OR (hybrid với trọng số 0/1).
-                        KHÔNG dùng sparse_search_top_k(): nó dùng plainto_tsquery (AND mọi từ) nên query dài
-                        như một CV không khớp job nào (đã gặp: rỗng với cả 20 CV).
-     Lấy top-`pool_k` (mặc định 5) mỗi cấu hình, gộp thành MỘT pool.
-  3. Xáo CV và job, KHÔNG hiện cấu hình / thứ hạng / điểm / ngành.
-  4. Xuất: results/labeling_cv2job/labeling.html + label_pool.json (bản đồ bí mật).
-
-Thang: 0 = không phù hợp | 1 = phù hợp một phần (ứng viên có thể ứng tuyển, thiếu vài yêu cầu) | 2 = phù hợp tốt.
-Chấm: python -m embeddings.Eval.eval_fit_labels --pool agent/Eval/results/labeling_cv2job/label_pool.json \
-        --labels fit_labels_cv2job.csv --baseline hybrid_agent --ks 1 3 5 --out-dir agent/Eval/results/labeling_cv2job
-(file pool giữ khoá "jd_id" = id truy vấn (CV) và cột CSV jd_id,cv_id = cv_id,job_id để dùng lại nguyên eval_fit_labels.py.)
-
-CHẠY (từ src/, cần Postgres cv_matching):  python -m agent.Eval.make_cv2job_label_sheet --n-cvs 20
-"""
-
 from __future__ import annotations
 
 import argparse

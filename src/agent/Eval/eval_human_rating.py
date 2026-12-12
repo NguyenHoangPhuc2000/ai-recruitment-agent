@@ -1,29 +1,4 @@
-"""
-eval_human_rating.py
----------------------
-Người chấm tay GIẢI THÍCH và TƯ VẤN NGHỀ của agent (đề: Explainable AI) — số người đánh giá cho paper.
-
-Dữ liệu: đúng text agent sinh bằng LLM lõi cv2job-core trong eval_core_llm (results/core_llm/rows_cv2job-core.jsonl):
-20 CV (chọn ngẫu nhiên, seed cố định, trong 24 CV Resume.csv) x top-5 job = 100 giải thích + 20 tư vấn nghề.
-Người chấm KHÔNG thấy nguồn (LLM hay câu mẫu dự phòng); thứ tự CV xáo trộn.
-
-Thang chấm (1 = kém, 2 = tạm, 3 = tốt):
-  giải thích : dung = đúng với CV + JD (kỹ năng "có" thật có trong CV, "thiếu" thật là JD cần mà CV không có)
-               ich   = giúp ứng viên hiểu vì sao hợp / chưa hợp
-               bia   = có nói điều không có trong CV / JD (có / không)
-  tư vấn     : dung = phù hợp với CV và các job được gợi ý
-               ich   = cụ thể, làm theo được (kỹ năng nên học, bước tiếp theo)
-               bia   = như trên
-
-CHẠY (từ src/, không cần DB / Ollama):
-  python -m agent.Eval.eval_human_rating --make                 # -> results/human_rating/rating.html (mở bằng trình duyệt)
-  python -m agent.Eval.eval_human_rating --score ratings_A.csv [ratings_B.csv ...]
-      nhiều người chấm -> trung bình theo mục + độ đồng thuận (tỉ lệ trùng, weighted kappa 2 người đầu)
-ĐẦU RA: results/human_rating/{rating.html, items.json, human_rating.md, human_rating.json}
-"""
-
 from __future__ import annotations
-
 import argparse
 import csv
 import json

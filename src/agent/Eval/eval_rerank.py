@@ -1,27 +1,3 @@
-"""
-eval_rerank.py
----------------
-Đo bước RERANK + XẾP HẠNG ĐA YẾU TỐ của Agent CV -> Job (đề bài: "Improve job matching accuracy through reranking
-and multi-factor ranking"; baseline "Cross Encoder Reranker") bằng NHÃN FIT THẬT (labeling_cv2job, 20 CV).
-
-Ứng viên: top-10 job của cấu hình Agent hiện tại (query text CV thô, hybrid 0,9/0,1) lấy từ cache
-labeling_cv2job/weights/runs.jsonl (không cần Postgres). Mỗi cách chọn ra top-5:
-  R0_hybrid     : giữ thứ tự hybrid (mốc)
-  R1_crossenc   : BAAI/bge-reranker-v2-m3 (CV 2000 ký tự vs job title + mô tả), max_length 512
-  R2_multifactor: hybrid + độ phủ kỹ năng (agent/explain.py: --skill-model trích kỹ năng job, so khớp bge-m3)
-                  + độ khớp cấp độ (số năm KN của CV vs Internship/Entry/Associate/Mid-Senior/Director/Executive)
-  R3_ce_factors : cross-encoder + các yếu tố trên
-Trọng số R2/R3 chọn bằng LEAVE-ONE-CV-OUT (chọn trên 19 CV, áp lên CV còn lại) -> số báo cáo không lạc quan.
-Mỗi yếu tố được chuẩn hoá z-score trong từng CV trước khi cộng.
-
-STAGE (chạy riêng từng process để không tranh RAM/VRAM trên máy 7,4 GB / 4 GB):
-  python -m agent.Eval.eval_rerank --stage ce          # cross-encoder (GPU)
-  python -m agent.Eval.eval_rerank --stage skills      # LLM (--skill-model, mặc định như agent) + bge-m3 (cache kỹ năng job theo job_id)
-  python -m agent.Eval.eval_rerank --stage eval        # chấm; xuất rerank_supplement.html nếu top-5 còn cặp chưa nhãn
-  python -m agent.Eval.eval_rerank --stage eval --labels a.csv b.csv c.csv
-ĐẦU RA: labeling_cv2job/rerank/{features.jsonl, rerank.md, rerank.json, rerank_supplement.html}
-"""
-
 from __future__ import annotations
 
 import argparse

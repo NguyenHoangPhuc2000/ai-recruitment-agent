@@ -1,27 +1,4 @@
-"""
-eval_cv_extraction.py
-----------------------
-Chạy và so sánh 2 baseline trích xuất CV từ ảnh (xem baselines.py) trên bộ CV có ground truth
-(synth_cvs.py). Metric theo đề bài FA26AI45:
-  - JSON Extraction Accuracy : tỉ lệ trường đúng (6 trường đơn: name, email, phone, title, years, education)
-  - Exact-all                : tỉ lệ CV đúng cả 6 trường
-  - Skill Extraction P/R/F1  : so tập kỹ năng (micro trên toàn bộ CV)
-  - ANLS                     : Average Normalized Levenshtein Similarity (metric chuẩn DocVQA) cho trường chuỗi
-  - Latency (OCR + model) / CV, bộ nhớ GPU đỉnh
-Chuẩn hoá khi chấm (áp dụng như nhau cho mọi baseline):
-  name/title: bỏ hoa-thường, dấu câu, khoảng trắng thừa · email: lấy địa chỉ email trong câu trả lời ·
-  phone: chỉ so chữ số · education: so cấp bằng (Associate/Bachelor/Master/PhD) ·
-  skills: so theo chữ-số liền (OCR hay mất khoảng trắng: "CustomerService" == "Customer Service").
-
-CHẠY (từ src/)
-  python -m parsers.cv_ocr.eval_cv_extraction                  # cả 2 baseline, 60 CV
-  python -m parsers.cv_ocr.eval_cv_extraction --only donut --limit 10
-  python -m parsers.cv_ocr.eval_cv_extraction --only ocr_llm   # B3 = OCR -> Qwen (cv_parser.py)
-ĐẦU RA: src/parsers/Eval/results/cv_extraction.{md,json}, cv_extraction_predictions.jsonl
-"""
-
 from __future__ import annotations
-
 import argparse
 import gc
 import json

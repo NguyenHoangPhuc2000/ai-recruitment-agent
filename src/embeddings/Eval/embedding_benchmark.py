@@ -1,35 +1,4 @@
-"""
-embedding_benchmark.py
------------------------
-Hạng mục 1 + 2: so sánh nhiều mô hình Embedding cho bài toán JD -> CV
-(query = JD, corpus = CV) và đo Recall@K, MRR (kèm Hit@K, P@10, nDCG@10).
-
-DỮ LIỆU
-    Corpus : src/db/Resume/Resume.csv (2.483 CV, cột ID/Resume_str/Category)
-    Query  : JD từ Postgres (job_postings) HOẶC file CSV (job_id,title,description)
-    Nhãn   : WEAK LABEL — CV relevant với JD nếu Category của CV nằm trong tập
-             ngành suy ra từ title JD (category_labels.py, khớp theo ranh giới từ).
-             Đây KHÔNG phải nhãn fit thật; chỉ dùng so sánh TƯƠNG ĐỐI giữa các
-             mô hình/cấu hình trên cùng bộ query. Xem ghi chú Recall bên dưới.
-
-LƯU Ý VỀ RECALL@K
-    Mỗi ngành có ~100 CV relevant, nên Recall@10 tối đa chỉ ~0.1 (kể cả
-    hệ thống hoàn hảo). Báo cáo có thêm 2 cột:
-        Recall@K_cap  = trần lý thuyết trung bình = mean(min(1, K/|relevant|))
-        Recall@K_norm = Recall@K / Recall@K_cap  (0..1, dễ đọc hơn)
-    Dùng MRR / Hit@K / nDCG@10 làm chỉ số chính để xếp hạng mô hình.
-
-CÁCH CHẠY (từ src/embeddings/)
-    python Eval/embedding_benchmark.py --models lsa-256 bge-m3 --jd-source csv --jd-csv jds.csv
-    python Eval/embedding_benchmark.py --models bge-m3 bge-m3-instr multilingual-e5-large \
-        --jd-source pg --max-jds-per-category 20 --device cpu
-    python Eval/embedding_benchmark.py --list-models
-
-    --doc-mode chunks : CV được cắt chunk, điểm CV = max điểm các chunk (xem --chunk-words)
-"""
-
 from __future__ import annotations
-
 import argparse
 import hashlib
 import json

@@ -1,25 +1,4 @@
-"""
-eval_chunking.py
------------------
-Đo cách chia đoạn job cho pipeline Qdrant (embeddings/qdrant_jobs.py) trên CÙNG tập con + nhãn fit thật của baseline
-embedding (eval_embedding_baseline: 20 CV, corpus 10.450 job, nhãn đủ top-10 của các hệ đã đo):
-  whole          : 1 vector / job ("title. description", 1024 token) — cách hiện tại (pgvector)
-  window         : cửa sổ ~180 từ chồng 40 trên cả bài, điểm job = đoạn cao nhất
-  section        : theo mục (job_sections), bỏ mục pháp lý, tiền tố "<title> — <mục>:", điểm job = đoạn cao nhất
-  section+sparse : section + nhánh sparse bge-m3 (thay Postgres FTS), hợp nhất min-max 0,9 / 0,1 như search.py
-  sparse         : chỉ nhánh sparse (đối chiếu với keyword-only)
-Truy vấn = text CV 2000 ký tự; dense có tiền tố EMBEDDING_INSTRUCTION, sparse dùng text CV trơn.
-Offline bằng numpy (không cần Qdrant); --qdrant kiểm lại cấu hình section(+sparse) trên Qdrant thật + đo thời gian.
-
-CHẠY (từ src/; GPU khuyến nghị):
-  python -m agent.Eval.eval_chunking                 # offline
-  python -m agent.Eval.eval_chunking --qdrant        # + nạp collection job_chunks_eval vào Qdrant và đo lại
-  python -m agent.Eval.eval_chunking --write-supplement
-ĐẦU RA: agent/Eval/results/labeling_cv2job/chunking/{chunking.md, chunking.json, rankings.json}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import sys

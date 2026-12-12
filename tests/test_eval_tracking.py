@@ -1,5 +1,3 @@
-"""eval_tracking.flatten: dict kết quả eval -> metric MLflow (không cần cài mlflow)."""
-
 from eval_tracking import flatten
 
 

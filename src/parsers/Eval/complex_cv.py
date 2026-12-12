@@ -1,19 +1,4 @@
-"""
-complex_cv.py
---------------
-Bộ CV PHỨC TẠP có nhãn để kiểm tra đọc CV: ảnh PNG, ảnh scan JPEG (xám, xoay nhẹ, nhiễu), PDF 3 cột, DOCX cột
-mốc thời gian riêng, và CV THIẾU thông tin (không liên hệ, không mốc thời gian, không mục kỹ năng, chỉ tên + tóm tắt).
-Dùng lại 6 hồ sơ đầu của `diverse_cv/profiles.json` (3 Anh, 3 Việt) x 9 biến thể = 54 file.
-
-Đo: qua cv_validate chưa (CV thiếu thông tin có bị từ chối nhầm không), tên / kỹ năng đọc được (ảnh phải qua OCR),
-số năm cộng từ mốc thời gian (chỉ biến thể còn mốc thời gian).
-
-CHẠY (từ gốc repo, cần profiles.json của diverse_cv và font Arial):  python src/parsers/Eval/complex_cv.py
-ĐẦU RA: src/parsers/Eval/complex_cv/{files, labels.jsonl, report.md}
-"""
-
 from __future__ import annotations
-
 import json
 import random
 import sys
@@ -25,12 +10,11 @@ import pypdfium2 as pdfium
 from docx import Document
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[3] 
 sys.path.insert(0, str(ROOT / "src"))
 from parsers.cv_validate import check_cv_file  # noqa: E402
 from parsers.Eval.diverse_cv import (AS_OF, H, Page, _shade, _write, job_line, pdf_single, truth_years)  # noqa: E402
 from parsers.experience import merged_years, work_intervals  # noqa: E402
-
 OUT = Path(__file__).parent / "complex_cv"
 PROFILES = Path(__file__).parent / "diverse_cv" / "profiles.json"
 # biến thể -> (có mốc thời gian, tên file đuôi)
@@ -40,6 +24,14 @@ VARIANTS = {"image_png": (True, "png"), "image_scan_jpg": (True, "jpg"), "pdf_3c
 
 
 def raster(pdf_path: Path, scale: float = 2.0) -> Image.Image:
+    """
+    Chuyển trang đầu tiên của PDF sang ảnh RGB (PIL) với độ phân giải scale x 72 dpi.
+    Args:
+        pdf_path: đường dẫn tới file PDF.
+        scale: hệ số phóng đại (1.0 = 72 dpi, 2.0 = 144 dpi, ...).
+        Returns:
+        Ảnh PIL RGB.
+    """
     doc = pdfium.PdfDocument(str(pdf_path))
     try:
         return doc.get_page(0).render(scale=scale).to_pil().convert("RGB")
@@ -48,6 +40,14 @@ def raster(pdf_path: Path, scale: float = 2.0) -> Image.Image:
 
 
 def scan_look(img: Image.Image, seed: int) -> Image.Image:
+    """
+    Giả lập ảnh scan (mờ, nhiễu, nghiêng) từ ảnh PIL RGB.
+    Args:
+        img: ảnh PIL RGB.
+        seed: hạt giống cho nhiễu ngẫu nhiên.
+        Returns:
+        Ảnh PIL RGB đã giả lập scan.
+    """
     rnd = np.random.default_rng(seed)
     g = np.asarray(img.convert("L").rotate(1.5, fillcolor=255), dtype=np.float32)
     g = np.clip(g * 0.92 + rnd.normal(0, 12, g.shape), 0, 255).astype(np.uint8)
@@ -55,6 +55,15 @@ def scan_look(img: Image.Image, seed: int) -> Image.Image:
 
 
 def pdf_3col(p: dict, path: Path, y: int) -> None:
+    """
+    Tạo PDF 3 cột từ profile p.
+    Args:
+        p: dict chứa thông tin CV.
+        path: đường dẫn tới file PDF.
+        y: số năm kinh nghiệm.
+    Returns:
+        None. File PDF được lưu tại path.       
+    """
     h, pg = H[p["lang"]], Page(path, 30, 160, False)
     cols = [30, 215, 400]
     w = 165
@@ -81,6 +90,15 @@ def pdf_3col(p: dict, path: Path, y: int) -> None:
 
 
 def docx_timeline(p: dict, path: Path, y: int) -> None:
+    """
+    Tạo file DOCX dạng timeline từ profile p.
+    Args:
+        p: dict chứa thông tin CV.
+        path: đường dẫn tới file DOCX.
+        y: số năm kinh nghiệm.
+    Returns:
+        None. File DOCX được lưu tại path.
+    """
     h, d = H[p["lang"]], Document()
     d.add_heading(p["name"], 1)
     _write(d, f"{p['title']}   {p['email']}   {p['phone']}"); _write(d, h["years"].format(n=y))
@@ -101,6 +119,19 @@ def docx_timeline(p: dict, path: Path, y: int) -> None:
 
 
 def docx_custom(p: dict, path: Path, y: int, *, contact=True, dates=True, skills=True, minimal=False) -> None:
+    """
+    Tạo file DOCX từ profile p với các tuỳ chọn.
+    Args:
+        p: dict chứa thông tin CV.
+        path: đường dẫn tới file DOCX.
+        y: số năm kinh nghiệm.
+        contact: có hiển thị thông tin liên hệ không.
+        dates: có hiển thị ngày tháng không.
+        skills: có hiển thị kỹ năng không.
+        minimal: có hiển thị dạng tối giản không.
+    Returns:
+        None. File DOCX được lưu tại path.
+    """
     h, d = H[p["lang"]], Document()
     d.add_heading(p["name"], 1)
     _write(d, f"{p['title']}   {p['email']}   {p['phone']}" if contact else p["title"])

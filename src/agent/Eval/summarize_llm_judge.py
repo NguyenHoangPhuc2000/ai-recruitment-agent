@@ -1,16 +1,3 @@
-"""
-summarize_llm_judge.py
------------------------
-Tổng hợp kết quả chấm LLM-as-judge cho cặp model cũ (cv2job-core) vs mới (cv2job-core-v3-8b).
-Đầu vào: results/llm_judge_pack/answer_key.json (khoá A/B -> model) + raw/*.txt (CSV các giám khảo trả về).
-Các file raw/gemini|deepseek|gpt-{1,2}.txt là output thô của chat; raw/claude.txt là điểm Claude chấm (cùng định dạng).
-
-CHẠY (từ src/):  python -m agent.Eval.summarize_llm_judge
-Không cần Ollama / DB.
-
-LƯU Ý: tất cả giám khảo là LLM, không phải người; báo cáo phải ghi "LLM-as-judge".
-"""
-
 from __future__ import annotations
 
 import itertools

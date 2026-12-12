@@ -1,28 +1,3 @@
-"""
-eval_explain.py
-----------------
-So sánh các cách giải thích gợi ý việc làm (bước explain_jobs của Agent CV -> Job) trên CÙNG bộ cặp (CV, job):
-24 CV (1/ngành, Resume.csv) x top-5 job từ lần eval CV -> Job gần nhất (logs/eval_cv2job_latest.json).
-Mô tả job lấy từ fixture cv2job_jobs.jsonl (export 1 lần từ Postgres) -> chạy offline, không cần Docker.
-
-Cách so:
-  E0_current        : (commit 85e0d38) khớp = kỹ năng CV có nguyên văn trong JD; qwen2.5:3b liệt kê kỹ năng thiếu,
-                      chỉ giữ cái có nguyên văn trong JD và không có trong CV; lý do = câu mẫu
-  E1_extract_q25_3b : explain.py — qwen2.5:3b trích kỹ năng job -> so khớp nguyên văn/bge-m3 -> qwen2.5:3b diễn đạt
-  E2_extract_q3_4b  : như E1 với qwen3:4b
-Chỉ số tự động (không cần nhãn):
-  grounding   : tỉ lệ kỹ năng job do LLM trích có ít nhất một từ nội dung xuất hiện trong JD (đo bịa)
-  contradict  : tỉ lệ kỹ năng "thiếu" thật ra có trong CV (nguyên văn trong text CV, hoặc cosine >= 0.80 với kỹ năng CV)
-  n_matched / n_missing / pct_jobs_with_missing : mức thông tin
-  latency_s / job, fallback_rate
-Kèm explain_samples.md: 20 cặp ngẫu nhiên, mỗi cách một dòng, để người đọc kiểm tay.
-
-CHẠY (từ src/)
-  python -m agent.Eval.eval_explain                 # cả 3 cách
-  python -m agent.Eval.eval_explain --only E2_extract_q3_4b --limit 5
-ĐẦU RA: src/agent/Eval/results/explain_eval.{json,md}, explain_samples.md
-"""
-
 from __future__ import annotations
 
 import argparse

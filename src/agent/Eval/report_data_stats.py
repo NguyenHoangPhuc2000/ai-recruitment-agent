@@ -1,17 +1,3 @@
-"""
-report_data_stats.py
----------------------
-Số liệu + biểu đồ PNG cho báo cáo Task 2 mục 1.1 (nguồn dữ liệu), 1.3 (mất cân bằng), 1.4 (xử lý + trước/sau).
-
-  1.1  bảng nguồn (số mẫu, định dạng, dung lượng) + tỉ lệ thiếu từng trường của job_postings
-  1.3  nhãn fit 0/1/2; nguồn x ngôn ngữ corpus; ngành Resume.csv; số job phù hợp / CV so với corpus
-  1.4  ngành CV: Resume.csv vs bộ đánh giá phân tầng vs tập SFT (tái lập đúng df.sample của build_sft_data, seed 7);
-       judged@5 trước / sau gán nhãn bổ sung (bỏ / thêm ablation/fit_labels_supplement7.csv)
-
-CHẠY (từ src/, cần Postgres): python -m agent.Eval.report_data_stats
-ĐẦU RA: agent/Eval/results/data_stats/{data_stats.md, data_stats.json, *.png}
-"""
-
 from __future__ import annotations
 
 import json

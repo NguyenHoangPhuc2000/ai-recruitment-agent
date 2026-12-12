@@ -1,5 +1,3 @@
-"""Luật metadata job (src/embeddings/job_sections.py): lương cột VN + số năm kinh nghiệm."""
-
 import sys
 from pathlib import Path
 

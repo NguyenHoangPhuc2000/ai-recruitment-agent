@@ -1,34 +1,4 @@
-"""
-jd_parser.py
--------------
-BASELINE — implement thật cho việc parse JD thô (raw text) thành JSON
-có cấu trúc, thay thế phần mock cứng trong agent/nodes.py::jd_parsing_node.
-
-Output PHẢI giữ đúng shape mà jd_parsing_node/agent/state.py đang mong đợi
-(xem vault 02-Modules/Parsers-module.md):
-
-    {
-        "required_skills": [str, ...],
-        "min_experience": int,
-        "education": str
-    }
-
-Chiến lược:
-1. Gọi Local LLM (Ollama, endpoint LOCAL_LLM_URL) với prompt yêu cầu
-   trả về đúng JSON theo shape trên — khớp định hướng đã ghi trong
-   01-Architecture/LangGraph-Agent-Architecture.md (LOCAL_LLM_URL đã
-   khai báo nhưng chưa từng được gọi thật).
-2. Nếu LLM không phản hồi được (Ollama chưa chạy, timeout, JSON lỗi),
-   fallback về một bộ trích xuất rule-based đơn giản (regex/keyword)
-   để node KHÔNG BAO GIỜ crash toàn bộ agent — baseline ưu tiên "chạy
-   được end-to-end", chấp nhận chất lượng parse thấp hơn khi fallback.
-
-Đây là baseline đầu tiên: chưa xử lý few-shot, chưa validate schema
-bằng Pydantic (ĐÃ làm: jd_schema.py), chưa retry — những phần này để lại cho vòng lặp sau.
-"""
-
 from __future__ import annotations
-
 import json
 import os
 import re

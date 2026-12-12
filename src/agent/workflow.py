@@ -1,28 +1,3 @@
-"""
-workflow.py
-------------
-Hai LangGraph Agent dùng chung node log và cv_guard:
-
-  CV -> Job (mặc định, đúng đề bài FA26AI45 — gợi ý việc làm cho ứng viên):
-      parse_cv -> [reparse] -> review -> retrieve_jobs <-> [adjust] -> rank_jobs -> explain_jobs -> verify -> career_advice
-      -> log_to_db  (nhánh điều kiện / thử lại: agent/controller.py)
-  JD -> CV (tính năng phụ cho nhà tuyển dụng — "Resume Screening"):
-      parse_jd -> retrieve_candidates -> check_cv_integrity -> rank_candidates -> generate_explanation -> log_to_db
-
-CHẠY (từ src/)
-  python -m agent.workflow --demo --cv-file cv.pdf                   # CV -> Job (PDF / DOCX / ảnh)
-  python -m agent.workflow --eval --n-samples 30                      # eval CV -> Job (CV text từ Resume.csv)
-  python -m agent.workflow --mode jd2cv --demo --jd-file jd.txt       # JD -> CV
-  python -m agent.workflow --mode jd2cv --eval --jd-source csv --jd-csv jds.csv
-
-EVAL (weak label theo ngành, cùng quy ước Eval/category_labels.py):
-  CV -> Job: job relevant nếu ngành suy từ TITLE job chứa Category của CV. Không biết hết job relevant
-             trong 94k job nên chỉ báo P@K, MRR, Hit@K (không có recall); job có title không suy được ngành
-             bị tính là không relevant (tỉ lệ này được báo kèm).
-  JD -> CV : CV relevant nếu Category thuộc ngành suy từ title JD.
-Cần Postgres `cv_matching` (job_postings) và Ollama đang chạy.
-"""
-
 import argparse
 import json
 import os

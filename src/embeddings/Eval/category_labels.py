@@ -1,16 +1,4 @@
-"""
-category_labels.py
--------------------
-Weak label JD -> ngành CV (24 ngành trong Resume.csv), dùng chung cho
-embedding_benchmark.py và vector_db_tuning.py.
-
-Khác src/baselinemodel/real_config.py ở 1 điểm quan trọng: khớp theo RANH GIỚI TỪ
-(regex \\b) thay vì substring. Substring làm "ev" (AUTOMOBILE) khớp nhầm
-"d-ev-eloper", "hr" khớp "through", "bank" khớp "bankruptcy"... -> nhãn nhiễu.
-"""
-
 from __future__ import annotations
-
 import re
 from functools import lru_cache
 from typing import Dict, List, Set

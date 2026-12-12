@@ -1,28 +1,3 @@
-"""
-search_test.py
-----------------
-Test SEARCH THẬT (không mock): gọi thẳng model embedding thật
-(BAAI/bge-m3 qua embedding.py) và query thật vào PostgreSQL/pgvector
-qua search.py + sparse_search.py. Không patch/giả lập bất kỳ hàm nào.
-
-Yêu cầu trước khi chạy:
-    - connect_test.py đã pass (DB kết nối được, bảng/cột/trigger đủ).
-    - Bảng job_postings ĐÃ CÓ DỮ LIỆU thật (đã chạy `python main.py
-      ingest` trước đó) -- một số test bên dưới assert số lượng kết
-      quả trả về > 0, nếu bảng rỗng các test này sẽ FAIL (đúng như kỳ
-      vọng, không phải lỗi).
-    - Model BAAI/bge-m3 tải được (lần đầu chạy sẽ tự động tải về từ
-      HuggingFace, cần mạng + có thể mất vài phút).
-
-Cách chạy:
-    python search_test.py
-    python search_test.py --query "python developer 3 years experience"
-
-Exit code: 0 nếu tất cả test pass, 1 nếu có ít nhất 1 test fail.
-Không dùng pytest/unittest -- script thuần Python, chạy tuần tự, in
-kết quả trực tiếp ra console.
-"""
-
 import argparse
 import sys
 import time

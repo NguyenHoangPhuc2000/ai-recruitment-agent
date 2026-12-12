@@ -1,17 +1,3 @@
-"""
-chat.py
---------
-Chatbox cho HR hỏi về MỘT lượt chạy đã xong (CV đọc được, việc hợp nhất và bằng chứng, cờ bất thường), hoặc về cả MỘT PHIÊN
-tuyển dụng (nhiều CV xếp theo JD của phiên: answer_session_stream).
-Không RAG mới: toàn bộ dữ kiện của lượt (vài trăm token) đưa thẳng vào prompt cùng vài lượt hỏi đáp gần nhất,
-LLM lõi chỉ được trả lời từ dữ kiện đó. Nội dung do ứng viên viết (tên, kỹ năng, tên việc) bọc <cv_data> như các node khác.
-
-Giới hạn: câu trả lời tự do của LLM chỉ qua usable() (khác giải thích từng job có check()); với model 3B có thể trả lời
-lệch dữ kiện -> UI ghi rõ "trả lời từ dữ kiện của lượt này, kiểm lại ở bảng kết quả". Cấp phiên: các câu hay hỏi (hợp nhất,
-cần xem lại, so sánh hai CV, ai có / chưa thấy một kỹ năng JD) trả thẳng bằng code (direct_session), không qua LLM; câu tự do
-qua session_fix() (kiểm từng vế câu với dữ kiện của CV được nhắc).
-"""
-
 from __future__ import annotations
 
 import os
@@ -257,11 +243,17 @@ def session_facts(jd_skills: List[str], rows: List[Dict[str, Any]]) -> str:
 
 
 def _fit(r: Dict[str, Any], n: int = 10) -> str:
-    """'đáp ứng a/b kỹ năng JD. Đã có: ... [Gần giống ...] Chưa thấy trong CV: ...' — ba mức của sessions.rank."""
-    met, sim, miss = r.get("matched") or [], r.get("similar") or [], r.get("not_seen") or []
+    """Summarize direct, alias, semantic, and missing skill evidence for a session rank."""
+    met = r.get("matched") or []
+    alias = r.get("alias_matched") or []
+    sim, miss = r.get("similar") or [], r.get("not_seen") or []
+    alias_evidence = dict(r.get("alias_evidence") or [])
     near = (" Gần giống, cần người duyệt xem (không tính là đã có): " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in sim[:n]) + "."
             if sim else "")
-    return (f"đáp ứng {len(met)}/{len(met) + len(sim) + len(miss)} kỹ năng JD. Đã có: {_skills(met, n)}.{near} "
+    alias_note = (" Khớp qua cụm tương đương, cần kiểm tra: "
+                  + "; ".join(alias_evidence.get(skill, skill) for skill in alias[:n]) + "." if alias else "")
+    return (f"đáp ứng {len(met) + len(alias)}/{len(met) + len(alias) + len(sim) + len(miss)} kỹ năng JD. "
+            f"Đã có: {_skills(met, n)}.{alias_note}{near} "
             f"Chưa thấy trong CV: {_skills(miss, n)}.")
 
 
@@ -361,19 +353,27 @@ def direct_session(jd_skills: List[str], rows: List[Dict[str, Any]], question: s
             ns = [0, 1]  # không nêu rõ: hai CV đầu bảng
         if len(rows) < 2:
             return None
-        a, b = (set(rows[n].get("matched") or []) for n in ns)
-        line = lambda n: f"{_who(rows, [n])} đáp ứng {len(rows[n].get('matched') or [])}/{len(jd_skills)} kỹ năng JD"  # noqa: E731
+        a, b = (set(rows[n].get("matched") or []) | set(rows[n].get("alias_matched") or []) for n in ns)
+        line = lambda n: f"{_who(rows, [n])} có bằng chứng cho {len(a if n == ns[0] else b)}/{len(jd_skills)} kỹ năng JD"  # noqa: E731
         only = lambda xs: _skills([s for s in jd_skills if s in xs], 8)  # noqa: E731
         na, nb = (set(rows[n].get("not_seen") or []) for n in ns)
+        aliases = "".join(
+            f" CV {n + 1} khớp qua cụm tương đương (cần kiểm tra): {_skills(rows[n].get('alias_matched'), 8)}."
+            for n in ns if rows[n].get("alias_matched")
+        )
         near = "".join(f" CV {n + 1} gần giống (không tính là đã có): {_skills([x[0] for x in rows[n]['similar']], 8)}."
                        for n in ns if rows[n].get("similar"))
         return (f"{line(ns[0])}; {line(ns[1])}. Cả hai đều có: {only(a & b)}. Chỉ CV {ns[0] + 1} có: {only(a - b)}. "
-                f"Chỉ CV {ns[1] + 1} có: {only(b - a)}. Cả hai đều chưa thấy: {only(na & nb)}.{near}")
+                f"Chỉ CV {ns[1] + 1} có: {only(b - a)}. Cả hai đều chưa thấy: {only(na & nb)}.{aliases}{near}")
     named = [s for s in jd_skills if re.search(rf"(?<!\w){re.escape(s)}(?!\w)", question, re.I)]
     if len(named) == 1:  # hỏi về đúng một kỹ năng của JD: ai có, ai chưa thấy
         s = named[0]
         sim = [i for i, r in enumerate(rows) if any(x[0] == s for x in r.get("similar") or [])]
-        return (f"Kỹ năng {s}: đã có ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('matched') or [])])}; "
+        alias = [i for i, r in enumerate(rows) if s in (r.get("alias_matched") or [])]
+        present = [i for i, r in enumerate(rows)
+                   if s in (r.get("matched") or []) or s in (r.get("alias_matched") or [])]
+        return (f"Kỹ năng {s}: đã có ở {_who(rows, present)}; "
+                + (f"khớp qua cụm tương đương (cần kiểm tra) ở {_who(rows, alias)}; " if alias else "")
                 + (f"chỉ gần giống (cần người duyệt xem) ở {_who(rows, sim)}; " if sim else "")
                 + f"chưa thấy trong CV ở {_who(rows, [i for i, r in enumerate(rows) if s in (r.get('not_seen') or [])])}.")
     if re.search(r"(?:chưa thấy|chưa có|thiếu)\b.*\b(?:nào|gì)\b", question, re.I):  # "ai chưa thấy kỹ năng nào của JD"

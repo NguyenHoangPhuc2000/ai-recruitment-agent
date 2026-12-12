@@ -1,36 +1,3 @@
-"""
-connect_test.py
------------------
-Test KẾT NỐI THẬT tới PostgreSQL chạy trong Docker LOCAL (không mock,
-không qua tunnel/ngrok/Supabase). Script này gọi trực tiếp vào
-config.py / db.py y hệt cách main.py dùng, nên nếu nó pass tức là
-toàn bộ pipeline có thể kết nối DB bình thường.
-
-Yêu cầu trước khi chạy:
-    - Container Postgres (pgvector/pgvector:pg16) đang chạy, port
-      5432 đã map ra ngoài (`docker ps` phải thấy
-      "0.0.0.0:5432->5432/tcp").
-    - File .env cùng thư mục config.py (hoặc biến môi trường) có:
-          DB_USER=postgres
-          DB_PASSWORD=<password thật của container>
-          DB_HOST=localhost
-          DB_PORT=5432
-          DB_NAME=cv_matching
-      (DB_HOST PHẢI là "localhost" hoặc "127.0.0.1" — không phải
-      domain Supabase hay ngrok — vì ta kết nối thẳng vào Docker trên
-      chính máy đang chạy script này.)
-    - Đã chạy `python main.py setup-db` ít nhất 1 lần (hoặc đã
-      pg_restore từ file dump có sẵn) để bảng job_postings +
-      fts_tokens + trigger + index tồn tại.
-
-Cách chạy:
-    python connect_test.py
-
-Exit code: 0 nếu tất cả test pass, 1 nếu có ít nhất 1 test fail.
-Không dùng framework test nào (không pytest/unittest) — chỉ là script
-tuần tự, in kết quả trực tiếp ra console, dễ chạy tay.
-"""
-
 import sys
 import time
 from pathlib import Path

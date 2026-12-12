@@ -1,19 +1,4 @@
-"""
-export_job_skills_jobs.py
---------------------------
-Xuất job cho notebook Colab chưng cất kỹ năng job (colab_multitask_qlora.ipynb):
-thầy qwen3:4b (prompt gốc, nhãn tốt nhất đã đo: top-5 P@5 0,91) -> trò Qwen2.5-3B học với prompt v2 (prompt agent dùng
-cho model không phải qwen3, agent/explain.py), train CHUNG với cv_parse -> 1 model "cv-parser" cho cả agent.
-
-Chống rò dữ liệu: bỏ mọi job xuất hiện trong bộ eval CV -> Job (pool top-10 của mọi cấu hình search + nhãn fit) theo
-CẢ job_id lẫn mô tả (bản sao cùng mô tả của job eval cũng bị bỏ, xem agent/dedupe.py); mỗi mô tả chỉ lấy 1 job.
-
-CHẠY (từ src/, cần Postgres):  python -m finetune.export_job_skills_jobs --n 1600
-ĐẦU RA: data/sft/job_skills_jobs.jsonl  {job_id, title, teacher_prompt, student_prompt, job_text}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import random

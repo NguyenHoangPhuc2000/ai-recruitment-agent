@@ -1,29 +1,3 @@
-"""
-bench_quantization.py
-----------------------
-Task 3 mục 1.4-1.5: bảng TRƯỚC / SAU lượng tử hoá cho LLM lõi cv2job-core (Qwen2.5-3B + QLoRA 4 nhiệm vụ, cùng một bản
-merge; notebook finetune/colab_multitask_qlora.ipynb bước 8 xuất F16 rồi llama-quantize):
-  FP16   (chưa nén)   -> cv2job-core-f16  (KHÔNG đo: quá sức máy demo, xem FP16_NOTE)
-  Q8_0   (8-bit)      -> cv2job-core-q8
-  Q4_K_M (4-bit, bản agent đang dùng) -> cv2job-core
-Đo trên máy demo qua Ollama, bằng đúng lời gọi của agent cho HAI nhiệm vụ agent thật sự gọi LLM khi chạy:
-  jd : trích kỹ năng yêu cầu của tin tuyển dụng (explain._JOB_SKILLS_PROMPT_V2) trên 40 JD có nhãn gold (eval_job_skills)
-  cv : đọc CV thành hồ sơ (cv_parser._PROMPT + hậu xử lý của extract_fields) trên 12 CV tổng hợp có nhãn
-       (diverse_cv, DOCX 1 cột, 12 nghề, 6 EN + 6 VI), chấm như bench_cv_groups
-(Giải thích từng job luôn là câu mẫu từ code; tư vấn nghề chỉ gọi LLM khi đặt CV2JOB_HR_LLM, mặc định tắt -> không đo.)
-Mỗi bản chạy --passes lượt (mặc định 3) trên cả hai bộ:
-  - tốc độ sinh (token/s, ms/token; kèm min-max giữa các lượt) và tốc độ đọc prompt: eval_count / eval_duration của Ollama
-  - thời gian trọn một lời gọi (s): trung bình, p50, p95 trên mọi lượt
-  - bộ nhớ: dung lượng file, tổng bộ nhớ model khi nạp và phần nằm trên GPU (/api/ps), ĐỈNH VRAM khi sinh
-    (nvidia-smi lấy mẫu mỗi 0,5 s suốt lúc chạy, trừ mức trước khi nạp)
-  - độ chính xác (lượt 1; temperature 0): jd = Skill F1 exact / soft (cosine bge-m3 >= 0,72); cv = tên, chức danh, số năm, recall kỹ năng
-
-CHẠY (từ src/, cần Ollama đã có 2 model, RETRIEVAL_URL cho bge-m3):
-  python -m agent.Eval.bench_quantization [--n 40] [--passes 3]
-ĐẦU RA: results/quantization/{rows_<model>.jsonl (chạy dở chạy lại làm tiếp), quantization.json, quantization.md}
-Giới hạn: một máy; nhãn gold JD do LLM (Claude) gán; CV là CV tổng hợp dựng bằng mẫu; không đo ô chat (không có nhãn).
-"""
-
 from __future__ import annotations
 
 import argparse

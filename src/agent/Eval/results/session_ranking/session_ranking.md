@@ -9,7 +9,7 @@
 | parsed_only | 0.603 | 0.492 | 0.557 | 0.875 | 0.74 |
 | text_only | 0.724 | 0.579 | 0.639 | 0.882 | 0.829 |
 
-session = như phiên (toàn văn CV, gần giống nửa điểm); no_half = gần giống tính đủ điểm; parsed_only = chỉ hồ sơ đã đọc; text_only = bỏ bước so nghĩa.
+session = như phiên (toàn văn CV, gần giống nửa điểm); no_half = gần giống tính đủ điểm; parsed_only = chỉ hồ sơ đã đọc; text_only = bỏ bước so nghĩa; tiebreak = session + cosine CV-JD chỉ phá hoà; blend_x = điểm + x * cosine; sim_only = chỉ cosine.
 
 ## Từng JD (cấu hình session)
 

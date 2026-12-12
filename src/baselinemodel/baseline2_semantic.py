@@ -1,31 +1,3 @@
-"""
-baseline2_semantic.py
------------------------
-Baseline 2 (Slide 6): Dense Semantic Retrieval - Sentence-BERT bi-encoder / BGE-M3.
-
-Đây là baseline cùng "trường phái kiến trúc" với conSultantBERT (Lavi et al. 2021):
-encode CV và JD vào cùng không gian vector rồi so khớp bằng cosine similarity -
-KHÔNG fine-tune, dùng thẳng pretrained checkpoint để làm baseline (chưa qua QLoRA).
-
-LƯU Ý QUAN TRỌNG:
-- Cần `pip install sentence-transformers` và có kết nối internet tới huggingface.co
-  để tải model lần đầu (môi trường sinh code này không có quyền truy cập
-  huggingface.co nên KHÔNG thể tự tải/test model thật ở đây - hãy chạy và
-  kiểm thử lại trên máy/Colab của bạn).
-- BGE-M3 khá nặng (~2.2GB, cần GPU để encode nhanh). Nếu máy yếu, đổi
-  SEMANTIC_MODEL_NAME trong config.py sang bản MiniLM đa ngôn ngữ nhẹ hơn.
-
-Cách dùng:
-    from baseline2_semantic import SemanticBaseline
-    from data_loader import make_synthetic_dataset, build_retrieval_groups
-
-    df = make_synthetic_dataset(200)
-    groups = build_retrieval_groups(df)
-
-    baseline = SemanticBaseline()          # tải model 1 lần
-    ranked_relevance = baseline.rank_group(groups[0])
-"""
-
 from __future__ import annotations
 
 from typing import List

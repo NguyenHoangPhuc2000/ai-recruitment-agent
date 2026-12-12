@@ -1,16 +1,3 @@
-"""
-career.py
-----------
-Gợi ý phát triển nghề nghiệp cho Agent CV -> Job (đề FA26AI45: "career development suggestions").
-Cùng nguyên tắc với explain.py: CODE chọn gợi ý từ dữ kiện đã kiểm, không để LLM tự nghĩ ra kỹ năng / chức danh.
-
-  1. skill_gaps  : gom kỹ năng còn thiếu của top-K job (đã lọc mục không phải kỹ năng), gộp mục gần nghĩa
-                   (bge-m3, cùng ngưỡng MATCH_THRESHOLD với so khớp), xếp theo số job cần rồi theo thứ hạng job.
-  2. next_paths  : chức danh ở CẤP TIẾP THEO (thang cấp độ LinkedIn trong job_postings.experience) gần CV nhất
-                   theo vector (Qdrant); mỗi hướng lấy 1 tin đại diện, trích yêu cầu (cache/LLM như explain.py) và so với CV
-                   -> "đã có X/Y, còn thiếu ...". Mọi chức danh là tin tuyển dụng thật trong DB.
-"""
-
 from __future__ import annotations
 
 import re

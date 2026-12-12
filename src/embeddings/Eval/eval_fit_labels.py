@@ -1,26 +1,4 @@
-"""
-eval_fit_labels.py
--------------------
-Đọc nhãn "fit" 0/1/2 (xuất từ labeling.html) + label_pool.json (từ make_label_sheet.py) và tính
-MRR, Precision@K, Recall@K, nDCG@K, Hit@K cho từng cấu hình (dense, hybrid_new, hybrid_old, bm25, rerank),
-kèm khoảng tin cậy bootstrap theo JD và so sánh cặp (paired bootstrap) với cấu hình cơ sở.
-
-Quy ước (pooling chuẩn):
-  - CV không nằm trong pool hoặc chưa gán nhãn được coi là KHÔNG phù hợp (gain 0).
-  - Recall@K = số CV phù hợp trong top-K / số CV phù hợp trong pool (recall theo pool, không phải theo toàn corpus).
-  - nDCG dùng gain = 2^nhãn - 1; ideal lấy từ các nhãn trong pool.
-  - JD không có CV nào đạt ngưỡng phù hợp bị loại khỏi MRR/Recall/nDCG (báo cáo số lượng).
-  - K nên <= pool_k; với K lớn hơn pool_k các cấu hình bị chấm thiệt thòi vì CV ngoài pool chưa được gán nhãn.
-
-CHẠY (từ src/embeddings/)
-  python Eval/eval_fit_labels.py --labels Eval/results/labeling/fit_labels.csv
-  python Eval/eval_fit_labels.py --labels a.csv b.csv --rel-threshold 2 --baseline dense
-
-ĐẦU RA (Eval/results/labeling/): fit_eval.csv, fit_eval_per_jd.csv, fit_eval.md
-"""
-
 from __future__ import annotations
-
 import argparse
 import csv
 import json

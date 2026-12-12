@@ -1,22 +1,3 @@
-"""
-eval_search_speed.py
----------------------
-Đo tốc độ + chất lượng bước retrieve_jobs (search.weighted_hybrid_search_top_k, query = text CV thô, sw 0,9)
-khi đổi 3 thứ:
-  probes : số cụm ivfflat quét (pgvector mặc định 1; lists=94 -> chỉ quét ~1% bảng)
-  terms  : cách chọn từ cho nhánh keyword — "tf" (cũ: từ lặp nhiều trong CV -> toàn từ phổ biến, OR khớp ~98% bảng)
-           hoặc "idf" (từ hiếm theo bảng fts_term_df)
-  scope  : nhánh keyword quét "all" (cả bảng, cũ) hay chỉ chấm điểm cho 100 ứng viên "semantic"
-Chất lượng chấm bằng nhãn fit thật (3 file nhãn, 20 CV); job chưa nhãn tính là không phù hợp, kèm judged@5.
-pool_fit@10 = số job phù hợp (nhãn >= 1) trong top-10 — đúng tập ứng viên agent đưa vào rerank R3.
-
-CHẠY (từ src/, cần Postgres cv_matching + bảng fts_term_df):
-  python -m agent.Eval.eval_search_speed [--write-supplement]
-  python -m agent.Eval.eval_search_speed --rescore      # chấm lại runs.jsonl với nhãn mới, không cần Postgres
-  python -m agent.Eval.eval_search_speed --rerank       # top-5 cuối sau R3 (cần eval_rerank --stage ce/skills --pool ...)
-ĐẦU RA: agent/Eval/results/labeling_cv2job/search_speed/{search_speed.md, runs.jsonl}
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -1,13 +1,4 @@
-"""
-cv_schema.py
--------------
-Schema Pydantic cho hồ sơ CV đã parse (name, email, phone, title, years_experience, education, skills) và hàm
-`validate_cv_fields` kiểm tra đầu ra của parser/LLM/người dùng sửa: trường sai định dạng bị bỏ về mặc định (không
-làm sập luồng), trường thiếu được báo trong `issues` để UI / báo cáo hiển thị.
-"""
-
 from __future__ import annotations
-
 import re
 from typing import Any, Dict, List, Optional, Tuple
 

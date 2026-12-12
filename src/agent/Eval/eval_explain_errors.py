@@ -1,25 +1,3 @@
-"""
-eval_explain_errors.py
------------------------
-Chỉ số TỰ ĐỘNG (không cần người / LLM chấm) cho 4 lỗi giám khảo LLM nêu ở giải thích + tư vấn nghề
-(results/human_rating/ratings_llm_*.csv), đo trên file rows của eval_core_llm:
-
-  false_missing   : tỉ lệ kỹ năng báo "còn thiếu" (hiển thị) mà toàn văn CV có — nguyên văn hoặc cùng từ gốc trong
-                    khoảng 5 từ ("Lesson planning" ~ "planned lessons"), bằng cấp >= mức yêu cầu ("Bachelor" ~ "B.S.").
-                    Cùng luật explain.text_evidence mà agent đã dùng để sửa -> "sau" thấp một phần do chính luật này;
-                    contradict_cos (cosine bge-m3 >= 0,80 với cụm của CV, eval_explain.score) là phép đo độc lập.
-  years_wrong     : tỉ lệ câu giải thích nêu "N năm" khác số năm tính bằng code (parsers/experience.py)
-  score_leak      : tỉ lệ câu lộ điểm kỹ thuật (0,83 / 0.92)
-  career_false_gap: tỉ lệ kỹ năng "nên học" (skill_gaps) mà CV đã có (cùng luật false_missing)
-  career_overreach: tỉ lệ tư vấn nêu cấp Director / Executive / giám đốc khác cấp tiếp theo code tính
-
-Row cũ (chưa lưu missing_skills) -> tính lại "còn thiếu" từ job_skills đã lưu; --old-matcher = so khớp như trước bản
-sửa (không kiểm toàn văn CV) để có số "trước" cùng luật đo.
-
-CHẠY (từ src/, không cần Ollama):  python -m agent.Eval.eval_explain_errors --rows <rows.jsonl> [--tag before]
-ĐẦU RA: results/core_llm/explain_errors_<tag>.json
-"""
-
 from __future__ import annotations
 
 import argparse

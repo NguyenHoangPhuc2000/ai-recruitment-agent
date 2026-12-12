@@ -1,13 +1,3 @@
-"""
-tune_sentence_match.py
------------------------
-Xuất các mục "còn thiếu" (rows eval_core_llm) kèm câu CV gần nghĩa nhất + cosine, sắp theo cosine giảm dần, để chấm tay /
-nhờ LLM chấm "câu này có chứng minh kỹ năng không" rồi chọn explain.SENT_THRESHOLD. Cũng đo thời gian encode thêm.
-
-CHẠY (từ src/, cần bge-m3):  python -m agent.Eval.tune_sentence_match [--rows rows.jsonl] [--min 0.60]
-ĐẦU RA: results/core_llm/sentence_match_candidates.json
-"""
-
 from __future__ import annotations
 
 import argparse

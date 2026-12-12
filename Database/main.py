@@ -1,16 +1,3 @@
-"""
-main.py
-========
-Diem vao (entrypoint) cua tool. Chi lo viec:
-  1. Doc tham so dong lenh (CLI)
-  2. Doc CSV an toan
-  3. Goi cac module con (tokenizer_utils, token_stats, report) theo dung thu tu
-Khong chua logic nghiep vu - de xem tung buoc lam gi, mo file tuong ung.
-
-Chay:
-    python main.py --input Resume.csv --output token_analysis_report.md
-"""
-
 import argparse
 import sys
 from pathlib import Path

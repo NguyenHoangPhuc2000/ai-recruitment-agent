@@ -1,18 +1,3 @@
-"""
-tune_skill_match.py
---------------------
-Chọn NGƯỠNG so khớp kỹ năng (cosine bge-m3 trong agent/explain.SkillMatcher, đang 0,72) và thử BỘ LỌC mục không
-phải kỹ năng ("5 years experience", "High work ethic") bằng NHÃN FIT THẬT — thông qua chất lượng rerank:
-độ phủ kỹ năng là một yếu tố của rerank R2/R3, nên ngưỡng tốt hơn -> xếp hạng tốt hơn.
-
-Offline: kỹ năng job lấy từ cache (data/cache/job_skills.jsonl / DB), cross-encoder + ứng viên từ
-labeling_cv2job/rerank/features.jsonl + weights/runs.jsonl. Trọng số rerank CỐ ĐỊNH như trong Agent
-(R3: ce 0,5 / skill 1 / exp 0,5; R2: hybrid 1 / skill 1 / exp 0,5), số năm KN tính bằng code.
-
-CHẠY (từ src/):  python -m agent.Eval.tune_skill_match
-ĐẦU RA: labeling_cv2job/rerank/skill_match.{json,md}
-"""
-
 from __future__ import annotations
 
 import argparse

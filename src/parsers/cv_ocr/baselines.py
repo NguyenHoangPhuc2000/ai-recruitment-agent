@@ -1,23 +1,3 @@
-"""
-baselines.py
--------------
-Hai baseline trích xuất thông tin CV từ ẢNH (zero-shot, dạng Document VQA: hỏi từng trường):
-
-  B1  OCR -> LayoutLMv3  (Huang et al. 2022, arXiv:2204.08387)
-      RapidOCR (PP-OCR, ONNX) đọc chữ + toạ độ -> LayoutLMv3 (text + layout + ảnh) chọn span trả lời.
-      Checkpoint: rubentito/layoutlmv3-base-mpdocvqa (fine-tune MP-DocVQA, license CC BY-NC-SA 4.0).
-  B2  OCR-free Donut     (Kim et al. 2022, arXiv:2111.15664)
-      Swin encoder đọc thẳng ảnh -> BART decoder sinh câu trả lời, không qua OCR.
-      Checkpoint: naver-clova-ix/donut-base-finetuned-docvqa (MIT).
-
-Cả hai CHƯA fine-tune trên CV: đây là mốc zero-shot. Output chung (CV_FIELDS):
-  name, email, phone, title, years_experience (int|None), education, skills (list[str])
-
-Dùng:
-    from parsers.cv_ocr.baselines import LayoutLMv3OCR, DonutOCRFree, load_image
-    ext = DonutOCRFree(); fields = ext.extract(load_image("cv.pdf"))
-"""
-
 from __future__ import annotations
 
 import re

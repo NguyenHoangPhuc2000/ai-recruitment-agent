@@ -1,18 +1,4 @@
-"""
-llm_client.py
---------------
-Một chỗ gọi LLM cho cả agent (cv_parser, trích kỹ năng job, giải thích, tư vấn). Nhận payload kiểu Ollama
-/api/generate, trả body kiểu Ollama ({"response", "prompt_eval_count", "eval_count"}) -> code gọi không đổi.
-
-  LLM_BACKEND=ollama (mặc định): POST OLLAMA_URL (http://localhost:11434/api/generate)
-  LLM_BACKEND=openai           : POST {LLM_BASE_URL}/v1/chat/completions — server kiểu OpenAI, vd vLLM:
-      vllm serve <model đã merge LoRA> --served-model-name cv2job-core cv-parser --quantization awq|bitsandbytes
-    (tên model trong payload phải trùng --served-model-name). format "json" -> response_format json_object.
-    Kiểm được không cần vLLM: Ollama cũng có /v1/chat/completions (LLM_BASE_URL=http://localhost:11434).
-"""
-
 from __future__ import annotations
-
 import json
 import os
 from typing import Any, Dict, Iterator

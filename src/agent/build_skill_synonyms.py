@@ -1,14 +1,3 @@
-"""
-build_skill_synonyms.py
-------------------------
-OFFLINE: bảng "kỹ năng job -> cách viết tương đương trong CV" cho explain.text_evidence (không tốn gì lúc chạy).
-Lấy N kỹ năng job hay gặp nhất trong data/cache/job_skills.jsonl (sau normalize + filter_requirements), nhờ LLM thầy
-nêu 3-5 cụm NGẮN, CỤ THỂ mà CV sẽ viết khi có kỹ năng đó. Bỏ cụm quá chung / dài / chỉ là chính kỹ năng.
-
-CHẠY (từ src/):  python -m agent.build_skill_synonyms [--n 1000] [--model qwen3:4b-instruct-2507-q4_K_M] [--limit 20]
-ĐẦU RA: data/skill_synonyms.json  (chạy lại thì tiếp tục từ bảng đã có)
-"""
-
 from __future__ import annotations
 
 import argparse

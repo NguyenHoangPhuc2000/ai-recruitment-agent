@@ -1,23 +1,3 @@
-"""
-nodes.py
----------
-Các node của LangGraph Agent (JD -> CV), luồng chạy thật end-to-end:
-
-  1. jd_parsing_node          → src/parsers/jd_parser.py (Local LLM + fallback rule-based)
-  2. candidate_retrieval_node → src/embeddings/cv_search.py: tìm CV thật trong Resume.csv
-                                (bge-m3 + hybrid BM25, cấu hình đã chốt ở Eval/results/vector_db_best_config.json)
-  3. cv_integrity_node        → src/security/cv_guard.py (gắn cờ chữ ẩn / prompt injection / nhồi keyword)
-  4. reranking_node           → xếp theo điểm hybrid, hạ CV bị cv_guard gắn cờ nặng.
-                                KHÔNG dùng cross-encoder: đã thử bge-reranker-v2-m3, kết quả kém hơn
-                                (xem vault 03-Data-Pipeline/Vector-DB-tuning-va-danh-gia.md mục 5).
-  5. explainable_reasoning_node → giải thích theo kỹ năng: đối chiếu required_skills của JD với nội dung CV.
-                                Chưa gọi LLM (xem TODO cuối file).
-  6. db_logging_node          → INSERT thật vào bảng agent_runs (Postgres); DB không kết nối được thì ghi
-                                logs/agent_runs.jsonl để không mất vết.
-
-Không còn dữ liệu mock: node nào lỗi sẽ trả kết quả rỗng và ghi rõ lý do vào execution_logs.
-"""
-
 from __future__ import annotations
 
 import json

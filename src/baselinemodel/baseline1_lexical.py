@@ -1,22 +1,3 @@
-"""
-baseline1_lexical.py
----------------------
-Baseline 1 (Slide 6): Lexical Retrieval - BM25 / TF-IDF.
-
-So khớp CV và JD dựa trên tần suất từ khóa, KHÔNG dùng bất kỳ mô hình ngữ nghĩa nào.
-Đây là baseline "truyền thống ATS" dùng để chứng minh vocabulary gap trong đề tài.
-
-Cách dùng:
-    from baseline1_lexical import LexicalBaseline
-    from data_loader import make_synthetic_dataset, build_retrieval_groups
-
-    df = make_synthetic_dataset(200)
-    groups = build_retrieval_groups(df)
-
-    baseline = LexicalBaseline(method="bm25")
-    ranked_relevance_per_query = baseline.rank_all(groups)
-"""
-
 from __future__ import annotations
 
 import re

@@ -1,27 +1,4 @@
-"""
-train_qlora.py
----------------
-QLoRA fine-tune Qwen (mặc định Qwen2.5-7B-Instruct theo đề bài) trên dữ liệu từ build_sft_data.py.
-Chạy trên GPU >= 16 GB (Colab T4 16 GB / Kaggle P100/T4x2). Máy nhóm (RTX 3050 4 GB) không đủ cho 7B;
-muốn thử tại chỗ thì dùng --model Qwen/Qwen2.5-1.5B-Instruct --max-len 1536.
-
-Cài (Colab):
-  pip install -U "transformers>=4.44" "trl>=0.10" "peft>=0.12" bitsandbytes accelerate datasets
-
-CHẠY (từ src/, sau khi copy data/sft/ lên):
-  python -m finetune.train_qlora --task cv_parse --model Qwen/Qwen2.5-7B-Instruct --out runs/cvparse-7b
-  python -m finetune.train_qlora --task job_skills --model Qwen/Qwen2.5-3B-Instruct --out runs/jobskills-3b
-  python -m finetune.train_qlora --task cv_parse --eval-only --out runs/cvparse-7b     # chấm lại trên val
-
-Đánh giá sau train (tự chạy cuối script, trên tập val):
-  cv_parse  : JSON hợp lệ, độ chính xác từng trường + Skill F1 (cùng hàm chấm với parsers/cv_ocr/eval_cv_extraction.py)
-  job_skills: Skill P/R/F1 so với nhãn teacher đã lọc
-Đưa vào Ollama: merge adapter -> chuyển GGUF bằng llama.cpp (convert_hf_to_gguf.py, quantize Q4_K_M)
-  -> `ollama create cv-parser -f Modelfile`, rồi đặt LOCAL_LLM_MODEL / CV2JOB_LLM trỏ tới model mới.
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 import re

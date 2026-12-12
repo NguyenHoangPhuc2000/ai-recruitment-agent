@@ -1,26 +1,3 @@
-"""
-eval_ablation.py
------------------
-Bảng ablation Task 2 CV -> Job trên CÙNG 20 CV, CÙNG bộ nhãn fit (mọi file fit_labels*.csv trong labeling_cv2job),
-CÙNG metric top-5 (job chưa nhãn = không phù hợp; báo judged@5):
-  B1_bm25     BM25 Okapi (rank_bm25; tokenizer + stop word như baselinemodel/baseline1_lexical.py), "title. description"
-  B2_bge-m3   dense bge-m3 (pgvector, sw 1,0)
-  V1_hybrid   dense 0,9 + keyword 0,1 (embeddings/search.py; = R0 của eval_rerank)
-  V2_ce       V1 top-10 -> cross-encoder bge-reranker-v2-m3
-  V3_multi    V1 + độ phủ kỹ năng + khớp cấp độ, trọng số leave-one-CV-out
-  Vfinal_agent trọng số cố định trong agent/rerank.WEIGHTS (hybrid 1 + kỹ năng 2 + cấp độ 0, không CE)
-Query mọi cách = text CV thô 2000 ký tự (agent/job_nodes.build_job_query).
-Mọi cách tìm trên CÙNG corpus: bảng job_postings hiện tại (đã gộp trùng; bản sao nằm ở job_postings_dup, không dùng).
-Không dùng lại cache weights/runs.jsonl (tạo trên corpus 94k trước khi gộp trùng).
-
-CHẠY (từ src/, cần Postgres; mỗi stage một process để không tranh RAM/VRAM, như eval_rerank):
-  python -m agent.Eval.eval_ablation --stage search    # dense + hybrid (search.py) + BM25
-  python -m agent.Eval.eval_ablation --stage ce        # cross-encoder cho top-10 hybrid mới (GPU)
-  python -m agent.Eval.eval_ablation --stage skills    # kỹ năng job bằng LLM lõi (Ollama)
-  python -m agent.Eval.eval_ablation --stage eval      # chấm; trang gán nhãn bổ sung nếu top-5 còn cặp chưa nhãn
-ĐẦU RA: labeling_cv2job/ablation/{ablation.md, ablation.json, runs.jsonl, bm25_runs.jsonl, labeling_supplement.html}
-"""
-
 from __future__ import annotations
 
 import argparse

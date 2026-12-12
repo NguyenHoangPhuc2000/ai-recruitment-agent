@@ -1,16 +1,4 @@
-"""
-jd_schema.py
--------------
-Schema Pydantic cho JD đã parse ({required_skills, min_experience, education}, đúng shape agent/state.py mong đợi) và
-`validate_jd_fields`: kiểm tra đầu ra của LLM / rule-based. Giống cv_schema.py: trường sai kiểu bị đưa về mặc định (không làm
-sập luồng), trường thiếu được báo trong `issues` để log / báo cáo hiển thị.
-
-Khác CV: JD hay không nêu số năm kinh nghiệm hay học vấn, nên hai trường này có mặc định (0, "Not specified") và KHÔNG
-tính là thiếu; chỉ `required_skills` rỗng mới là issue 'missing_required_skills'.
-"""
-
 from __future__ import annotations
-
 import re
 from typing import Any, Dict, List, Tuple
 

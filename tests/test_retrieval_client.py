@@ -1,8 +1,3 @@
-"""
-test_retrieval_client.py — có RETRIEVAL_URL thì qdrant_jobs gọi service retrieval qua HTTP (không nạp bge-m3, không
-cần Qdrant / Postgres); không có thì không gọi HTTP.
-"""
-
 import sys
 from pathlib import Path
 

@@ -9,7 +9,7 @@ không lẫn CV của các vị trí khác nhau. Mã: `src/web/sessions.py`; d�
 HR tạo phiên           POST /api/sessions {name, jd_title?, jd_text?}  -> {session_id}
 HR nộp CV vào phiên    POST /api/runs      (form: file, ..., session_id)  -> {run_id}      mỗi CV là một lượt
                        POST /api/batches   (form: files[], ..., session_id) -> {batch_id}  mỗi CV của lô là một lượt
-HR xếp hạng CV theo JD GET  /api/sessions/{id}/ranking   CV đã xong, điểm = tỉ lệ kỹ năng JD thấy trong CV; 400 nếu phiên không có JD
+HR xếp hạng CV theo JD GET  /api/sessions/{id}/ranking   CV đã xong, điểm gồm kỹ năng, yêu cầu cứng và độ gần từ vựng; 400 nếu phiên không có JD
 Hỏi về cả phiên        POST /api/sessions/{id}/chat[/stream]  {question, history}  dữ kiện = các CV đã xong (xếp theo JD nếu có JD); 409 nếu chưa CV nào xong
 Giao diện              GET  /sessions   (tạo phiên, nộp lô CV, xem danh sách, xếp hạng)
 HR xem lại             GET  /api/sessions            danh sách phiên (mới nhất trước, có n_runs)
@@ -24,6 +24,7 @@ Xem một CV             GET  /api/runs/{run_id}  (có trường "session"); h�
 
 ## Chưa có
 
-- Xếp hạng chỉ so kỹ năng + chức danh + học vấn đã parse của CV (không giữ toàn văn CV); số năm kinh nghiệm chỉ hiển thị.
-- Không có xếp hạng JD → CV bằng embedding / rerank như luồng CV → job; JD trích kỹ năng bằng LLM (extract_job_skills) nên chạy 1 lần rồi lưu vào phiên.
+- Xếp hạng ưu tiên toàn văn CV khi lượt vừa hoàn thành; không lưu toàn văn. Sau khi khởi động lại, xếp hạng lại từ hồ sơ đã parse.
+- JD được trích thành kỹ năng có bằng chứng/alias và yêu cầu cứng. Kết quả cache riêng trong `data/cache/job_requirements.jsonl` theo model và `@req-v3`; các phiên JD cũ được nâng cấp khi đọc.
+- `CV2JOB_REQUIREMENTS_V3=1` bật trích requirements có cấu trúc cho luồng gợi ý việc làm; mặc định `0` để giữ extractor/cache kỹ năng cũ.
 - Chưa sửa / xoá phiên, chưa chuyển lượt giữa các phiên; trang /sessions chưa tự làm mới khi CV chạy xong.

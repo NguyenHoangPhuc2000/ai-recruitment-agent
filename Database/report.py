@@ -1,13 +1,3 @@
-"""
-report.py
-==========
-Sinh noi dung bao cao Markdown (bang thong ke, bang nguong ngu canh,
-bang preview, va de xuat ky thuat) tu ket qua da tinh trong token_stats.py.
-Tach rieng ra file nay vi day thuan tuy la logic "trinh bay" (presentation) -
-neu sau nay muon doi sang xuat HTML/PDF thay vi Markdown, chi can them
-1 file moi kieu report_html.py ma khong dong den logic tinh toan.
-"""
-
 from pathlib import Path
 
 from config import MAX_CONTEXT_TOKENS, MODEL_NAME, CONTEXT_THRESHOLDS

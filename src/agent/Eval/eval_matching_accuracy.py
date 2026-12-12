@@ -1,31 +1,4 @@
-"""
-eval_matching_accuracy.py
---------------------------
-Metric đề bài "Semantic Matching Accuracy" cho CV -> Job, định nghĩa:
-
-  Với mỗi cặp (CV, job) đã gán nhãn fit thật (0/1/2), hệ thống quyết định "phù hợp / không phù hợp";
-  Semantic Matching Accuracy = tỉ lệ cặp mà quyết định đó trùng nhãn người (phù hợp = nhãn >= 1; bản strict: nhãn 2).
-
-Khác P@K/MRR (đo xếp hạng trong top-K): đây là bài toán phân loại từng cặp, nên báo kèm balanced accuracy, F1 lớp
-"phù hợp", ROC-AUC (không phụ thuộc ngưỡng) và mốc "đoán lớp đa số".
-Ngưỡng / trọng số chọn LEAVE-ONE-CV-OUT (học trên 19 CV, chấm CV còn lại) -> số không lạc quan. CI 95% bootstrap theo CV.
-
-Bộ phân loại:
-  cos_bge-m3 / cos_qwen3-emb : cosine dense (CV thô 2000 ký tự vs "title. description") > ngưỡng   — mọi cặp có nhãn
-  lr_agent                   : hồi quy logistic trên [cosine bge-m3, độ phủ kỹ năng, khớp cấp độ] — đúng các yếu tố
-                               rank_jobs dùng (kỹ năng trích bằng cv2job-core)                 — 200 cặp top-10 agent
-  lr_agent+ce                : như trên + điểm cross-encoder bge-reranker-v2-m3
-  (dòng cos_* cũng chấm lại trên đúng 200 cặp đó để so cùng tập)
-
-Không cần Postgres / GPU: dùng cache vector của eval_embedding_baseline (data/cache/emb_baseline/*_10000_7.npz) và
-đặc trưng của eval_rerank (labeling_cv2job/rerank/features*.jsonl).
-
-CHẠY (từ src/):  python -m agent.Eval.eval_matching_accuracy
-ĐẦU RA: agent/Eval/results/labeling_cv2job/matching_accuracy/{matching_accuracy.md, .json}
-"""
-
 from __future__ import annotations
-
 import argparse
 import json
 from typing import Dict, List

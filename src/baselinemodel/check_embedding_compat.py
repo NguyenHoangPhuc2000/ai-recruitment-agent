@@ -1,30 +1,3 @@
-"""
-check_embedding_compat.py
-----------------------------
-Script kiểm tra NHANH (chỉ đọc, không sửa gì) xem embedding JD có sẵn
-trong Postgres có thể tái sử dụng an toàn cho Baseline 2 (semantic) hay
-không, thay vì phải tự encode lại JD mỗi lần chạy run_compare.py --real-data.
-
-Kiểm tra 3 điều kiện bắt buộc phải khớp để dùng thẳng được:
-  1. Dimension của vector lưu trong DB phải = 1024 (đúng BGE-M3, đã tự
-     khớp qua schema VECTOR(1024) nên chỉ xác nhận lại).
-  2. Vector đã được NORMALIZE (độ dài L2 ≈ 1.0) hay chưa — vì search.py
-     dùng khoảng cách COSINE (<=>) và code encode CV mới (SentenceTransformer)
-     trong baseline2_semantic.py cũng tự chuẩn hoá cosine thủ công, nên
-     2 phía cosine similarity chỉ so sánh đúng nếu CÙNG kiểu chuẩn hoá.
-  3. Encode lại đúng title+description của 1 vài JD bằng CÙNG model/instruction
-     như lúc ingest (xem embedding.py) và so sánh cosine similarity với vector
-     đã lưu trong DB — nếu ~1.0 (rất gần nhau) thì cấu hình khớp, dùng thẳng
-     được. Nếu lệch nhiều (< 0.9) thì KHÔNG nên dùng thẳng — cấu hình encode
-     đã đổi giữa lúc ingest và bây giờ (đổi model, đổi instruction, đổi cách
-     ghép text...).
-
-Cách chạy (từ thư mục gốc project, đã activate đúng virtualenv có sẵn
-psycopg2 + sentence-transformers):
-    cd src/baselinemodel
-    python check_embedding_compat.py
-"""
-
 from __future__ import annotations
 
 import importlib.util

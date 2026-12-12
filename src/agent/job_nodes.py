@@ -1,25 +1,4 @@
-"""
-job_nodes.py
--------------
-Node của Agent gợi ý việc làm CV -> Job (đúng đề bài FA26AI45):
-
-  parse_cv      → parsers/cv_parser.py: PDF/DOCX (text layer, lọc chữ ẩn qua cv_guard) hoặc ảnh/scan (PP-OCR)
-                  → Qwen trích JSON {name, email, phone, title, years_experience, education, skills}
-  retrieve_jobs → SEARCH_BACKEND=qdrant (mặc định): embeddings/qdrant_jobs.py::hybrid_search() — collection "jobs",
-                  bge-m3 dense + sparse; Qdrant lỗi hoặc SEARCH_BACKEND=pgvector -> search.py::weighted_hybrid_search_top_k()
-                  (pgvector + FTS). Lấy RERANK_POOL (>= 10) ứng viên
-  rank_jobs     → agent/rerank.py: 1·thứ hạng hybrid + 2·độ phủ kỹ năng (cấp độ trọng số 0) -> top_k;
-                  ablation nhãn fit thật: P@5 0,86 -> 0,92, nDCG@5 0,619 -> 0,679 so với giữ thứ tự hybrid. Cảnh báo nếu cv_guard đánh giá CV high/critical
-  explain_jobs  → agent/explain.py: LLM (qwen2.5:3b) trích kỹ năng job (cache theo job_id), code so khớp với CV
-                  (nguyên văn / bge-m3) -> khớp & thiếu nhất quán; lý do từ bằng chứng (hoặc LLM diễn đạt).
-                  LLM lỗi -> giải thích rule-based.
-  career_advice → agent/career.py: kỹ năng nên học (gom "thiếu" của top-K, gộp gần nghĩa) + chức danh ở cấp
-                  tiếp theo gần CV nhất (job thật trong DB) kèm đã có / còn thiếu
-  log_to_db     → nodes.db_logging_node (bảng agent_runs, mode = "cv_to_job")
-"""
-
 from __future__ import annotations
-
 import re
 from typing import Any, Dict, List
 

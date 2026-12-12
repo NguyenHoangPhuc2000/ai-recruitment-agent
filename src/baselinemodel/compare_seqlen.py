@@ -1,16 +1,3 @@
-"""
-compare_seqlen.py
---------------------
-Chay A/B test dung dan giua 2 gia tri SEMANTIC_MAX_SEQ_LENGTH tren CUNG MOT
-bo du lieu (cache CV + JD ra file 1 lan, dung lai cho ca 2 cau hinh) - de
-tranh nhieu do Postgres ORDER BY random() + setseed() KHONG dam bao tai lap
-tuyet doi giua cac lan chay (khac voi random.Random(seed) cua Python o phan
-sample CV, luon tai lap dung).
-
-Cach dung:
-    python compare_seqlen.py --cv-sample-size 100 --jd-pool-size 500 --seqlens 256,512,1024
-"""
-
 from __future__ import annotations
 
 import argparse

@@ -7,7 +7,8 @@ def make(client, name="Kế toán Q4", **kw):
     r = client.post("/api/sessions", json={"name": name, **kw})
     assert r.status_code == 201
     return r.json()["session_id"]
-
+def pdf(n):
+    return (f"cv{n}.pdf", PDF[1] + str(n).encode(), PDF[2])
 
 def test_create_list_get(client):
     sid = make(client, jd_title="Kế toán tổng hợp", jd_text="Yêu cầu 3 năm kinh nghiệm")
@@ -29,11 +30,11 @@ def test_validation_and_missing(client):
 
 def test_runs_and_batches_join_session(client, fake_agent):
     sid = make(client)
-    rid = client.post("/api/runs", files={"file": PDF}, data={"session_id": sid}).json()["run_id"]
+    rid = client.post("/api/runs", files={"file": pdf(1)}, data={"session_id": sid}).json()["run_id"]
     t = time.time()
     while client.get(f"/api/runs/{rid}").json()["status"] not in ("review", "done", "error") and time.time() - t < 5:
         time.sleep(0.02)
-    bid = client.post("/api/batches", files=[("files", PDF), ("files", PDF)], data={"session_id": sid}).json()["batch_id"]
+    bid = client.post("/api/batches", files=[("files", pdf(2)), ("files", pdf(3))], data={"session_id": sid}).json()["batch_id"]
     t = time.time()
     while client.get(f"/api/batches/{bid}").json()["finished"] < 2 and time.time() - t < 5:
         time.sleep(0.02)

@@ -1,16 +1,3 @@
-"""
-eval_live.py
--------------
-Một lượt đánh giá THẬT qua API của server đang chạy (cần Postgres, Qdrant, retrieval, Ollama, như bản Docker):
-  1. tạo phiên tuyển dụng, nộp một lô CV mẫu (CV demo thật, CV đa dạng, ảnh scan, CV giả mâu thuẫn / injection),
-  2. đo thời gian từng CV, job xếp đầu, mức kiểm tra CV, cờ mâu thuẫn so với nhãn mong đợi,
-  3. gọi /api/validate-cv cho bộ file sai và chatbot hỏi một câu.
-Không đo chất lượng xếp hạng (cần nhãn người, xem eval_ablation); đây là kiểm tra tích hợp + tốc độ trên stack thật.
-
-CHẠY (từ gốc repo):  python src/agent/Eval/eval_live.py [--base http://localhost:8010]
-ĐẦU RA: src/agent/Eval/results/live_eval/{live_eval.md, live_eval.json}
-"""
-
 from __future__ import annotations
 
 import argparse

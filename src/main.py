@@ -1,30 +1,4 @@
-"""
-main.py — Web app + API cho Agent gợi ý việc làm (CV -> Job).
-
-  GET  /                    giao diện (src/web/static)
-  POST /api/runs            tải CV (PDF / DOCX / PNG / JPG, <= 10 MB) -> {"run_id"}; agent chạy nền
-  POST /api/batches         nhiều CV một lần (files=..., <= 30) -> {"batch_id"}; chạy lần lượt, không dừng kiểm tra hồ sơ
-  GET  /api/batches/{id}    tiến độ lô + việc phù hợp nhất của từng CV
-  GET  /api/runs/{run_id}   tiến độ từng bước + kết quả khi xong (xem lại được sau khi khởi động lại server);
-                            đọc CV xong -> status "review" + "profile" (hồ sơ máy đọc) chờ người dùng kiểm tra
-  POST /api/runs/{run_id}/jobs/{idx}/explain   giải thích job thứ idx (LLM viết theo yêu cầu, cache)
-  POST /api/runs/{run_id}/career-advice        lời tư vấn nghề (LLM viết khi danh sách việc đã hiện, cache)
-  POST /api/runs/{run_id}/confirm   hồ sơ đã sửa {title, years_experience, education, skills} ({} = giữ nguyên)
-                            -> agent chạy tiếp từ retrieve_jobs
-  GET  /api/suggest?kind=skill|title&q=   gợi ý khi sửa hồ sơ (đúng chính tả / cách gọi của nhà tuyển dụng)
-  GET  /api/suggest/check?items=a|b       kỹ năng có trong tin tuyển dụng không, cách viết chuẩn / gợi ý sửa
-  GET  /api/suggest/related-skills?title= kỹ năng hay đi kèm chức danh
-  GET  /api/health          trạng thái, có lượt nào đang chạy không
-  GET  /metrics             số đo cho Prometheus (thời gian từng bước agent, số lượt theo kết quả)
-  GET  /admin               trang admin; API /api/admin/* (header X-Admin-Token = biến môi trường ADMIN_TOKEN):
-                            overview (giám sát), jobs (tìm / xem / thêm / xoá), tasks (nhúng job thiếu vector,
-                            trích sẵn kỹ năng), models/cv-parser (đổi model đọc CV)
-  GET  /docs                Swagger (FastAPI tự sinh)
-
-CHẠY (từ src/):  python main.py      -> http://localhost:8000
-Cần Postgres cv_matching (job_postings) + Ollama (qwen2.5:3b) như Agent.
-"""
-
+import hashlib
 import json
 import os
 import sys
@@ -213,6 +187,8 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
         raise HTTPException(400, "File rỗng.")
     _check_signature(ext, data)
     _need_session(session_id)
+    if session_id and hashlib.sha256(data).hexdigest() in sessions.known_hashes(session_id):
+        raise HTTPException(409, "CV này đã có trong phiên.")
     run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters, session_id)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
@@ -243,10 +219,23 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
         data.append((f.filename, b))
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
     _need_session(session_id)
+    skipped = []
+    if session_id:
+        seen, fresh = sessions.known_hashes(session_id), []
+        for name, b in data:
+            h = hashlib.sha256(b).hexdigest()
+            if h in seen:
+                skipped.append(name)
+            else:
+                seen.add(h)
+                fresh.append((name, b))
+        data = fresh
+        if not data:
+            raise HTTPException(409, "Tất cả CV này đã có trong phiên.")
     batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters, session_id)
     if session_id:
         sessions.add_batch(session_id, batch_id)
-    return {"batch_id": batch_id}
+    return {"batch_id": batch_id, "skipped_duplicates": skipped}
 
 
 @app.get("/api/batches/{batch_id}")

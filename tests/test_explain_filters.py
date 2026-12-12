@@ -1,7 +1,3 @@
-"""
-test_explain_filters.py — lọc kỹ năng mềm chung chung + xếp mục thiếu (agent/explain.py), không cần model/DB.
-"""
-
 from agent.explain import filter_requirements, normalize_skills, rank_missing
 
 

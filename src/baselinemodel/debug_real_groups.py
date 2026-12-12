@@ -1,21 +1,5 @@
-"""
-debug_real_groups.py
-----------------------
-In chi tiết từng CV thật: ngành, file PDF, danh sách JD "relevant" theo
-keyword (weak label), và top-K JD mà mỗi baseline (Lexical / Semantic)
-xếp hạng cao nhất — để biết CỤ THỂ CV nào khớp JD nào, CV nào bị "mồ côi"
-(không có JD relevant trong pool), và 2 baseline đang match kiểu gì.
-
-Cách dùng:
-    python debug_real_groups.py --cv-sample-size 10 --jd-pool-size 50
-    python debug_real_groups.py --cv-sample-size 10 --jd-pool-size 50 --skip-semantic
-    python debug_real_groups.py --cv-sample-size 10 --jd-pool-size 50 --top-k 5
-"""
-
 from __future__ import annotations
-
 import argparse
-
 import real_config as rconfig
 from real_data_loader import load_real_cvs, load_real_jds, _is_relevant_by_category
 

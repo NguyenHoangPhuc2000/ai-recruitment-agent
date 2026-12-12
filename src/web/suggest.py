@@ -1,20 +1,4 @@
-"""
-suggest.py
------------
-Gợi ý khi người dùng sửa hồ sơ ở bước kiểm tra (vòng phản hồi): đúng chính tả và đúng CÁCH GỌI của nhà tuyển dụng
--> tăng khớp nguyên văn với yêu cầu job (agent/explain.SkillMatcher ưu tiên khớp nguyên văn), và nhãn phản hồi sạch hơn.
-
-Từ điển (nạp 1 lần, làm mới sau khi crawl):
-  kỹ năng : yêu cầu đã trích của job (job_skills) + kỹ năng trang tuyển dụng gắn (source_skills, ITviec / VietnamWorks,
-            có tiếng Việt) + từ vựng kỹ năng của thầy (agent/resources/hr_vocab.json, đã lọc mục không phải kỹ năng).
-            Điểm = số tin yêu cầu kỹ năng đó.
-  chức danh: tiêu đề gốc (bỏ phần chi nhánh sau " - ") xuất hiện >= 3 tin + mọi tiêu đề tin VN mới crawl.
-So khớp không phân biệt hoa-thường / dấu tiếng Việt ("ke toan" -> "Kế toán"), ưu tiên đầu cụm > đầu từ > chứa;
-gõ sai ("Pyhton") -> rapidfuzz khi khớp chuỗi không đủ.
-"""
-
 from __future__ import annotations
-
 import json
 import math
 import re

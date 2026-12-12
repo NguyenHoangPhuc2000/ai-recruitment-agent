@@ -1,22 +1,3 @@
-"""
-eval_latency.py
-----------------
-Metric hệ thống: thời gian từng bước của Agent CV -> Job chạy TRỌN LUỒNG trên N CV tổng hợp (cv_synth, nửa PDF có
-chữ, nửa ảnh phải OCR), giống lượt web nhưng bỏ bước người dùng kiểm tra hồ sơ (human_review=False).
-  - từng node LangGraph (stream "updates"), tổng lượt
-  - 2 bước LLM viết theo yêu cầu trên web: giải thích job #1 (khi mở "Xem bằng chứng") và tư vấn nghề
-Trước khi đo chạy 1 lượt nạp model (torch, bge-m3, RapidOCR, Ollama), ghi riêng cold_start.json.
-Báo p50 / p95 / mean / max mỗi bước (p95 trên 20 lượt = lượt chậm thứ 2, chỉ là ước lượng thô).
-Tài nguyên mỗi lượt (lấy mẫu 1 s/lần): RAM tiến trình eval (đỉnh), RAM máy còn trống (thấp nhất), GPU cả máy qua
-nvidia-smi (đỉnh bộ nhớ, % dùng trung bình — gồm cả Ollama vì Ollama là tiến trình riêng).
-
-CHẠY (từ src/, cần Postgres cv_matching + Ollama với CV2JOB_LLM):
-  python -m agent.Eval.eval_latency                 # 20 CV, chạy tiếp từ runs.jsonl nếu bị ngắt
-  python -m agent.Eval.eval_latency --n 5 --market vn
-  python -m agent.Eval.eval_latency --report        # chỉ tổng hợp lại runs.jsonl
-ĐẦU RA: agent/Eval/results/latency/{runs.jsonl, latency.json, latency.md}
-"""
-
 from __future__ import annotations
 
 import argparse

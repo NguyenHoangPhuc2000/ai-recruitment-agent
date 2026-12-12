@@ -1,32 +1,4 @@
-"""
-vector_db_tuning.py
---------------------
-Hạng mục 3: tinh chỉnh truy vấn + lưu trữ Vector DB dựa trên Recall@K / MRR.
-
-Mọi thí nghiệm chạy trên CÙNG bộ query/nhãn với embedding_benchmark.py và chia
-JD làm 2 nửa: DEV (chọn tham số) và TEST (báo cáo số cuối) để tránh chọn
-tham số rồi tự chấm điểm trên chính dữ liệu đã chọn.
-
-THÍ NGHIỆM
-  A. Biểu diễn CV         : cả CV vs chunk (điểm = max / mean-top2 các chunk)
-  B. Hybrid dense + BM25  : weighted (quét alpha) và RRF (quét k)
-  C. Rerank (tùy chọn)    : cross-encoder trên top-N      (--reranker BAAI/bge-reranker-v2-m3)
-  D. ANN (tùy chọn)       : quét m / ef_construct / hnsw_ef của Qdrant SERVER so với brute-force
-                            (--qdrant-url http://localhost:6333). Qdrant local mode
-                            (path=./qdrant_local_db hoặc :memory:) KHÔNG dùng HNSW — nó quét
-                            toàn bộ nên các tham số HNSW không có tác dụng ở chế độ đó.
-
-CHẠY (từ src/embeddings/)
-  python Eval/vector_db_tuning.py --model bge-m3 --jd-source pg
-  python Eval/vector_db_tuning.py --model lsa-256 --jd-source csv --jd-csv jds.csv
-  python Eval/vector_db_tuning.py --model bge-m3 --reranker BAAI/bge-reranker-v2-m3 --rerank-queries 100
-  python Eval/vector_db_tuning.py --model bge-m3 --qdrant-url http://localhost:6333
-
-ĐẦU RA (Eval/results/): vector_db_tuning.json, vector_db_tuning.md, vector_db_best_config.json
-"""
-
 from __future__ import annotations
-
 import argparse
 import itertools
 import json
