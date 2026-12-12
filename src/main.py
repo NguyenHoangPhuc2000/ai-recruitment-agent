@@ -130,7 +130,7 @@ def delete_session(session_id: str):
 
 @app.get("/api/sessions/{session_id}/ranking")
 def session_ranking(session_id: str):
-    """Rank completed CVs by JD skill evidence, hard requirements, and lexical JD similarity."""
+    """Xếp hạng CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD)."""
     try:
         r = sessions.rank(session_id)
     except ValueError as e:
