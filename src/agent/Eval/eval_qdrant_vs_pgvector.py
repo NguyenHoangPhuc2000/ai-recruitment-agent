@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval import eval_embedding_baseline as eb
 from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels, write_supplement
 
@@ -24,11 +24,11 @@ def load_labels() -> dict:
 
 
 def run(cvs: dict, cv_ids: list) -> list:
-    from qdrant_jobs import hybrid_search
-    from search import weighted_hybrid_search_top_k
+    from retrieval.qdrant_jobs import hybrid_search
+    from retrieval.search import weighted_hybrid_search_top_k
 
     from agent.dedupe import dedupe_jobs
-    from agent.job_nodes import build_job_query
+    from agent.graph.job_nodes import build_job_query
 
     runs = []
     for c in cv_ids:
@@ -95,7 +95,7 @@ def main():
         runs = run(cvs, cv_ids)
         path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in runs), encoding="utf-8")
     if a.write_supplement:  # cặp chưa nhãn trong top-10 hai hệ + 2 cặp mâu thuẫn (bỏ nhãn cũ để hiện lại trên trang)
-        from qdrant_jobs import _jobs_from_db
+        from retrieval.qdrant_jobs import _jobs_from_db
 
         extra = [{"cv_id": c, "jobs": _jobs_from_db([j])} for c, j in sorted(RELABEL)]
         write_supplement(runs + extra, {p: g for p, g in labels.items() if p not in RELABEL}, cvs, K, OUT, 14)

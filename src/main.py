@@ -145,7 +145,7 @@ async def validate_cv(file: UploadFile = File(...)):
     """Kiểm tra nhanh một file có phải CV đọc được không (không chạy agent): {ok, code, message, chars, source}.
     code: bad_signature | unreadable | no_text | not_cv. Đọc cả OCR nên ảnh / PDF scan có thể mất vài giây."""
     import tempfile
-    from parsers.cv_validate import check_cv_file
+    from parsers.cv_parser import check_cv_file
 
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
@@ -217,6 +217,8 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
             raise HTTPException(413, f"'{f.filename}': file rỗng hoặc lớn hơn 10 MB.")
         _check_signature(ext, b, f.filename)
         data.append((f.filename, b))
+        if sum(len(x) for _, x in data) > runs.MAX_BATCH_BYTES:
+            raise HTTPException(413, f"Tổng dung lượng lô vượt {runs.MAX_BATCH_BYTES // 2**20} MB; chia thành nhiều lô.")
     filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
     _need_session(session_id)
     skipped = []
@@ -373,7 +375,7 @@ class ProfileEdits(BaseModel):
     years_experience: Optional[float] = None
     education: Optional[str] = None
     skills: Optional[List[str]] = None
-    allow_training: bool = False      # cho phép lưu text CV làm dữ liệu cải thiện mô hình (agent/feedback.py)
+    allow_training: bool = False      # cho phép lưu text CV làm dữ liệu cải thiện mô hình (agent/graph/feedback.py)
 
 
 @app.post("/api/runs/{run_id}/confirm", status_code=202)

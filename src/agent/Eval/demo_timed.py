@@ -2,7 +2,7 @@ import json
 import sys
 import time
 
-from agent.workflow import build_job_recommendation_agent
+from agent.graph.workflow import build_job_recommendation_agent
 
 app = build_job_recommendation_agent()
 for cv_file in sys.argv[1:]:

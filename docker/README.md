@@ -91,7 +91,7 @@ tạo model `cv2job-core` trong container Ollama -> build image nếu chưa có 
 khởi động -> chờ app sẵn sàng. Chạy lại an toàn: bước đã xong thì bỏ qua.
 
 **Máy đích đã có Qdrant cũ** (cùng job, chỉ lệch luật metadata): `/admin` → Vector DB → "Cập nhật metadata", hoặc
-`cd src && python -m embeddings.qdrant_jobs refresh-meta` (không nhúng lại; 66k job ~30–55 phút).
+`cd src && python -m embeddings.retrieval.qdrant_jobs refresh-meta` (không nhúng lại; 66k job ~30–55 phút).
 
 **Kiểm sau khi chuyển:** `/admin` báo `Qdrant: 66.088 job, metadata đúng luật <META_VERSION>`; tải một CV ở trang chủ,
 kết quả có giải thích (không phải "Câu mẫu dựng từ dữ kiện (LLM lỗi)").

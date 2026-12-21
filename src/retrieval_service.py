@@ -38,7 +38,7 @@ load_dotenv(_SRC.parent / ".env")
 os.environ.pop("RETRIEVAL_URL", None)  # .env dùng chung với app: service phải chạy bge-m3 tại chỗ
 
 import embedding  # noqa: E402
-import qdrant_jobs  # noqa: E402
+from retrieval import qdrant_jobs  # noqa: E402
 
 app = FastAPI(title="CV2Job retrieval", description="bge-m3 + Qdrant cho agent, admin và crawler")
 _lock = threading.Lock()  # 1 lượt dùng GPU mỗi lúc (4 GB: song song dễ OOM)

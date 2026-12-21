@@ -6,13 +6,17 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from prometheus_client import Counter, Histogram
 
 _ROOT = Path(__file__).resolve().parents[2]
 RUN_DIR = _ROOT / "logs" / "web_runs"
 UPLOAD_DIR = _ROOT / "logs" / "web_uploads"
+
+# Lớp phiên (web/sessions.py) gắn hai hàm này khi được import; runs không import ngược lên sessions.
+session_jd_text: Callable[[str], str] = lambda sid: ""  # JD của phiên, "" nếu không có
+match_session: Callable[[str, Dict[str, Any], str], Optional[Dict[str, Any]]] = lambda sid, cv, text: None
 
 # Bước hiển thị cho người dùng (tên node LangGraph -> nhãn tiếng Việt)
 STEPS = [("parse_cv", "Đọc CV"), ("review_profile", "Bạn kiểm tra hồ sơ"), ("retrieve_jobs", "Tìm việc phù hợp"),
@@ -29,7 +33,7 @@ def _agent():
         if _app is None:
             from langgraph.checkpoint.memory import InMemorySaver
 
-            from agent.workflow import build_job_recommendation_agent
+            from agent.graph.workflow import build_job_recommendation_agent
 
             _app = build_job_recommendation_agent(checkpointer=InMemorySaver())
         return _app
@@ -92,9 +96,7 @@ def _session_fit(run: Dict[str, Any], state: Optional[Dict[str, Any]] = None) ->
     if not run.get("session") or "_cv" not in run:
         return
     try:
-        from web import sessions
-
-        run["session_fit"] = sessions.match_run(run["session"], *run["_cv"])
+        run["session_fit"] = match_session(run["session"], *run["_cv"])
     except Exception as e:  # LLM / retrieval lỗi: lượt vẫn xong, xếp hạng lùi về hồ sơ đã parse
         print(f"[web] so với JD của phiên lỗi ({type(e).__name__}: {e})")
 
@@ -157,9 +159,11 @@ def _state(run_id: str) -> Dict[str, Any]:
 
 
 def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, Any]] = None,
-            human_review: bool = True) -> None:
+            human_review: bool = True, parse_only: bool = False) -> None:
     """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra).
-    human_review=False (xử lý theo lô): chạy thẳng tới hết, không dừng hỏi."""
+    human_review=False (xử lý theo lô): chạy thẳng tới hết, không dừng hỏi.
+    parse_only=True (lô của phiên có JD): dừng ở review_profile và kết thúc lượt luôn — HR chỉ cần hồ sơ + so với JD,
+    không tìm việc cho ứng viên (bỏ retrieve / rank / giải thích, phần tốn thời gian nhất của một lượt)."""
     run = _runs[run_id]
     with _busy:
         run["status"], run["started_at"] = "running", time.time()
@@ -167,7 +171,9 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
             state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": human_review,
                      "filters": filters or {}}
             pause = _stream(run, state)
-            if pause is None:  # không dừng (vd đã tắt human_review) -> xong luôn
+            if pause is None or parse_only:  # không dừng (đã tắt human_review) hoặc chỉ cần hồ sơ -> xong luôn
+                if parse_only:
+                    run["steps"] = [s for s in run["steps"] if s["status"] == "done"]
                 state = _state(run_id)
                 run["result"] = _result(state)
                 _session_fit(run, state)
@@ -192,9 +198,9 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
 
 
 def _prefetch(run_id: str, jobs_ready: threading.Event) -> None:
-    """Tìm job + trích kỹ năng sẵn trong lúc người dùng đọc hồ sơ (agent/job_nodes.prefetch); lỗi thì bỏ qua."""
+    """Tìm job + trích kỹ năng sẵn trong lúc người dùng đọc hồ sơ (agent/graph/job_nodes.prefetch); lỗi thì bỏ qua."""
     try:
-        from agent.job_nodes import prefetch
+        from agent.graph.job_nodes import prefetch
 
         t = time.perf_counter()
         prefetch(_state(run_id), jobs_ready)
@@ -313,11 +319,14 @@ def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str
 # không dừng ở bước kiểm tra hồ sơ, chạy lần lượt trên một luồng (máy 1 GPU — chạy song song chỉ tranh nhau VRAM).
 # Danh sách lượt của lô lưu logs/web_runs/batch_<id>.json.
 # --------------------------------------------------------------------------
-MAX_BATCH = 30
+MAX_BATCH = 100
+MAX_BATCH_BYTES = 200 * 1024 * 1024  # tổng dung lượng một lô (máy 7,4 GB RAM giữ cả lô trong bộ nhớ khi nhận)
 
 
 def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] = None, session: str = "") -> str:
-    """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy)."""
+    """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy).
+    Phiên có JD: mỗi CV chỉ đọc hồ sơ + so với JD (parse_only)."""
+    parse_only = bool(session and session_jd_text(session))
     batch_id = uuid.uuid4().hex[:12]
     items = [(*_new_run(name, data, filters, batch_id, session), name) for name, data in files]
     RUN_DIR.mkdir(parents=True, exist_ok=True)
@@ -326,7 +335,7 @@ def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] =
 
     def _run_all():
         for run_id, cv_path, _ in items:
-            _worker(run_id, cv_path, top_k, filters, human_review=False)  # _worker tự chờ _busy
+            _worker(run_id, cv_path, top_k, filters, human_review=parse_only, parse_only=parse_only)  # tự chờ _busy
 
     threading.Thread(target=_run_all, daemon=True).start()
     return batch_id
@@ -372,7 +381,7 @@ def warm_up() -> None:
             _warming.set()
             t = time.perf_counter()
             try:
-                import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+                import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
                 from embedding import encode_query
                 from parsers.cv_parser import _ocr_engine
 
@@ -382,9 +391,9 @@ def warm_up() -> None:
                 # Nạp trang bảng / index job_postings vào cache Postgres: container DB vừa khởi động thì lượt tìm
                 # đầu tiên đọc đĩa lạnh và vượt statement_timeout 30 s (đo trong Docker 2026-10-13)
                 if os.getenv("SEARCH_BACKEND", "qdrant") == "qdrant":  # cùng backend với retrieve_jobs_node
-                    from qdrant_jobs import hybrid_search as warm_search
+                    from retrieval.qdrant_jobs import hybrid_search as warm_search
                 else:
-                    from search import weighted_hybrid_search_top_k as warm_search
+                    from retrieval.search import weighted_hybrid_search_top_k as warm_search
                 warm_search("customer service manager with sales experience", k=10)
                 from web.suggest import vocab
 

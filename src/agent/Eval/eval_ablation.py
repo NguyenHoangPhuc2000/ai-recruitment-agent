@@ -11,7 +11,7 @@ import pandas as pd
 
 import agent.Eval.eval_rerank as R
 from agent.Eval.tune_cv2job_weights import _HERE, LAB, read_labels, run_searches, write_supplement
-from agent.job_nodes import build_job_query
+from agent.graph.job_nodes import build_job_query
 
 OUT = LAB / "ablation"
 METHODS = ["B1_bm25", "B2_bge-m3", "V1_hybrid", "V2_ce", "V3_multi", "Vfinal_agent"]
@@ -40,7 +40,7 @@ def bm25_runs(cands: Dict[str, Dict]) -> Dict[str, List[Dict]]:
     from rank_bm25 import BM25Okapi
 
     from db import get_db_connection
-    from sparse_search import STOP_WORDS
+    from retrieval.sparse_search import STOP_WORDS
 
     cols = "job_id, title, company, experience, description"
     conn = get_db_connection()

@@ -233,11 +233,15 @@ def _page_text(page) -> str:
     return "\n".join(p for p in parts if p)
 
 
+_SRGB_8BIT = np.arange(256, dtype=np.float32) / 255
+# sRGB -> tuyen tinh cho ca 256 muc 8-bit, tinh 1 lan: tra bang thay vi luy thua tung diem anh (cung ket qua float32)
+_LINEAR_8BIT = np.where(_SRGB_8BIT <= 0.03928, _SRGB_8BIT / 12.92, ((_SRGB_8BIT + 0.055) / 1.055) ** 2.4)
+
+
 def _render_luminance(pdf_doc, index: int) -> np.ndarray:
     """Do sang tung diem anh cua trang THAT SU hien thi: nen la rect, path hay anh deu nhu nhau."""
-    rgb = np.asarray(pdf_doc[index].render(scale=RENDER_SCALE).to_pil().convert("RGB"), dtype=np.float32) / 255
-    v = np.where(rgb <= 0.03928, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    return v @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    rgb = np.asarray(pdf_doc[index].render(scale=RENDER_SCALE).to_pil().convert("RGB"))
+    return _LINEAR_8BIT[rgb] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 
 def _pdf_reasons(ch: Dict[str, Any], lum: np.ndarray, bbox, median_size: float, cfg: GuardConfig) -> List[str]:

@@ -13,12 +13,12 @@ if str(_EMBEDDINGS_DIR) not in sys.path:
 
 from db import count_job_postings
 from embedding import encode_query, get_model
-from search import (
+from retrieval.search import (
     hybrid_search_top_k,
     semantic_search_top_k,
     weighted_hybrid_search_top_k,
 )
-from sparse_search import sparse_search_top_k
+from retrieval.sparse_search import sparse_search_top_k
 
 DEFAULT_QUERY = "python developer with 3 years of experience"
 REQUIRED_KEYS_DENSE = {"job_id", "title", "company", "experience", "description", "distance"}

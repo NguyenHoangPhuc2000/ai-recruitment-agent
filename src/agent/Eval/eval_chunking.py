@@ -8,10 +8,10 @@ from typing import Dict, List
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval import eval_embedding_baseline as eb
 from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels
-from agent.job_nodes import build_job_query
+from agent.graph.job_nodes import build_job_query
 
 OUT = LAB / "chunking"
 CACHE = eb.CACHE
@@ -86,7 +86,7 @@ def main():
     queries = [build_job_query(cvs[c]["parsed"], cvs[c]["text"]) for c in cv_ids]
 
     from config import settings
-    from qdrant_jobs import M3Encoder
+    from retrieval.qdrant_jobs import M3Encoder
 
     eb.unload_ollama()
     enc = M3Encoder(max_length=512)  # ~1,1 GB VRAM fp16
@@ -185,14 +185,14 @@ def main():
 
 def qdrant_check(enc, jobs, cv_ids, qd, qs, labels, rankings) -> List[Dict]:
     """Nạp section vào Qdrant (job_chunks_eval) rồi tìm lại bằng search_jobs; kết quả phải khớp offline."""
-    from qdrant_jobs import client, ingest, search_jobs
+    from retrieval.qdrant_jobs import client, ingest, search_jobs
 
     coll = "job_chunks_eval"
     qc = client()
     timing = {}
     if not qc.collection_exists(coll) or qc.count(coll).count < len(jobs):  # < 1 đoạn/job = lần nạp trước bị ngắt
-        import agent.nodes  # noqa: F401
-        from qdrant_jobs import _jobs_from_db
+        import agent.graph.nodes  # noqa: F401
+        from retrieval.qdrant_jobs import _jobs_from_db
 
         full = _jobs_from_db([j["job_id"] for j in jobs])  # metadata đủ cột (company, location, source, ...)
         st = ingest(full, coll, "section", recreate=True, encoder=enc)

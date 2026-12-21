@@ -47,7 +47,7 @@ def skill_diff(original: List[str], edited: List[str], cv_text: str) -> Dict[str
 
 def record(state: Dict[str, Any]) -> Dict[str, Any]:
     """Ghi 1 dòng cv_feedback từ state sau review_profile. Trả tóm tắt để ghi log / decisions."""
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from psycopg2.extras import Json
 
     import parsers.cv_parser as cvp
@@ -78,7 +78,7 @@ def record(state: Dict[str, Any]) -> Dict[str, Any]:
 
 def stats() -> Dict[str, Any]:
     """Độ chính xác của bộ đọc CV trên CV thật (từ cv_feedback) cho trang admin."""
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
     from db import get_db_connection
 
     conn = get_db_connection()
@@ -107,7 +107,7 @@ def stats() -> Dict[str, Any]:
             "user_claims": sum(len((r[1] or {}).get("added_not_in_text") or []) for r in rows)}
 
 
-if __name__ == "__main__":  # số cho báo cáo: python -m agent.feedback (từ src/)
+if __name__ == "__main__":  # số cho báo cáo: python -m agent.graph.feedback (từ src/)
     import json
 
     print(json.dumps(stats(), ensure_ascii=False, indent=2, default=float))

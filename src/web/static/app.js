@@ -682,7 +682,7 @@ async function askChat(q) {
 
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); askChat($("chat-q").value); });
 
-// Quyết định của agent (agent/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích
+// Quyết định của agent (agent/graph/controller.py): thử lại, đổi cách tìm, tự kiểm giải thích
 const ACTION_VN = { reparse: "Đọc lại CV", reparse_ocr: "Đọc lại CV bằng OCR", reparse_failed: "Đọc lại CV thất bại",
   "retry:cv_text": "Tìm lại", "retry:profile": "Tìm lại bằng hồ sơ", accept_result: "Dùng kết quả hiện có",
   re_extract: "Trích lại yêu cầu job", drop_ungrounded: "Bỏ mục không có căn cứ" };

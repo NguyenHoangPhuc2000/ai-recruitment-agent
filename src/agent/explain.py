@@ -36,9 +36,9 @@ _encode_lock = threading.Lock()
 
 
 def _ensure_paths() -> None:
-    """db.py / embedding.py nằm ở src/embeddings và import kiểu phẳng; agent.nodes thiết lập sys.path đó.
+    """db.py / embedding.py nằm ở src/embeddings và import kiểu phẳng; agent.graph.nodes thiết lập sys.path đó.
     Gọi trước các import đó để explain.py dùng độc lập (ngoài graph) cũng chạy."""
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
 _TIMEOUT = 180
 
 _JOB_SKILLS_PROMPT = """Extract the skills, tools, certifications and qualifications REQUIRED by this job posting.
@@ -65,8 +65,9 @@ JSON:"""
 
 def skills_label(model: str = DEFAULT_MODEL) -> str:
     """Nhãn lưu kỹ năng job (khoá cache + cột job_skills_model): model + phiên bản prompt.
-    qwen3 giữ prompt gốc và nhãn cũ (= tên model) để dùng lại kết quả đã trích."""
-    return model if model.startswith("qwen3") else f"{model}@v2"
+    "@spans" = prompt trích cụm kỹ năng theo đoạn (agent/span_tasks.py, LLM lõi học trên SkillSpan); kết quả của
+    prompt cũ (nhãn "<model>@v2" / tên qwen3) không dùng lại."""
+    return f"{model}@spans"
 
 
 _VERBALIZE_PROMPT = """Bạn là cố vấn nghề nghiệp. Viết MỘT câu tiếng Việt (tối đa 40 từ) giải thích vì sao công việc này
@@ -82,6 +83,16 @@ Trả về JSON: {{"summary": "..."}}"""
 
 def _has(term: str, text: str) -> bool:
     return bool(term) and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.IGNORECASE) is not None
+
+
+_GROUND_STOP = {"and", "or", "of", "the", "a", "an", "in", "with", "for", "to", "skills", "skill", "experience",
+                "knowledge", "ability", "strong", "proficiency", "years", "year", "degree"}
+
+
+def grounded(skill: str, job_text: str) -> bool:
+    """Kỹ năng có ít nhất một từ nội dung xuất hiện trong văn bản job."""
+    words = [w for w in re.findall(r"[a-z0-9+#]+", skill.lower()) if w not in _GROUND_STOP and len(w) > 1]
+    return bool(words) and any(_has(w, job_text) for w in words)
 
 
 # --------------------------------------------------------------------------
@@ -363,16 +374,19 @@ def cached_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str],
 
 
 def extract_job_skills(job: Dict, model: str = DEFAULT_MODEL) -> Tuple[List[str], Dict[str, int], float]:
-    prompt = _JOB_SKILLS_PROMPT if skills_label(model) == model else _JOB_SKILLS_PROMPT_V2
-    out, tokens, sec = llm_json(prompt.format(
-        title=job.get("title", ""), description=(job.get("description") or "")[:MAX_JOB_CHARS]), model)
-    skills, seen = [], set()
-    for s in out.get("required_skills") or []:
-        s = str(s).strip(" .;:-")
-        if s and len(s) <= 60 and s.lower() not in seen:
-            seen.add(s.lower())
-            skills.append(s)
-    return skills[:12], tokens, sec
+    """Cụm kỹ năng NGUYÊN VĂN trong tin (tiêu đề + mô tả <= MAX_JOB_CHARS): trích theo đoạn <= 1.500 ký tự như lúc train
+    trên SkillSpan rồi gộp; chỉ giữ cụm <= 4 từ (cụm dài dạng câu khó khớp với CV), không giới hạn số lượng."""
+    from agent.span_tasks import chunk_groups, merge_skills, skills_prompt
+
+    text = f"{job.get('title', '')}\n{(job.get('description') or '')[:MAX_JOB_CHARS]}"
+    lines = [x for ln in text.splitlines() for x in re.split(r"(?<=[.!?])\s+", ln.strip()) if x]
+    outs, tokens, sec = [], {"prompt_tokens": 0, "completion_tokens": 0}, 0.0
+    for g in chunk_groups(lines):
+        out, t, s = llm_json(skills_prompt("\n".join(lines[i] for i in g)), model)
+        outs.append(out)
+        tokens = {k: tokens[k] + int(t.get(k, 0)) for k in tokens}
+        sec += s
+    return [x for x in merge_skills(outs) if len(x) <= 60 and len(x.split()) <= 4], tokens, sec
 
 
 def remember_vectors(phrases: List[str], vecs) -> None:

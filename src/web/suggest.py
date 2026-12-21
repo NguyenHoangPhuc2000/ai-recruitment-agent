@@ -30,7 +30,7 @@ def _pick_display(variants: Counter) -> str:
 
 
 def _build() -> Dict[str, List[Tuple[str, str, int]]]:
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from agent.explain import filter_requirements
     from agent.hr_reasoning import base_vocab
     from db import get_db_connection
@@ -140,7 +140,7 @@ def check(kind: str, text: str) -> Dict:
 
 def related_skills(title: str, limit: int = 12, exclude: Optional[List[str]] = None) -> List[Dict]:
     """Kỹ năng hay được yêu cầu cho chức danh này (đếm trên các tin có tiêu đề chứa chức danh) -> gợi ý thêm vào hồ sơ."""
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
     from db import get_db_connection
 
     title = " ".join(str(title or "").split())[:80]

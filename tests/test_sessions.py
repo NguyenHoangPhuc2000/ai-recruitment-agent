@@ -1,5 +1,3 @@
-import time
-
 from tests.test_api import PDF, fake_agent  # noqa: F401  (fixture dùng lại)
 
 
@@ -31,13 +29,9 @@ def test_validation_and_missing(client):
 def test_runs_and_batches_join_session(client, fake_agent):
     sid = make(client)
     rid = client.post("/api/runs", files={"file": pdf(1)}, data={"session_id": sid}).json()["run_id"]
-    t = time.time()
-    while client.get(f"/api/runs/{rid}").json()["status"] not in ("review", "done", "error") and time.time() - t < 5:
-        time.sleep(0.02)
+    client.settle()
     bid = client.post("/api/batches", files=[("files", pdf(2)), ("files", pdf(3))], data={"session_id": sid}).json()["batch_id"]
-    t = time.time()
-    while client.get(f"/api/batches/{bid}").json()["finished"] < 2 and time.time() - t < 5:
-        time.sleep(0.02)
+    client.settle()
     s = client.get(f"/api/sessions/{sid}").json()
     assert len(s["runs"]) == 3 and s["runs"][0]["id"] == rid
     assert [r["batch"] for r in s["runs"]] == [None, bid, bid]
@@ -58,6 +52,7 @@ def test_ranking(client, fake_agent, monkeypatch):
     monkeypatch.setattr(explain, "SkillMatcher", M)
     skills = [["Excel", "Kế toán"]]
     monkeypatch.setattr(explain, "extract_job_skills", lambda job: (skills[0], {}, 0.0))
+    monkeypatch.setattr("agent.fit.predict_fit", lambda cv, jd: (2, 0.0))  # nhãn fit của LLM lõi
     assert client.get("/api/sessions/nope/ranking").status_code == 404
     assert client.get(f"/api/sessions/{make(client)}/ranking").status_code == 400  # không có JD
     sid = make(client, jd_text="Cần Excel, Kế toán")
@@ -66,16 +61,18 @@ def test_ranking(client, fake_agent, monkeypatch):
     skills[0] = ["Excel", "Kế toán"]
     assert client.get(f"/api/sessions/{sid}/ranking").json()["ranking"] == []
     bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
-    t = time.time()
-    while client.get(f"/api/batches/{bid}").json()["finished"] < 1 and time.time() - t < 5:
-        time.sleep(0.02)
+    client.settle()
     r = client.get(f"/api/sessions/{sid}/ranking").json()
     assert r["jd"]["skills"] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
     assert r["ranking"][0]["score"] == len(r["ranking"][0]["matched"]) / 2
     # lượt xong trong phiên có JD: đã so với toàn văn CV, chỉ lưu kết quả so (không lưu text)
     rid = r["ranking"][0]["id"]
     fit = client.get(f"/api/runs/{rid}").json()["session_fit"]
-    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing"}
+    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing", "fit"}
+    assert fit["fit"] == 2 and r["ranking"][0]["fit"] == 2
+    # lô của phiên có JD chỉ đọc hồ sơ: không tìm việc cho ứng viên
+    run = client.get(f"/api/runs/{rid}").json()
+    assert run["status"] == "done" and not run["result"]["jobs"] and all(x["status"] == "done" for x in run["steps"])
     skills[0] = ["SAP"]  # JD sửa sau khi CV đã chạy, không còn toàn văn (graph giả không có text) -> lùi về hồ sơ đã parse
     client.patch(f"/api/sessions/{sid}", json={"jd_text": "Cần SAP"})
     r = client.get(f"/api/sessions/{sid}/ranking").json()
@@ -109,9 +106,7 @@ def test_ranking_similar_is_not_matched(client, fake_agent, monkeypatch):
     monkeypatch.setattr(explain, "extract_job_skills", lambda job: (jd[0], {}, 0.0))
     sid = make(client, jd_text="Cần Excel")
     bid = client.post("/api/batches", files=[("files", PDF)], data={"session_id": sid}).json()["batch_id"]
-    t = time.time()
-    while client.get(f"/api/batches/{bid}").json()["finished"] < 1 and time.time() - t < 5:
-        time.sleep(0.02)
+    client.settle()
     rid = client.get(f"/api/sessions/{sid}").json()["runs"][0]["id"]
     runs._runs[rid]["_cv"] = ({"skills": ["Excel"]}, "Excel. Generated 40 leads per month. Processed invoices.")
     jd[0] = ["Excel", "Payroll processing", "Lead generation", "SAP"]
@@ -251,3 +246,10 @@ def test_session_chat_without_jd_lists_cvs(client, monkeypatch):
     monkeypatch.setattr("llm_client.generate_stream", lambda payload, timeout: (prompts.append(payload["prompt"]), iter(["CV 1 là An, có kỹ năng Python."]))[1])
     r = client.post(f"/api/sessions/{sid}/chat", json={"question": "Tóm tắt các CV"}).json()
     assert r["source"] == "llm" and "không có JD" in prompts[0] and "years_mismatch (medium): khai 9 năm" in prompts[0]
+
+def test_order_key():
+    """Fit trước, độ phủ kỹ năng sau; CV chưa có nhãn fit đứng sau CV có nhãn."""
+    from web.sessions import order_key
+
+    rows = [(None, 1.0), (0, 0.9), (2, 0.1), (1, 0.5), (2, 0.6)]
+    assert sorted(rows, key=lambda r: order_key(*r), reverse=True) == [(2, 0.6), (2, 0.1), (1, 0.5), (0, 0.9), (None, 1.0)]

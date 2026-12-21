@@ -134,7 +134,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # 3. Qdrant: collection "jobs" mà agent CV -> Job tìm (embeddings/qdrant_jobs.py) + index CV cho chiều JD -> CV.
+  # 3. Qdrant: collection "jobs" mà agent CV -> Job tìm (embeddings/retrieval/qdrant_jobs.py) + index CV cho chiều JD -> CV.
   #    Bật khi cần: docker compose --profile qdrant up -d
   vector-db:
     image: qdrant/qdrant:v1.19.2

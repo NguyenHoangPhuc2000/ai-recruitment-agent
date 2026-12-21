@@ -31,8 +31,8 @@ from psycopg2 import sql
 from config import settings
 from db import get_db_connection
 from embedding import encode_query, _debug_step
-from fusion import reciprocal_rank_fusion
-from sparse_search import (  # noqa: F401  (re-export: explain_hybrid, debug_nurse_case, baseline1_lexical dùng)
+from retrieval.fusion import reciprocal_rank_fusion
+from retrieval.sparse_search import (  # noqa: F401  (re-export: explain_hybrid, debug_nurse_case, baseline1_lexical dùng)
     STOP_WORDS,
     _MAX_OR_QUERY_WORDS,
     _extract_safe_words,
@@ -204,7 +204,7 @@ def weighted_hybrid_search_top_k(
             settings.semantic_weight / settings.keyword_weight (0.8/0.2),
             có thể override tại chỗ khi gọi hàm để thử nghiệm.
         raise_errors: True = ném lỗi (vd statement_timeout) thay vì trả [] — agent cần phân biệt "DB lỗi" với
-            "không có job phù hợp" để chọn cách xử lý (agent/job_nodes.py). Mỗi job có thêm semantic_sim = cosine
+            "không có job phù hợp" để chọn cách xử lý (agent/graph/job_nodes.py). Mỗi job có thêm semantic_sim = cosine
             thô với query (hybrid_score đã chuẩn hoá min-max trong lượt nên không cho biết lượt tìm tốt hay kém).
         candidate_pool_size: số ứng viên lấy từ MỖI nhánh (semantic,
             keyword) trước khi hợp nhất — mặc định 100 theo notebook gốc.

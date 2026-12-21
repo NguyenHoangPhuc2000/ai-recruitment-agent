@@ -19,7 +19,7 @@ def load_jsonl(path: Path) -> List[Dict]:
 
 
 def db_job_ids(prefix: str) -> set:
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
     conn = get_db_connection()
@@ -81,7 +81,7 @@ def embed_text(job: Dict) -> str:
 def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int:
     """Nạp job mới, bỏ tin đăng lại. extract_skills: trích sẵn kỹ năng (LLM, ~3 s/job) để lượt tìm
     việc đầu tiên gặp job này không phải chờ."""
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
     from psycopg2.extras import Json
 
     from db import get_db_connection
@@ -121,7 +121,7 @@ def ingest(jobs: List[Dict], batch: int = 8, extract_skills: bool = True) -> int
             n += len(part)
             print(f"  nạp DB {n}/{len(jobs)}", flush=True)
             try:  # agent tìm trên Qdrant: job mới phải vào cả collection "jobs"
-                from qdrant_jobs import sync_jobs
+                from retrieval.qdrant_jobs import sync_jobs
 
                 sync_jobs([j["job_id"] for j in part])
             except Exception as e:  # Qdrant tắt: Postgres đã có, nút "cập nhật Vector DB" của admin nạp bù
@@ -154,7 +154,7 @@ def _free_embedding_gpu() -> None:
         return
     import gc
 
-    import qdrant_jobs
+    from retrieval import qdrant_jobs
     import torch
 
     embedding._model, qdrant_jobs._enc = None, None  # qdrant_jobs dùng chung trọng số
@@ -179,7 +179,7 @@ def _unload_llm() -> None:
 
 def ensure_filter_support() -> int:
     """Index theo nguồn (bộ lọc "tin VN mới crawl" tìm chính xác trên tập nhỏ) + bổ sung lang cho job crawl chưa có."""
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
     from db import get_db_connection
 
     conn = get_db_connection()

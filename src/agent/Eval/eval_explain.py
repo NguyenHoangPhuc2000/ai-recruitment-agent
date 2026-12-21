@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import re
 import time
 from pathlib import Path
 from typing import Dict, List
@@ -11,8 +10,8 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (thiết lập sys.path cho embeddings/, parsers/)
-from agent.explain import SkillMatcher, _has, cv_phrases, explain_job
+import agent.graph.nodes  # noqa: F401  (thiết lập sys.path cho embeddings/, parsers/)
+from agent.explain import SkillMatcher, _has, cv_phrases, explain_job, grounded
 
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
@@ -21,17 +20,6 @@ BACKFILL = _HERE / "cv2job_backfill.jsonl"
 CVS_FIXTURE = _HERE / "cv2job_cvs.jsonl"
 EVAL_LOG = _SRC.parent / "logs" / "eval_cv2job_latest.json"
 OUT_DIR = _HERE / "results"
-_STOP = {"and", "or", "of", "the", "a", "an", "in", "with", "for", "to", "skills", "skill", "experience",
-         "knowledge", "ability", "strong", "proficiency", "years", "year", "degree"}
-
-
-def _content_words(s: str) -> List[str]:
-    return [w for w in re.findall(r"[a-z0-9+#]+", s.lower()) if w not in _STOP and len(w) > 1]
-
-
-def grounded(skill: str, job_text: str) -> bool:
-    words = _content_words(skill)
-    return bool(words) and any(_has(w, job_text) for w in words)
 
 
 # --------------------------------------------------------------------------
@@ -88,7 +76,7 @@ def _dedupe_top(cv: Dict, jobs: List[Dict], k: int = 5) -> List[Dict]:
 # Các cách giải thích -> {job_skills, matched_skills, missing_skills, reason, latency_s, method}
 # --------------------------------------------------------------------------
 def e0_current(job: Dict, cv: Dict, cv_text: str) -> Dict:
-    from agent.job_nodes import _llm_explain_one, _matched_skills, _reason
+    from agent.graph.job_nodes import _llm_explain_one, _matched_skills, _reason
     from security.cv_guard import wrap_untrusted
 
     t0 = time.perf_counter()

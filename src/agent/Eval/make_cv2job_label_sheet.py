@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 from typing import Dict, List
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.job_nodes import parsed_prefix_query  # query cũ của Agent lúc tạo pool (hybrid_agent)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
+from agent.graph.job_nodes import parsed_prefix_query  # query cũ của Agent lúc tạo pool (hybrid_agent)
 
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
@@ -29,7 +29,7 @@ def html_template() -> str:
 
 
 def run_systems(query: str, raw: str, depth: int) -> Dict[str, List[Dict]]:
-    from search import semantic_search_top_k, weighted_hybrid_search_top_k
+    from retrieval.search import semantic_search_top_k, weighted_hybrid_search_top_k
 
     return {"hybrid_agent": weighted_hybrid_search_top_k(query, k=depth),
             "hybrid_rawtext": weighted_hybrid_search_top_k(raw, k=depth),

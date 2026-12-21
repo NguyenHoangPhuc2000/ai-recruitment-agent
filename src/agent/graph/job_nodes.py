@@ -3,8 +3,8 @@ import re
 from typing import Any, Dict, List
 
 
-from agent.nodes import _log  # nodes.py cũng thiết lập sys.path cho embeddings/parsers
-from agent.state import AgentState
+from agent.graph.nodes import _log  # nodes.py cũng thiết lập sys.path cho embeddings/parsers
+from agent.graph.state import AgentState
 
 DEFAULT_TOP_K = 5
 RERANK_POOL = 10  # số ứng viên lấy từ search để rerank (đã đo: top-10 -> top-5)
@@ -97,7 +97,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     print("[CV->Job 2] Retrieving jobs...")
     import os
 
-    from agent.controller import WEAK_SIM
+    from agent.graph.controller import WEAK_SIM
 
     k = int(state.get("top_k") or DEFAULT_TOP_K)
     strategy = state.get("retrieve_strategy") or "cv_text"
@@ -116,7 +116,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
     if backend == "qdrant":
         try:
             from agent.explain import cv_phrases, remember_vectors
-            from qdrant_jobs import search_and_embed
+            from retrieval.qdrant_jobs import search_and_embed
 
             # cụm CV cho rank_jobs encode luôn trong lời gọi tìm kiếm (1 lần nạp bge-m3 thay vì 2)
             phrases = cv_phrases(cv)
@@ -129,7 +129,7 @@ def retrieve_jobs_node(state: AgentState) -> Dict:
             backend = "pgvector (Qdrant lỗi)"
     try:
         if jobs is None:
-            from search import weighted_hybrid_search_top_k
+            from retrieval.search import weighted_hybrid_search_top_k
 
             from job_sections import META_FILTER_KEYS, extract_metadata, meta_matches
 
@@ -170,7 +170,7 @@ def prefetch(state: AgentState, jobs_ready=None) -> None:
 
     from agent.career import current_level, next_level, next_paths
     from agent.explain import cv_phrases, explain_jobs, remember_vectors
-    from qdrant_jobs import search_and_embed
+    from retrieval.qdrant_jobs import search_and_embed
 
     cv, text = state.get("parsed_cv") or {}, state.get("cv_clean_text", "")
     query = build_job_query(cv, text)

@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval.report_data_stats import BLUE, INK, MUTED, ORANGE, OUT, SURFACE, save, style
 
 

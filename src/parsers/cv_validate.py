@@ -2,8 +2,7 @@ from __future__ import annotations
 import re
 import zipfile
 from io import BytesIO
-from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from parsers.experience import RANGE_RE
 
@@ -60,22 +59,3 @@ def check_text(text: str) -> None:
     dates = bool(RANGE_RE.search(text))
     if len(text) > MAX_CHARS or not _CORE.search(text) or contact + min(sections, 2) + dates < 3:
         raise CVRejected("not_cv")
-
-
-def check_cv_file(path: str | Path) -> Dict[str, Any]:
-    """{'ok', 'code', 'message', 'chars', 'source'}; không bao giờ raise."""
-    from parsers.cv_parser import get_cv_text
-
-    path = Path(path)
-    try:
-        check_signature(path.suffix.lower(), path.read_bytes())
-        got = get_cv_text(path)
-    except CVRejected as e:
-        return {"ok": False, "code": e.code, "message": e.message, "chars": 0, "source": None}
-    except Exception:
-        return {"ok": False, "code": "unreadable", "message": MESSAGES["unreadable"], "chars": 0, "source": None}
-    try:
-        check_text(got["text"])
-    except CVRejected as e:
-        return {"ok": False, "code": e.code, "message": e.message, "chars": len(got["text"]), "source": got["source"]}
-    return {"ok": True, "code": None, "message": "", "chars": len(got["text"]), "source": got["source"]}

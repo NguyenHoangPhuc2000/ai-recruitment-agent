@@ -103,14 +103,19 @@ def list_all() -> List[Dict[str, Any]]:
     return sorted(out, key=lambda s: -s["created_at"])
 
 
+def jd_required_skills(title: str, text: str) -> List[str]:
+    """Kỹ năng yêu cầu của một JD (cùng bộ trích kỹ năng với tin tuyển dụng của agent); dùng cả ở eval xếp hạng lô."""
+    from agent.explain import extract_job_skills, filter_requirements, normalize_skills
+    from parsers.jd_schema import validate_jd_fields
+
+    skills = filter_requirements(normalize_skills(extract_job_skills({"title": title, "description": text})[0]))
+    return validate_jd_fields({"required_skills": skills})[0]["required_skills"]  # cùng schema với JD của agent: chuỗi, bỏ trùng, <= 60
+
+
 def _jd_skills(s: Dict[str, Any]) -> List[str]:
     """Kỹ năng JD của phiên; gọi LLM một lần cho mỗi phiên (cùng bộ trích kỹ năng với tin tuyển dụng của agent) rồi lưu."""
     if not (s.get("jd") or {}).get("skills"):
-        from agent.explain import extract_job_skills, filter_requirements, normalize_skills
-        from parsers.jd_schema import validate_jd_fields
-
-        skills = filter_requirements(normalize_skills(extract_job_skills({"title": s["jd_title"], "description": s["jd_text"]})[0]))
-        skills = validate_jd_fields({"required_skills": skills})[0]["required_skills"]  # cùng schema với JD của agent: chuỗi, bỏ trùng, <= 60
+        skills = jd_required_skills(s["jd_title"], s["jd_text"])
         if not skills:
             raise ValueError("Không trích được kỹ năng nào từ JD (LLM lỗi hoặc JD quá ngắn); thử lại sau.")
         with _lock:
@@ -131,7 +136,27 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
 
     skills, ph = _jd_skills(s), cv_phrases(cv)
     m = _match(SkillMatcher(), skills, ph, text or "\n".join(ph))
-    return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"]}
+    return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"],
+            "fit": _fit(s, text or "\n".join(ph))}
+
+
+def _fit(s: Dict[str, Any], text: str) -> Optional[int]:
+    """Nhãn phù hợp của LLM lõi (0 No / 1 Potential / 2 Good Fit, nhiệm vụ fit đã fine-tune trên benchmark).
+    None nếu LLM lỗi hoặc trả nhãn lạ: xếp hạng lùi về độ phủ kỹ năng."""
+    from agent.fit import predict_fit
+
+    try:
+        label, _ = predict_fit(text, f"{s['jd_title']}\n{s['jd_text']}".strip())
+    except Exception as e:
+        print(f"[web] chấm fit lỗi ({type(e).__name__}: {e})")
+        return None
+    return label if label >= 0 else None
+
+
+def order_key(fit: Optional[int], coverage: Optional[float]) -> tuple:
+    """Thứ tự xếp CV của phiên: nhãn fit trước, độ phủ kỹ năng JD sau (phân hạng trong cùng nhãn).
+    CV chưa có nhãn fit (lượt cũ / LLM lỗi) đứng sau mọi CV có nhãn."""
+    return (fit if fit is not None else -1, coverage or 0.0)
 
 
 def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
@@ -143,6 +168,15 @@ def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[st
     m["matched"] = [(s, f"CV ghi{_at(t, text)}: {t}") if str(ev).startswith("≈") and (t := text_evidence(s, text)) else (s, ev)
                     for s, ev in m["matched"]]
     return m
+
+
+def coverage(m: Dict[str, Any], n: int) -> tuple:
+    """(đã có, gần giống, điểm độ phủ) từ kết quả so kỹ năng JD. "≈ X (0,75)" = chỉ khớp nhờ so nghĩa bge-m3 với cụm X
+    của CV: mức "gần giống", không gọi là "đã có" (đo 2026-11-10: tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu
+    "Payroll processing" ≈ "Invoice processing"); tính nửa điểm."""
+    similar = [[x[0], re.sub(r"^≈ | \(\d[.,]\d+\)$", "", x[1])] for x in m["matched"] if str(x[1]).startswith("≈")]
+    matched = [x[0] for x in m["matched"] if not str(x[1]).startswith("≈")]
+    return matched, similar, ((len(matched) + 0.5 * len(similar)) / n if n else None)
 
 
 def rank(sid: str) -> Optional[Dict[str, Any]]:
@@ -169,15 +203,12 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
         else:  # server đã khởi động lại (không còn text CV) hoặc so lại lỗi: chỉ còn hồ sơ đã parse
             ph = cv_phrases(r["cv"])
             m = _match(matcher, skills, ph, "\n".join(ph))
-        n = len(skills)
-        # "≈ X (0,75)" = chỉ khớp nhờ so nghĩa bge-m3 với cụm X của CV: mức "gần giống", không gọi là "đã có" (đo 2026-11-10:
-        # tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing"); tính nửa điểm
-        similar = [[x[0], re.sub(r"^≈ | \(\d[.,]\d+\)$", "", x[1])] for x in m["matched"] if str(x[1]).startswith("≈")]
-        matched = [x[0] for x in m["matched"] if not str(x[1]).startswith("≈")]
+        matched, similar, score = coverage(m, len(skills))
         rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
-                     "score": (len(matched) + 0.5 * len(similar)) / n if n else None, "matched": matched, "similar": similar,
+                     "score": score, "fit": m.get("fit") if full else None,
+                     "matched": matched, "similar": similar,
                      "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
-    rows.sort(key=lambda x: -(x["score"] or 0))
+    rows.sort(key=lambda x: order_key(x["fit"], x["score"]), reverse=True)
     out = {"jd": s["jd"], "ranking": rows}
     _rank_cache[sid] = (key, out)
     return out
@@ -216,3 +247,7 @@ def known_hashes(sid: str) -> set[str]:
         for rid in s.get("runs", [])
         if (r := runs.get(rid)) and r.get("sha256")
     }
+
+
+runs.match_session = match_run
+runs.session_jd_text = lambda sid: (_load(sid) or {}).get("jd_text") or ""

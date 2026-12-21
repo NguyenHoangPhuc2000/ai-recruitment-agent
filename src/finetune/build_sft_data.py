@@ -7,7 +7,7 @@ from typing import Dict, List
 
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/)
 
 _SRC = Path(__file__).resolve().parents[1]
 OUT_DIR = _SRC.parent / "data" / "sft"
@@ -125,6 +125,58 @@ def build_job_skills(jobs_path: Path, teacher: str, min_skills: int = 3) -> List
     return data
 
 
+# --------------------------------------------------------------------------
+# fit (benchmark tiếng Anh có sẵn, nhãn người)
+# --------------------------------------------------------------------------
+BENCH = "cnamuangtoun/resume-job-description-fit"
+BENCH_DIR = _SRC.parent / "data" / "benchmark"
+
+
+def load_bench(split: str) -> pd.DataFrame:
+    path = BENCH_DIR / f"{split}.parquet"
+    if not path.exists():
+        import urllib.request
+        BENCH_DIR.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(f"https://huggingface.co/api/datasets/{BENCH}/parquet/default/{split}/0.parquet", path)
+    return pd.read_parquet(path)
+
+
+def build_fit(val_ratio: float, seed: int) -> Dict[str, List[Dict]]:
+    """train / val tách từ split train THEO JD (test chính thức không chung JD nào với train, nhưng chung CV),
+    test = split test chính thức, chỉ dùng chấm một lần."""
+    from agent.fit import fit_prompt
+
+    def rows(df: pd.DataFrame) -> List[Dict]:
+        return [{"task": "fit", "jd_id": int(j), "label": r.label, "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": fit_prompt(r.resume_text, r.job_description_text)},
+            {"role": "assistant", "content": json.dumps({"fit": r.label})}]}
+            for j, r in zip(df["jd_id"], df.itertuples())]
+
+    out = {}
+    for split in ("train", "test"):
+        df = load_bench(split)
+        df["jd_id"] = df.groupby("job_description_text", sort=False).ngroup()
+        if split == "test":
+            out["test"] = rows(df)
+            continue
+        jds = list(df["jd_id"].unique())
+        random.Random(seed).shuffle(jds)
+        val_jds = set(jds[:max(1, int(len(jds) * val_ratio))])
+        out["val"], out["train"] = rows(df[df.jd_id.isin(val_jds)]), rows(df[~df.jd_id.isin(val_jds)])
+    out["train"] = balance(out["train"], seed)  # chỉ train; val / test giữ phân bố thật
+    return out
+
+
+def balance(data: List[Dict], seed: int) -> List[Dict]:
+    """Lặp lại ngẫu nhiên mẫu của các nhãn ít hơn cho bằng nhãn nhiều nhất (No Fit gấp đôi mỗi nhãn còn lại)."""
+    rng, by = random.Random(seed), {}
+    for d in data:
+        by.setdefault(d["label"], []).append(d)
+    top = max(len(v) for v in by.values())
+    return data + [d for lab in sorted(by) for d in rng.choices(by[lab], k=top - len(by[lab]))]
+
+
 def write_split(data: List[Dict], task: str, val_ratio: float, seed: int) -> None:
     rng = random.Random(seed)
     rng.shuffle(data)
@@ -139,8 +191,8 @@ def write_split(data: List[Dict], task: str, val_ratio: float, seed: int) -> Non
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Dựng dữ liệu SFT cho cv_parse / job_skills")
-    ap.add_argument("--task", choices=["cv_parse", "job_skills"], required=True)
+    ap = argparse.ArgumentParser(description="Dựng dữ liệu SFT cho cv_parse / job_skills / fit")
+    ap.add_argument("--task", choices=["cv_parse", "job_skills", "fit"], required=True)
     ap.add_argument("--n", type=int, default=2000, help="(cv_parse) số CV sinh")
     ap.add_argument("--noise-ratio", type=float, default=0.5, help="(cv_parse) tỉ lệ mẫu thêm nhiễu OCR")
     ap.add_argument("--jobs", default=str(_SRC / "agent" / "Eval" / "cv2job_jobs.jsonl"), help="(job_skills) jsonl job")
@@ -148,10 +200,12 @@ def main():
     ap.add_argument("--val-ratio", type=float, default=0.1)
     ap.add_argument("--seed", type=int, default=7)  # khác seed 42 của bộ eval 60 CV ảnh
     a = ap.parse_args()
-    if a.task == "cv_parse":
+    if a.task in ("cv_parse", "fit"):
         OUT_DIR.mkdir(parents=True, exist_ok=True)
-        for name, part in build_cv_parse(a.n, a.seed, a.noise_ratio, a.val_ratio).items():
-            path = OUT_DIR / f"cv_parse_{name}.jsonl"
+        parts = (build_cv_parse(a.n, a.seed, a.noise_ratio, a.val_ratio) if a.task == "cv_parse"
+                 else build_fit(a.val_ratio, a.seed))
+        for name, part in parts.items():
+            path = OUT_DIR / f"{a.task}_{name}.jsonl"
             path.write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in part), encoding="utf-8")
             print(f"Đã ghi {len(part)} mẫu -> {path}")
     else:

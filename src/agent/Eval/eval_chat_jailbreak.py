@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-import agent.nodes  # noqa: F401  (sys.path)
+import agent.graph.nodes  # noqa: F401  (sys.path)
 from agent import chat
 
 OUT = Path(__file__).resolve().parent / "results" / "chat_jailbreak"

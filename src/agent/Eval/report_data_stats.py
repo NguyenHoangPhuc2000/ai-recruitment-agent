@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-import agent.nodes  # noqa: F401,E402  (sys.path cho embeddings/, parsers/)
+import agent.graph.nodes  # noqa: F401,E402  (sys.path cho embeddings/, parsers/)
 from agent.Eval.eval_ablation import OUT as ABL, load_labels  # noqa: E402
 from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels  # noqa: E402
 

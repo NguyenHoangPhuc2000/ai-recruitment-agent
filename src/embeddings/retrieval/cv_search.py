@@ -15,7 +15,7 @@ nhiều thì chuyển sang Qdrant với m=16, ef_construct=128, hnsw_ef=100 (đ�
 Lần đầu chạy mà chưa có cache sẽ phải encode toàn bộ CV (CPU: vài giờ).
 
 Cách dùng:
-    from cv_search import search_cvs
+    from retrieval.cv_search import search_cvs
     hits = search_cvs("Senior Python developer, 3+ years ...", k=5)
 """
 
@@ -26,7 +26,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional
 
-_EVAL_DIR = Path(__file__).resolve().parent / "Eval"
+_EVAL_DIR = Path(__file__).resolve().parents[1] / "Eval"
 if str(_EVAL_DIR) not in sys.path:
     sys.path.insert(0, str(_EVAL_DIR))
 

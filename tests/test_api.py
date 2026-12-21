@@ -3,7 +3,6 @@ test_api.py — kiểm thử API web (src/main.py + web/runs.py + web/suggest.py
 CHẠY (từ thư mục gốc repo):  python -m pytest tests -q
 """
 
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -12,14 +11,11 @@ PDF = ("cv.pdf", b"%PDF-1.4 fake", "application/pdf")
 PNG = bytes([0x89, 0x50, 0x4E, 0x47]) + b"fake"
 
 
-def wait_status(client, run_id, want, timeout=5.0):
-    t = time.time()
-    while time.time() - t < timeout:
-        run = client.get(f"/api/runs/{run_id}").json()
-        if run["status"] in want:
-            return run
-        time.sleep(0.02)
-    raise AssertionError(f"run {run_id} không tới {want}: {run}")
+def wait_status(client, run_id, want):
+    client.settle()
+    run = client.get(f"/api/runs/{run_id}").json()
+    assert run["status"] in want, f"run {run_id} không tới {want}: {run}"
+    return run
 
 
 # --------------------------------------------------------------------------
@@ -225,9 +221,8 @@ def test_batch(client, fake_agent):
     r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", PNG, "image/png"))])
     assert r.status_code == 202
     bid = r.json()["batch_id"]
-    t = time.time()
-    while (b := client.get(f"/api/batches/{bid}").json())["finished"] < 2 and time.time() - t < 5:
-        time.sleep(0.02)
+    client.settle()
+    b = client.get(f"/api/batches/{bid}").json()
     assert b["total"] == 2 and [x["status"] for x in b["runs"]] == ["done", "done"], b
     assert b["runs"][1]["filename"] == "b.png" and b["runs"][0]["jobs"][0]["name"] == "Kế toán tổng hợp"
     assert client.get(f"/api/runs/{b['runs'][0]['id']}").json()["batch"] == bid  # mở chi tiết như lượt thường

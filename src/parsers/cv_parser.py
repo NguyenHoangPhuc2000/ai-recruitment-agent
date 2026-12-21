@@ -6,9 +6,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from PIL import Image
-
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
+from parsers.cv_validate import MESSAGES, CVRejected, check_signature, check_text
 from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _KNOWN_SKILLS, _extract_json
 
 # Model đọc CV = LLM lõi duy nhất CV2JOB_LLM (vd "cv2job-core", src/finetune/Modelfile.cv2job-core); mặc định như
@@ -121,7 +120,7 @@ def _ocr_missing(path: Path, text: str, dpi: int = 150) -> str:
 
 def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) -> Dict[str, Any]:
     """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict).
-    force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/controller.py)."""
+    force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/graph/controller.py)."""
     path = Path(path)
     if path.suffix.lower() == ".txt":  # văn bản người dùng dán trực tiếp
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -203,6 +202,13 @@ def _skills_from_sections(lines: List[str]) -> List[str]:
     return uniq[:30]
 
 
+def _contacts(text: str) -> Dict[str, str]:
+    """Email / số điện thoại bằng regex (LLM lõi bản làm lại không trích hai trường này)."""
+    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
+    phone = re.search(r"\+?\(?\d[\d\s().-]{7,}\d", text)
+    return {"email": email.group() if email else "", "phone": phone.group() if phone else ""}
+
+
 def _fallback_fields(text: str) -> Dict[str, Any]:
     """Đọc CV bằng luật khi LLM lỗi. Không đoán: không chắc thì để trống (người dùng sửa ở bước kiểm tra hồ sơ).
     Sửa 2026-11-25: trước đây tên = dòng 1, chức danh = dòng 2 (CV không ghi tên -> chức danh = \"Summary\"),
@@ -217,10 +223,7 @@ def _fallback_fields(text: str) -> Dict[str, Any]:
     have = {s.lower() for s in skills}
     skills += [s for s in _KNOWN_SKILLS if s.lower() not in have
                and re.search(rf"(?<!\w){re.escape(s.lower())}(?!\w)", low)]
-    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
-    phone = re.search(r"\+?\(?\d[\d\s().-]{7,}\d", text)
-    return to_fields({"name": name, "email": email.group() if email else "", "phone": phone.group() if phone else "",
-                      "title": title,
+    return to_fields({"name": name, **_contacts(text), "title": title,
                       "years_experience": (re.search(r"(\d+)\+?\s*years?", low) or [""])[0],
                       "education": _degree_line(text), "skills": ", ".join(skills)})
 
@@ -315,11 +318,11 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
     try:
         from llm_client import generate
 
-        body = generate({
-            "model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
-            "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))},
-            LLM_TIMEOUT_SECONDS)
-        fields = _normalize_llm(_extract_json(body.get("response", "")))
+        from agent.span_tasks import cv_prompt  # prompt LLM lõi bản làm lại (DataTurks): name / title / education / skills
+
+        body = generate({"model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
+                         "prompt": cv_prompt(text)}, LLM_TIMEOUT_SECONDS)
+        fields = _normalize_llm({**_extract_json(body.get("response", "")), **_contacts(text)})  # số năm: extract_fields tính bằng code
         return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0,
                 "tokens": {"prompt_tokens": int(body.get("prompt_eval_count", 0)),
                            "completion_tokens": int(body.get("eval_count", 0))}}
@@ -355,30 +358,26 @@ def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False,
     else:
         got = get_cv_text(path_or_text, jd_text, force_ocr=force_ocr)
     if validate:
-        from parsers.cv_validate import check_text
-
         check_text(got["text"])
     ext = extract_fields(got["text"])
     return {**got, **ext}
 
 
-# --------------------------------------------------------------------------
-# B3 cho eval_cv_extraction.py (cùng interface với baselines.py)
-# --------------------------------------------------------------------------
-class OcrLLMExtractor:
-    name = "B3_ocr_qwen_llm"
-
-    def __init__(self):
-        self.ocr = _ocr_engine()
-        self.last_timing: Dict[str, float] = {}
-
-    def extract(self, image: Image.Image) -> Dict:
-        t0 = time.perf_counter()
-        text = self.ocr.text(image)
-        t1 = time.perf_counter()
-        res = extract_fields(text)
-        self.last_timing = {"ocr_s": t1 - t0, "model_s": time.perf_counter() - t1, "fallback": res["method"] != "llm"}
-        return res["fields"]
+def check_cv_file(path: str | Path) -> Dict[str, Any]:
+    """{'ok', 'code', 'message', 'chars', 'source'}; không bao giờ raise."""
+    path = Path(path)
+    try:
+        check_signature(path.suffix.lower(), path.read_bytes())
+        got = get_cv_text(path)
+    except CVRejected as e:
+        return {"ok": False, "code": e.code, "message": e.message, "chars": 0, "source": None}
+    except Exception:
+        return {"ok": False, "code": "unreadable", "message": MESSAGES["unreadable"], "chars": 0, "source": None}
+    try:
+        check_text(got["text"])
+    except CVRejected as e:
+        return {"ok": False, "code": e.code, "message": e.message, "chars": len(got["text"]), "source": got["source"]}
+    return {"ok": True, "code": None, "message": "", "chars": len(got["text"]), "source": got["source"]}
 
 
 if __name__ == "__main__":

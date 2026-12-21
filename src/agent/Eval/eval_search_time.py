@@ -6,7 +6,7 @@ import urllib.request
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 import agent.Eval.eval_rerank as R
 from agent.Eval.tune_cv2job_weights import LAB, _HERE
 
@@ -34,10 +34,10 @@ def sizes():
 def main():
     assert os.environ.get("RETRIEVAL_URL"), "đặt RETRIEVAL_URL=http://127.0.0.1:8001 (nhúng qua service, không nạp bge-m3 lần 2)"
     os.environ.pop("REDIS_URL", None)
-    from qdrant_jobs import hybrid_search
-    from search import weighted_hybrid_search_top_k
+    from retrieval.qdrant_jobs import hybrid_search
+    from retrieval.search import weighted_hybrid_search_top_k
 
-    from agent.job_nodes import build_job_query
+    from agent.graph.job_nodes import build_job_query
 
     ids = set(R.load_candidates("rawtext"))
     cvs = [c for c in map(json.loads, (_HERE / "cv2job_cvs.jsonl").open(encoding="utf-8")) if c["cv_id"] in ids]

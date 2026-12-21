@@ -96,7 +96,7 @@ def _extract_safe_words(text: str) -> list[str]:
 
 # Gioi han so tu DUY NHAT dua vao to_tsquery kieu OR ("|") cho nhanh
 # keyword_results. Ly do: JD dai (~3000-4000 ky tu, nhu
-# _MAX_JD_CHARS_FOR_EMBEDDING trong agent/nodes.py) co the sinh ra hang
+# _MAX_JD_CHARS_FOR_EMBEDDING trong agent/graph/nodes.py) co the sinh ra hang
 # tram tu khac nhau. Voi to_tsquery OR, CHI CAN 1 trong so do khop la
 # dong duoc tinh - hang tram tu OR gan nhu chac chan khop GAN HET bang
 # (94k dong), bien Bitmap Heap Scan thanh doc gan toan bo heap thay vi

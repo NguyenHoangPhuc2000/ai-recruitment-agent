@@ -1,4 +1,6 @@
 import sys
+import threading
+import types
 from pathlib import Path
 
 import pytest
@@ -21,5 +23,19 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(runs, "UPLOAD_DIR", tmp_path / "web_uploads")
     monkeypatch.setattr(runs, "_runs", {})
     monkeypatch.delenv("ADMIN_TOKEN", raising=False)
+
+    started = []  # thread nền runs mở (lượt, lô, confirm): test chờ chúng xong thay vì poll theo đồng hồ
+
+    class Thread(threading.Thread):
+        def start(self):
+            super().start()
+            started.append(self)
+
+    def settle():
+        while started:
+            started.pop().join()
+
+    monkeypatch.setattr(runs, "threading", types.SimpleNamespace(**{**vars(threading), "Thread": Thread}))
     with TestClient(main.app) as c:
+        c.settle = settle
         yield c

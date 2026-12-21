@@ -111,7 +111,7 @@ def _extract_json(raw_text: str) -> Dict[str, Any]:
 
 
 def parse_jd(jd_text: str) -> Dict[str, Any]:
-    """Entry point chính — gọi từ agent/nodes.py::jd_parsing_node.
+    """Entry point chính — gọi từ agent/graph/nodes.py::jd_parsing_node.
 
     Trả về dict đúng shape {"required_skills", "min_experience", "education"}.
     Không bao giờ raise ra ngoài — luôn fallback về rule-based khi có lỗi,

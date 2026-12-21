@@ -5,7 +5,7 @@ import json
 import time
 from pathlib import Path
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval.eval_explain import load_pairs
 from agent.explain import SkillMatcher, cv_sentences
 

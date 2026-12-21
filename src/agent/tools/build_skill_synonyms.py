@@ -8,7 +8,7 @@ from pathlib import Path
 
 from agent.explain import JOB_SKILLS_CACHE, _STOP, filter_requirements, llm_json, normalize_skills
 
-OUT = Path(__file__).resolve().parents[2] / "data" / "skill_synonyms.json"
+OUT = Path(__file__).resolve().parents[3] / "data" / "skill_synonyms.json"
 BATCH = 8
 _PROMPT = """For each job-requirement skill below, list 3-5 SHORT, SPECIFIC phrases (1-4 words each) that a resume would
 contain as evidence the candidate has that skill, using different wording than the skill itself (action + object, tool

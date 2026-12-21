@@ -5,8 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from embeddings.qdrant_jobs import COLLECTION, client, ensure_collection, search_jobs
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
+from embeddings.retrieval.qdrant_jobs import COLLECTION, client, ensure_collection, search_jobs
 
 OUT = Path(__file__).resolve().parent / "results" / "scaling"
 SIZES = [1000, 10000, 50000]

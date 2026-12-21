@@ -4,7 +4,7 @@ import json
 import random
 from pathlib import Path
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.dedupe import desc_key
 from agent.explain import MAX_JOB_CHARS, _JOB_SKILLS_PROMPT, _JOB_SKILLS_PROMPT_V2
 

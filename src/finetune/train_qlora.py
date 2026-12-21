@@ -26,7 +26,7 @@ def _skill_key(s: str) -> str:
 
 
 def score(task: str, preds: List[Dict], golds: List[Dict]) -> Dict:
-    from parsers.cv_ocr.eval_cv_extraction import degree_level, score_cv
+    from parsers.Eval.eval_cv_extraction import degree_level, score_cv
 
     tp = npred = ntrue = valid = 0
     field_ok: Dict[str, int] = {}

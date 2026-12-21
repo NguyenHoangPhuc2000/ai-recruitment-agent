@@ -104,7 +104,7 @@ def test_refresh_metadata_sets_and_deletes(monkeypatch):
 
     pytest.importorskip("qdrant_client")
     sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))
-    import qdrant_jobs
+    from retrieval import qdrant_jobs
     from job_sections import META_VERSION
 
     class P:
