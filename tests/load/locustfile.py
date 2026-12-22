@@ -22,7 +22,8 @@ from locust import HttpUser, between, events, task
 
 ROOT = Path(__file__).resolve().parents[2]
 CVS = sorted((ROOT / "src" / "parsers" / "Eval" / "cv_synth" / "pdf").glob("cv_*.pdf"))[20:]  # khác 20 CV đo latency
-OLD_RUNS = [p.stem for p in (ROOT / "logs" / "web_runs").glob("*.json")]
+OLD_RUNS = [p.stem for p in (ROOT / "logs" / "web_runs").glob("*.json")
+            if not p.name.startswith(("session_", "batch_"))]  # cùng thư mục nhưng không phải lượt CV
 TITLES = ["ke toan", "Data Analyst", "nhân viên kinh doanh", "Software Engineer", "Marketing", "Customer Service"]
 SKILLS = ["python", "excel", "pyhton", "giao tiep", "sql", "tiếng anh", "photoshop", "sales"]
 
