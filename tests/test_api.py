@@ -31,7 +31,8 @@ class FakeAgent:
         tid = config["configurable"]["thread_id"]
         if isinstance(payload, dict):
             cv = {"name": "A", "title": "Kế toán", "years_experience": 2, "education": "Cử nhân", "skills": ["Excel"]}
-            self.states[tid] = {"parsed_cv": cv, "cv_meta": {"pages": 1}, "agent_decisions": []}
+            self.states[tid] = {"parsed_cv": cv, "cv_meta": {"pages": 1}, "agent_decisions": [],
+                                "cv_clean_text": "Toàn văn CV: Excel"}
             yield {"parse_cv": {}}
             if payload.get("human_review", True):
                 yield {"__interrupt__": (SimpleNamespace(value={"cv": cv, "decisions": []}),)}
@@ -73,7 +74,11 @@ def test_health(client):
 
 
 def test_home_and_docs(client):
-    assert "text/html" in client.get("/").headers["content-type"]
+    home = client.get("/").text
+    assert 'href="/cv"' in home and 'href="/sessions"' in home  # trang chủ: chọn một trong hai luồng
+    assert 'id="upload"' in client.get("/cv").text
+    r = client.get("/?run=a%26b", follow_redirects=False)  # liên kết kết quả cũ
+    assert r.status_code == 307 and r.headers["location"] == "/cv?run=a%26b"
     assert client.get("/openapi.json").status_code == 200
 
 
@@ -213,18 +218,21 @@ def test_run_lifecycle(client, fake_agent, monkeypatch):
     assert client.post(f"/api/runs/{rid}/jobs/0/explain").json()["text"] == "mẫu"
 
 
-def test_batch(client, fake_agent):
+def test_batch(client, fake_agent, recruiting):
     from web import runs
 
-    assert client.post("/api/batches", files=[("files", ("a.exe", b"x", "text/plain"))]).status_code == 415
-    assert client.post("/api/batches", files=[("files", PDF)] * (runs.MAX_BATCH + 1)).status_code == 422
-    r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", PNG, "image/png"))])
+    sid = recruiting.session()
+    data = {"session_id": sid}
+    assert client.post("/api/batches", files=[("files", PDF)]).status_code == 422  # lô luôn thuộc một phiên
+    assert client.post("/api/batches", files=[("files", ("a.exe", b"x", "text/plain"))], data=data).status_code == 415
+    assert client.post("/api/batches", files=[("files", PDF)] * (runs.MAX_BATCH + 1), data=data).status_code == 422
+    r = client.post("/api/batches", files=[("files", PDF), ("files", ("b.png", PNG, "image/png"))], data=data)
     assert r.status_code == 202
     bid = r.json()["batch_id"]
     client.settle()
     b = client.get(f"/api/batches/{bid}").json()
     assert b["total"] == 2 and [x["status"] for x in b["runs"]] == ["done", "done"], b
-    assert b["runs"][1]["filename"] == "b.png" and b["runs"][0]["jobs"][0]["name"] == "Kế toán tổng hợp"
+    assert b["runs"][1]["filename"] == "b.png" and b["runs"][0]["jobs"] == []
     assert client.get(f"/api/runs/{b['runs'][0]['id']}").json()["batch"] == bid  # mở chi tiết như lượt thường
     assert client.get("/api/batches/nope").status_code == 404 and runs.get_batch("../x") is None
 
