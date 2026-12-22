@@ -575,15 +575,30 @@ def filter_requirements(skills: List[str]) -> List[str]:
     return [s for s in skills if not _NON_SKILL_RE.search(s) and not _SOFT_RE.match(s.strip()) and not _is_task(s)]
 
 
-def rank_missing(missing: List[str], job: Dict) -> List[str]:
-    """Mục thiếu quan trọng trước: có trong tiêu đề job (+4, luôn hơn mô tả), số lần nhắc trong mô tả (tối đa +3). Cùng điểm giữ thứ
-    tự LLM trả (prompt yêu cầu "most important first")."""
+SKILL_RANK = Path(__file__).with_name("skill_rank.json")  # finetune/build_skill_rank.py
+
+
+@lru_cache(maxsize=1)
+def _skill_rank_weights() -> Tuple[np.ndarray, float]:
+    d = json.loads(SKILL_RANK.read_text(encoding="utf-8"))
+    return np.asarray(d["w"], dtype=np.float32), d["b"]
+
+
+def rank_requirements(skills: List[str], job: Dict, emb: Optional[Dict[str, np.ndarray]] = None) -> List[str]:
+    """Yêu cầu quan trọng trước: có trong tiêu đề job (luôn đứng đầu), rồi xác suất là kiến thức / công cụ chứ không phải nhiệm vụ
+    hay phẩm chất (vector bge-m3 đã có trong emb) + 0,2 x số lần nhắc (tối đa 3). Không có emb: chỉ tiêu đề và số lần nhắc.
+    Cùng điểm giữ thứ tự LLM trả."""
     title, desc = job.get("title") or "", job.get("description") or ""
 
-    def score(s: str) -> int:
-        return 4 * _has(s, title) + min(3, len(re.findall(rf"(?<!\w){re.escape(s)}(?!\w)", desc, re.IGNORECASE)))
+    def score(s: str) -> float:
+        n = min(3, len(re.findall(rf"(?<!\w){re.escape(s)}(?!\w)", desc, re.IGNORECASE)))
+        p = 0.0
+        if emb is not None:
+            w, b = _skill_rank_weights()
+            p = 1 / (1 + float(np.exp(-(emb[s] @ w + b))))
+        return 2 * _has(s, title) + p + 0.2 * n
 
-    return sorted(missing, key=lambda s: -score(s))
+    return sorted(skills, key=lambda s: -score(s))
 
 
 def cv_phrases(cv: Dict) -> List[str]:
@@ -633,14 +648,16 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
     job_skills = normalize_skills(job_skills)
     m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
     shown = [(s, ev) for s, ev in m["matched"] if not _is_task(s)]  # hiển thị; skill_cov vẫn tính trên cả danh sách
-    matched = [s for s, _ in shown]
+    matched = rank_requirements([s for s, _ in shown], job, emb)
+    ev_of = dict(shown)
+    shown = [(s, ev_of[s]) for s in matched]
     # Mục chỉ khớp nhờ so nghĩa ("≈ cụm của CV") mà toàn văn CV không có chữ nào của nó: mức "gần giống", phần HIỂN THỊ không
     # gọi là đã có (đo 2026-11-10: tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing").
     # matched_skills / match_evidence / skill_cov giữ nguyên: xếp hạng và các bộ eval đã đo với chúng.
     similar = [[s, ev[2:].rsplit(" (", 1)[0]] for s, ev in shown if ev.startswith("≈") and not text_evidence(s, cv_text)]
     # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
     # danh sách đầy đủ "missing_all" — đúng cấu hình đã đo trên nhãn fit (bộ lọc không cải thiện xếp hạng).
-    missing = rank_missing(filter_requirements(m["missing"]), job)
+    missing = rank_requirements(filter_requirements(m["missing"]), job, emb)
     reason = template_reason(job, cv, matched, missing)
     if verbalize and job_skills:
         try:

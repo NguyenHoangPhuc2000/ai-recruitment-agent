@@ -1,4 +1,4 @@
-from agent.explain import filter_requirements, normalize_skills, rank_missing
+from agent.explain import filter_requirements, normalize_skills, rank_requirements
 
 
 def test_soft_skills_dropped_job_specific_kept():
@@ -28,11 +28,21 @@ def test_vietnamese_experience_requirement_is_not_a_skill():
     assert filter_requirements(["2 năm kinh nghiệm", "Ít nhất 6 tháng thực tập", "3+ years experience", "Kinh nghiệm", "Kế toán"]) == ["Kế toán"]
 
 
-def test_rank_missing_title_and_frequency_first_ties_keep_order():
+def test_rank_requirements_title_and_frequency_first_ties_keep_order():
     job = {"title": "Senior Java Developer",
            "description": "We use Docker daily. Docker and Kubernetes in production. Docker images. AWS is a plus."}
-    assert rank_missing(["AWS", "Kubernetes", "Docker", "Java", "Terraform"], job) == \
+    assert rank_requirements(["AWS", "Kubernetes", "Docker", "Java", "Terraform"], job) == \
         ["Java", "Docker", "AWS", "Kubernetes", "Terraform"]
+
+
+def test_rank_requirements_puts_knowledge_before_traits_but_title_first():
+    from agent.explain import _skill_rank_weights
+
+    w, _ = _skill_rank_weights()
+    u = w / (w @ w) ** 0.5
+    emb = {"trusted partner": -u, "Kafka": u, "Backend": -u}
+    assert rank_requirements(["trusted partner", "Kafka", "Backend"], {"title": "Backend Engineer", "description": ""}, emb) == \
+        ["Backend", "Kafka", "trusted partner"]
 
 
 def test_text_evidence_paraphrase_degree_and_no_false_hits():
