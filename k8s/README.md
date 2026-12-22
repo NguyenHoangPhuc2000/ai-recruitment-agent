@@ -11,7 +11,7 @@ kubectl -n cv2job port-forward svc/app 8000:8000
 
 Nạp dữ liệu lần đầu (PVC trống):
 - Postgres: `pg_dump -Fc cv_matching > cv.dump` trên máy dev → `kubectl -n cv2job cp cv.dump postgres-0:/tmp/` → `kubectl -n cv2job exec postgres-0 -- pg_restore -U postgres -d cv_matching /tmp/cv.dump`
-- Qdrant: snapshot collection `jobs` (`POST /collections/jobs/snapshots`) → upload vào pod `qdrant-0`, hoặc chạy lại `python -m embeddings.qdrant_jobs` trỏ `QDRANT_URL` vào service qua port-forward.
+- Qdrant: snapshot collection `jobs` (`POST /collections/jobs/snapshots`) → upload vào pod `qdrant-0`, hoặc chạy lại `python -m embeddings.retrieval.qdrant_jobs` trỏ `QDRANT_URL` vào service qua port-forward.
 - Ollama: `kubectl -n cv2job cp` file GGUF + Modelfile vào pod → `ollama create cv2job-core -f Modelfile`.
 
 Cần node có GPU NVIDIA và NVIDIA device plugin cho `ollama` (`nvidia.com/gpu: 1`). App chạy được trên CPU (cross-encoder chậm hơn, 29–41 s/lượt). Prometheus của cụm đọc annotation `prometheus.io/*` của pod app; dashboard Grafana nằm ở `docker/monitoring/grafana/dashboards/cv2job.json`.

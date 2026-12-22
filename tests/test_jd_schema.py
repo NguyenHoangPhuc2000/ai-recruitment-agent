@@ -54,7 +54,7 @@ def test_jd_parser_uses_schema(monkeypatch):
 
 
 def test_jd_node_reports_issues(monkeypatch):
-    from agent import nodes
+    from agent.graph import nodes
 
     monkeypatch.setattr(nodes, "_parse_jd_impl", lambda text: {"required_skills": [], "min_experience": "?", "education": ""})
     out = nodes.jd_parsing_node({"raw_jd_text": "x", "execution_logs": []})

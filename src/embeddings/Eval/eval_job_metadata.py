@@ -17,7 +17,7 @@ TAG = ""  # "_holdout" khi --holdout
 
 
 def _db():
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
     return get_db_connection()
@@ -37,7 +37,7 @@ def sample() -> None:
     if holdout:  # cùng cách lấy mẫu, seed khác, bỏ 100 JD đã dùng để sửa luật
         used, rng = set(ids), random.Random(SEED + 1)
         ids = [j for src, n in HOLDOUT_QUOTA.items() for j in rng.sample([x for x in by[src] if x not in used], n)]
-    from qdrant_jobs import _jobs_from_db
+    from retrieval.qdrant_jobs import _jobs_from_db
 
     jobs = {j["job_id"]: j for j in _jobs_from_db(ids)}
     OUT.mkdir(parents=True, exist_ok=True)
@@ -66,7 +66,7 @@ def _close(a, b) -> bool:
 
 
 def predict(job: dict) -> dict:
-    from qdrant_jobs import job_points
+    from retrieval.qdrant_jobs import job_points
 
     p = job_points(job, "whole")[1][0]
     sal = ({"min": p.get("salary_min"), "max": p.get("salary_max"), "currency": p.get("salary_currency"),

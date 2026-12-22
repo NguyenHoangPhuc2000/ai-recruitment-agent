@@ -13,8 +13,8 @@ ENV PYTHONUNBUFFERED=1 \
     HF_HOME=/root/.cache/huggingface \
     NLTK_DATA=/usr/share/nltk_data
 
-# libgl1 + libglib2.0-0: opencv (RapidOCR đọc CV dạng ảnh); curl: healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 curl \
+# curl: healthcheck. opencv bản headless nên không cần libgl1
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -23,7 +23,7 @@ COPY docker/requirements.lock /app/requirements.lock
 # Bỏ nhóm torch (chỉ service retrieval cần). --no-deps: lock đã là trọn cây phụ thuộc của môi trường dev (extra không
 # dùng như httpx[http2] của qdrant-client không có trong lock). pip check chỉ in cảnh báo, không chặn build.
 RUN --mount=type=bind,source=docker/wheels,target=/wheels \
-    grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors)==' /app/requirements.lock \
+    grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors|scikit-learn|threadpoolctl)==' /app/requirements.lock \
         > /app/requirements.slim \
     && pip install --no-index --no-deps --find-links /wheels -r /app/requirements.slim \
     && (pip check || true)

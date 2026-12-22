@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pandas as pd
 
-import agent.nodes  # noqa: F401
+import agent.graph.nodes  # noqa: F401
 from agent.Eval.eval_rerank import LAB, K, _z, cv_years, load_candidates, load_features, metrics, read_labels
 from agent.explain import DEFAULT_MODEL, SkillMatcher, _load_cache, cv_phrases, filter_requirements
 from agent.rerank import exp_fit

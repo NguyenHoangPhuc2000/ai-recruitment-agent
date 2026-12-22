@@ -8,7 +8,7 @@ import time
 
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels, write_supplement
 
 # (probes, terms, scope); (1, "tf", "all") = cấu hình cũ
@@ -164,7 +164,7 @@ def main():
             return compare_skill_models(labels, a.skill_models)
         return rerank_pools(labels) if a.rerank else rescore(LAB / "search_speed", labels)
 
-    import search
+    from retrieval import search
     from embedding import encode_query
 
     out = LAB / "search_speed"

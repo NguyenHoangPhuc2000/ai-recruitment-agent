@@ -99,7 +99,7 @@ def jobs_at_level(query: str, level: str, k: int = PATH_POOL, filters: Optional[
     "jobs" + hybrid dense/sparse như retrieve_jobs (payload "experience" đã index). Cùng query với retrieve_jobs
     (trừ khi đã đổi sang profile) -> vector lấy từ cache encode_query."""
     _ensure_paths()
-    from qdrant_jobs import hybrid_search
+    from retrieval.qdrant_jobs import hybrid_search
 
     # giữ phạm vi + metadata người dùng chọn (remote, loại việc...); bỏ level (thay bằng cấp tiếp theo) và ngày đăng
     f = {k2: v for k2, v in (filters or {}).items()

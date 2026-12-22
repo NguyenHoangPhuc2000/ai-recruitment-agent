@@ -6,9 +6,9 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from PIL import Image
-
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
+from parsers.cv_skills import merge_skills, section_skills
+from parsers.cv_validate import MESSAGES, CVRejected, check_signature, check_text
 from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _KNOWN_SKILLS, _extract_json
 
 # Model đọc CV = LLM lõi duy nhất CV2JOB_LLM (vd "cv2job-core", src/finetune/Modelfile.cv2job-core); mặc định như
@@ -121,7 +121,7 @@ def _ocr_missing(path: Path, text: str, dpi: int = 150) -> str:
 
 def get_cv_text(path: str | Path, jd_text: str = "", force_ocr: bool = False) -> Dict[str, Any]:
     """{'text', 'source', 'integrity'}; integrity là GuardReport của cv_guard (dict).
-    force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/controller.py)."""
+    force_ocr=True (PDF): bỏ qua text layer, OCR luôn — agent dùng khi text layer quá ít chữ (agent/graph/controller.py)."""
     path = Path(path)
     if path.suffix.lower() == ".txt":  # văn bản người dùng dán trực tiếp
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -153,7 +153,15 @@ _SECTION_HEADINGS = {
     "tóm tắt", "mục tiêu nghề nghiệp", "kỹ năng", "kinh nghiệm", "kinh nghiệm làm việc", "học vấn",
     "trình độ học vấn", "đào tạo", "chứng chỉ", "ngoại ngữ", "sở thích", "hoạt động",
 }
-_SKILL_HEADINGS = {"skills", "technical skills", "key skills", "kỹ năng"}
+# LLM lõi hay chép cả tiêu đề mục vào danh sách kỹ năng; "training" có thể là kỹ năng thật nên giữ.
+_NOT_SKILLS = (_SECTION_HEADINGS - {"training"}) | {"skill set", "technical expertise", "computer skills",
+                                                    "areas of interest", "strengths"}
+# Câu tự giới thiệu ("Good team worker", "Quick learner", "Ability to work under pressure") không phải kỹ năng.
+_SELF_PRAISE = re.compile(
+    r"\W*(?:(?:ability|able|willing(?:ness)?|eager|always|ready) to\b.*|(?:always|quickly)\b.*|works? (?:well|under|with|in|independently)\b.*"
+    r"|(?:(?:a|good|great|excellent) )*(?:team[ -]?(?:worker|player)|hard[ -]?work(?:er|ing)\b.*|(?:quick|fast)[ -]learn(?:er|ing))"
+    r"|patient|responsible|punctual|honest|sincere|dedicated|confident|optimistic|flexible(?: and\b.*)?"
+    r"|self[ -](?:motivated|confiden(?:t|ce)|starter))\W*", re.I)
 _TITLE_WORD = re.compile(
     r"\b(?:manager|engineer|developer|analyst|associate|assistant|specialist|officer|director|coordinator|"
     r"representative|administrator|consultant|executive|supervisor|technician|teacher|instructor|nurse|chef|cook|"
@@ -185,22 +193,18 @@ def _head_lines(lines: List[str]) -> List[str]:
     return head
 
 
-def _skills_from_sections(lines: List[str]) -> List[str]:
-    """Kỹ năng liệt kê trong mục Skills / Kỹ năng (tới tiêu đề kế tiếp), bỏ câu dài; không trùng, tối đa 30."""
-    out, in_skills = [], False
-    for l in lines:
-        key = re.sub(r"[\s:]+$", "", l).strip().lower()
-        if key in _SECTION_HEADINGS:
-            in_skills = key in _SKILL_HEADINGS
-            continue
-        if in_skills:
-            out += [p for p in split_skills(l) if len(p) <= 40 and len(p.split()) <= 5]
-    seen, uniq = set(), []
-    for p in out:
-        if p.lower() not in seen:
-            seen.add(p.lower())
-            uniq.append(p)
-    return uniq[:30]
+_URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+/\S+", re.I)
+_PHONE = re.compile(r"(?<!\w)\+?\(?\d[\d \t\xa0().-]{7,}\d(?!\w)")
+_DATE_START = re.compile(r"\d{1,2}[.-](?:\d{1,2}[.-])?(?:19|20)\d{2}(?!\d)")  # "07.2002 - 08.2005"
+
+
+def _contacts(text: str) -> Dict[str, str]:
+    """Email / số điện thoại bằng regex (LLM lõi bản làm lại không trích hai trường này)."""
+    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
+    # bỏ link trước: mã hồ sơ Indeed / LinkedIn toàn chữ số trông như số điện thoại; số phải nằm trọn trên một dòng
+    phones = (m.group() for m in _PHONE.finditer(_URL.sub(" ", text)))
+    phone = next((p for p in phones if 9 <= len(re.sub(r"\D", "", p)) <= 15 and not _DATE_START.match(p)), "")
+    return {"email": email.group() if email else "", "phone": phone}
 
 
 def _fallback_fields(text: str) -> Dict[str, Any]:
@@ -213,14 +217,11 @@ def _fallback_fields(text: str) -> Dict[str, Any]:
     name = next((l for l in head if _looks_like_name(l)), "")
     rest = [l for l in head if l != name]
     title = next((l for l in rest if _TITLE_WORD.search(l)), rest[0] if rest else "")
-    skills = _skills_from_sections(lines)
+    skills = section_skills(text, _SECTION_HEADINGS)
     have = {s.lower() for s in skills}
     skills += [s for s in _KNOWN_SKILLS if s.lower() not in have
                and re.search(rf"(?<!\w){re.escape(s.lower())}(?!\w)", low)]
-    email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
-    phone = re.search(r"\+?\(?\d[\d\s().-]{7,}\d", text)
-    return to_fields({"name": name, "email": email.group() if email else "", "phone": phone.group() if phone else "",
-                      "title": title,
+    return to_fields({"name": name, **_contacts(text), "title": title,
                       "years_experience": (re.search(r"(\d+)\+?\s*years?", low) or [""])[0],
                       "education": _degree_line(text), "skills": ", ".join(skills)})
 
@@ -231,7 +232,8 @@ def _normalize_llm(data: Dict[str, Any]) -> Dict[str, Any]:
     ans["skills"] = ", ".join(map(str, skills)) if isinstance(skills, list) else str(skills)
     ans["years_experience"] = "" if ans.get("years_experience") is None else str(ans["years_experience"])
     out = to_fields({k: "" if v is None else str(v) for k, v in ans.items()})
-    out["skills"] = [s for s in (map(str, skills) if isinstance(skills, list) else split_skills(str(skills))) if s.strip()]
+    out["skills"] = [s for s in (map(str, skills) if isinstance(skills, list) else split_skills(str(skills)))
+                     if s.strip() and s.strip(" :").lower() not in _NOT_SKILLS and not _SELF_PRAISE.fullmatch(s)]
     return out
 
 
@@ -315,11 +317,14 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
     try:
         from llm_client import generate
 
-        body = generate({
-            "model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
-            "prompt": _PROMPT.format(notice=UNTRUSTED_NOTICE, cv=wrap_untrusted(text[:MAX_CV_CHARS_FOR_LLM]))},
-            LLM_TIMEOUT_SECONDS)
-        fields = _normalize_llm(_extract_json(body.get("response", "")))
+        from agent.span_tasks import cv_prompt  # prompt LLM lõi bản làm lại (DataTurks): name / title / education / skills
+
+        body = generate({"model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
+                         "prompt": cv_prompt(text)}, LLM_TIMEOUT_SECONDS)
+        fields = _normalize_llm({**_extract_json(body.get("response", "")), **_contacts(text)})  # số năm: extract_fields tính bằng code
+        # LLM hay sót khối kỹ năng: luật đọc thêm (parsers/cv_skills.py). DataTurks val: tìm lại được 0,63 -> 0,86
+        fields["skills"] = [k for k in merge_skills(fields["skills"], text, _SECTION_HEADINGS)
+                            if k.lower() not in _NOT_SKILLS and not _SELF_PRAISE.fullmatch(k)]
         return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0,
                 "tokens": {"prompt_tokens": int(body.get("prompt_eval_count", 0)),
                            "completion_tokens": int(body.get("eval_count", 0))}}
@@ -355,30 +360,26 @@ def parse_cv(path_or_text: str | Path, jd_text: str = "", is_text: bool = False,
     else:
         got = get_cv_text(path_or_text, jd_text, force_ocr=force_ocr)
     if validate:
-        from parsers.cv_validate import check_text
-
         check_text(got["text"])
     ext = extract_fields(got["text"])
     return {**got, **ext}
 
 
-# --------------------------------------------------------------------------
-# B3 cho eval_cv_extraction.py (cùng interface với baselines.py)
-# --------------------------------------------------------------------------
-class OcrLLMExtractor:
-    name = "B3_ocr_qwen_llm"
-
-    def __init__(self):
-        self.ocr = _ocr_engine()
-        self.last_timing: Dict[str, float] = {}
-
-    def extract(self, image: Image.Image) -> Dict:
-        t0 = time.perf_counter()
-        text = self.ocr.text(image)
-        t1 = time.perf_counter()
-        res = extract_fields(text)
-        self.last_timing = {"ocr_s": t1 - t0, "model_s": time.perf_counter() - t1, "fallback": res["method"] != "llm"}
-        return res["fields"]
+def check_cv_file(path: str | Path) -> Dict[str, Any]:
+    """{'ok', 'code', 'message', 'chars', 'source'}; không bao giờ raise."""
+    path = Path(path)
+    try:
+        check_signature(path.suffix.lower(), path.read_bytes())
+        got = get_cv_text(path)
+    except CVRejected as e:
+        return {"ok": False, "code": e.code, "message": e.message, "chars": 0, "source": None}
+    except Exception:
+        return {"ok": False, "code": "unreadable", "message": MESSAGES["unreadable"], "chars": 0, "source": None}
+    try:
+        check_text(got["text"])
+    except CVRejected as e:
+        return {"ok": False, "code": e.code, "message": e.message, "chars": len(got["text"]), "source": got["source"]}
+    return {"ok": True, "code": None, "message": "", "chars": len(got["text"]), "source": got["source"]}
 
 
 if __name__ == "__main__":

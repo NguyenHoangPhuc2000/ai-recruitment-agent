@@ -5,15 +5,15 @@ import json
 import statistics
 import time
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/: db, search)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/: db, search)
 import agent.explain as ex
 from agent.Eval.eval_latency import CV_DIR, _HERE
 
 
 def pools(n: int):
-    from agent.job_nodes import build_job_query
+    from agent.graph.job_nodes import build_job_query
     from parsers.cv_parser import parse_cv
-    from search import weighted_hybrid_search_top_k
+    from retrieval.search import weighted_hybrid_search_top_k
 
     out = []
     for cv_file in sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[-n:]:  # CV cuối bộ (cv_05x), chưa dùng ở lượt đo nào

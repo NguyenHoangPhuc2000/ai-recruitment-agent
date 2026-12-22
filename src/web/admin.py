@@ -29,7 +29,7 @@ def token_status(token: Optional[str]) -> str:
 
 
 def _db():
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
     conn = get_db_connection()
@@ -41,7 +41,7 @@ def _db():
 def _sync_qdrant(job_ids: List[str]) -> Optional[str]:
     """Postgres đã ghi xong; Qdrant tắt không làm hỏng thao tác (nút "cập nhật Vector DB" bù lại sau). Trả lỗi nếu có."""
     try:
-        from qdrant_jobs import sync_jobs
+        from retrieval.qdrant_jobs import sync_jobs
 
         sync_jobs(job_ids)
     except Exception as e:
@@ -139,7 +139,7 @@ def db_stats() -> Dict[str, Any]:
         conn.close()
     try:  # metadata trong Qdrant theo luật cũ (job_sections.META_VERSION đổi) -> nút "Cập nhật metadata"
         from job_sections import META_VERSION
-        from qdrant_jobs import COLLECTION, client, stale_meta_count
+        from retrieval.qdrant_jobs import COLLECTION, client, stale_meta_count
 
         out["qdrant"] = {"points": client().count(COLLECTION, exact=True).count, "stale_meta": stale_meta_count(),
                          "meta_version": META_VERSION}
@@ -149,7 +149,7 @@ def db_stats() -> Dict[str, Any]:
 
 
 def models() -> Dict[str, Any]:
-    import agent.nodes  # noqa: F401
+    import agent.graph.nodes  # noqa: F401
     import parsers.cv_parser as cvp
     from agent.explain import DEFAULT_MODEL, skills_label
     from agent.rerank import WEIGHTS
@@ -177,7 +177,7 @@ def overview() -> Dict[str, Any]:
     out: Dict[str, Any] = {"busy": runs.busy(), "runs": run_stats(), "ollama": ollama_status(), "models": models(),
                            "tasks": list_tasks()}
     try:
-        from agent.feedback import stats as feedback_stats
+        from agent.graph.feedback import stats as feedback_stats
 
         out["feedback"] = feedback_stats()
     except Exception as e:
@@ -265,7 +265,7 @@ def delete_job(job_id: str) -> bool:
     finally:
         conn.close()
     try:  # hybrid_search đã bỏ job không còn trong Postgres; xoá point để không chiếm chỗ top-K
-        from qdrant_jobs import delete_jobs
+        from retrieval.qdrant_jobs import delete_jobs
 
         delete_jobs([job_id])
     except Exception as e:
@@ -321,7 +321,7 @@ def start_embed_missing(limit: int) -> Dict[str, Any]:
     Qdrant chưa có (job thêm khi Qdrant tắt, hoặc trước khi có sync_jobs)."""
     if _running("embed"):
         raise RuntimeError("Đang có việc nhúng job chạy.")
-    from qdrant_jobs import COLLECTION, client, existing_job_ids
+    from retrieval.qdrant_jobs import COLLECTION, client, existing_job_ids
 
     conn = _db()
     try:
@@ -381,7 +381,7 @@ def start_refresh_meta(batch: int) -> Dict[str, Any]:
     if _running("refresh-meta"):
         raise RuntimeError("Đang cập nhật metadata.")
     from job_sections import META_VERSION
-    from qdrant_jobs import refresh_metadata, stale_meta_count
+    from retrieval.qdrant_jobs import refresh_metadata, stale_meta_count
 
     t = _new_task("refresh-meta", f"Cập nhật metadata Qdrant theo luật {META_VERSION}", stale_meta_count())
 
@@ -447,7 +447,7 @@ def start_crawl(limit: int) -> Dict[str, Any]:
 
 
 def start_extract_skills(limit: int) -> Dict[str, Any]:
-    """Trích sẵn kỹ năng cho `limit` job chưa có (như agent.batch_job_skills) -> rank_jobs không phải gọi LLM."""
+    """Trích sẵn kỹ năng cho `limit` job chưa có (như agent.tools.batch_job_skills) -> rank_jobs không phải gọi LLM."""
     remote = _ingestion("/extract-skills", limit)
     if remote is not None:
         return remote

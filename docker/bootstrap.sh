@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dựng trọn hệ thống trên máy mới từ bundle/ (tạo bằng docker/export_bundle.sh trên máy có dữ liệu):
 #   bash docker/bootstrap.sh                 # Ollama chạy trong container (profile ollama)
-#   bash docker/bootstrap.sh --host-ollama   # dùng Ollama đã cài trên máy (cần tự `ollama create cv2job-core ...`)
+#   bash docker/bootstrap.sh --host-ollama   # dùng Ollama đã cài trên máy (cần tự `ollama create cv2job-core-v2 ...`)
 #   CV2JOB_IMAGE=ghcr.io/nguyenhoangphuc2000/ai-recruitment-agent bash docker/bootstrap.sh
 #                                            # kéo 4 image CI đã build (cần `docker login ghcr.io` trước), không build
 # Cần: Docker Desktop có GPU NVIDIA (WSL2) hoặc Docker + nvidia-container-toolkit; Git Bash trên Windows; mạng lần đầu
@@ -21,7 +21,7 @@ wait_for() {  # wait_for <mô tả> <số giây> <lệnh...>
   die "$what chưa sẵn sàng sau ${secs}s"
 }
 
-for f in cv_matching.dump jobs.snapshot models/Modelfile.cv2job-core env.example SHA256SUMS; do
+for f in cv_matching.dump jobs.snapshot models/Modelfile.cv2job-core-v2 env.example SHA256SUMS; do
   [ -e "$B/$f" ] || die "thiếu $B/$f — chép thư mục bundle/ từ máy nhóm (docker/export_bundle.sh)"
 done
 echo "[1/7] Kiểm tra checksum bundle"
@@ -73,22 +73,22 @@ echo "  Qdrant: $(curl -s -X POST 127.0.0.1:6333/collections/jobs/points/count -
 
 echo "[5/7] LLM (Ollama)"
 if [ $HOST_OLLAMA = 1 ]; then
-  echo "  dùng Ollama trên máy: cần 'ollama create cv2job-core -f bundle/models/Modelfile.cv2job-core' (sửa FROM tới file .gguf)"
+  echo "  dùng Ollama trên máy: cần 'ollama create cv2job-core-v2 -f bundle/models/Modelfile.cv2job-core-v2' (sửa FROM tới file .gguf)"
 else
   docker compose --profile ollama up -d ollama
   wait_for "Ollama" 120 docker exec cv2job_ollama ollama list
-  if docker exec cv2job_ollama ollama list | grep -q '^cv2job-core'; then
-    echo "  model cv2job-core đã có"
+  if docker exec cv2job_ollama ollama list | grep -q '^cv2job-core-v2'; then
+    echo "  model cv2job-core-v2 đã có"
   else
     # đọc GGUF 1,9 GB qua bind mount Windows -> WSL2 bị "cannot allocate memory" -> docker cp vào container trước
-    GGUF=$(grep -m1 '^FROM ' "$B/models/Modelfile.cv2job-core" | sed 's#^FROM /models/##')
+    GGUF=$(grep -m1 '^FROM ' "$B/models/Modelfile.cv2job-core-v2" | sed 's#^FROM /models/##')
     docker exec cv2job_ollama mkdir -p /root/.ollama/import
     docker cp "$B/models/$GGUF" "cv2job_ollama:/root/.ollama/import/$GGUF"
-    sed "s#^FROM .*#FROM /root/.ollama/import/$GGUF#" "$B/models/Modelfile.cv2job-core" > "$B/models/Modelfile.container"
+    sed "s#^FROM .*#FROM /root/.ollama/import/$GGUF#" "$B/models/Modelfile.cv2job-core-v2" > "$B/models/Modelfile.container"
     docker cp "$B/models/Modelfile.container" cv2job_ollama:/root/.ollama/import/Modelfile
-    docker exec cv2job_ollama ollama create cv2job-core -f /root/.ollama/import/Modelfile 2>&1 | tail -1
+    docker exec cv2job_ollama ollama create cv2job-core-v2 -f /root/.ollama/import/Modelfile 2>&1 | tail -1
     docker exec cv2job_ollama rm -rf /root/.ollama/import   # model đã thành blob của Ollama
-    docker exec cv2job_ollama ollama list | grep -q '^cv2job-core' || die "tạo model cv2job-core trong container lỗi"
+    docker exec cv2job_ollama ollama list | grep -q '^cv2job-core-v2' || die "tạo model cv2job-core-v2 trong container lỗi"
   fi
 fi
 

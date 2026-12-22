@@ -7,7 +7,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash: giữ nguyên /tmp/... (đường dẫn TRONG container)
 cd "$(dirname "$0")/.."
 B=bundle
-GGUF=data/models/qwen2.5-3b-hr-4task-q4_k_m.gguf
+GGUF=data/models/qwen2.5-3b-core_v2-q4_k_m.gguf
 DB_USER=$(grep -E '^DB_USER=' .env | cut -d= -f2- || true); DB_USER=${DB_USER:-postgres}
 QDRANT=${QDRANT:-http://localhost:6333}
 mkdir -p "$B/models"
@@ -29,7 +29,7 @@ curl -s -X DELETE "$QDRANT/collections/jobs/snapshots/$SNAP" > /dev/null   # b�
 echo "[3/4] Model LLM lõi -> $B/models/"
 # hard link: không tốn thêm dung lượng nếu cùng ổ đĩa (ổ khác thì ln lỗi -> chép)
 ln -f "$GGUF" "$B/models/" 2>/dev/null || cp "$GGUF" "$B/models/"
-sed "s#^FROM .*#FROM /models/$(basename "$GGUF")#" src/finetune/Modelfile.cv2job-core > "$B/models/Modelfile.cv2job-core"
+sed "s#^FROM .*#FROM /models/$(basename "$GGUF")#" src/finetune/Modelfile.cv2job-core-v2 > "$B/models/Modelfile.cv2job-core-v2"
 
 echo "[4/4] env.example (không có secret) + SHA256SUMS"
 grep -vE '^[A-Za-z_]*(PASSWORD|TOKEN|KEY|SECRET)[A-Za-z_]*=' .env > "$B/env.example"

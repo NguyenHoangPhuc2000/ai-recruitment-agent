@@ -16,7 +16,7 @@ if str(_EMBEDDINGS_DIR) not in sys.path:
 
 from db import get_db_connection  # noqa: E402
 from metrics import average_metrics, evaluate_single_query  # noqa: E402
-from search import weighted_hybrid_search_top_k  # noqa: E402
+from retrieval.search import weighted_hybrid_search_top_k  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _LOG_DIR = _REPO_ROOT / "logs"

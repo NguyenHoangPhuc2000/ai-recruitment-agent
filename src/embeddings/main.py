@@ -118,7 +118,7 @@ def cmd_search(args: argparse.Namespace) -> None:
     # Lazy import: day la subcommand DUY NHAT thuc su can search.py
     # (va gian tiep torch/sentence_transformers qua embedding.py) -
     # cho cho vao dung day, khong bat cac subcommand khac cho lay.
-    import search as search_module
+    from retrieval import search as search_module
 
     if args.mode == "dense":
         results = search_module.semantic_search_top_k(args.query, k=args.top_k)

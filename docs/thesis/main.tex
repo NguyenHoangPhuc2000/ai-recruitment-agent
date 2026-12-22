@@ -72,6 +72,12 @@
 \renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
 \counterwithout{table}{chapter}
 \counterwithout{figure}{chapter}
+% Cross-references carry the chapter, so every \ref reads "Section VI.2.3", never a bare "2.3".
+\makeatletter
+\renewcommand{\p@section}{\thechapter.}
+\renewcommand{\p@subsection}{\thechapter.}
+\renewcommand{\p@subsubsection}{\thechapter.}
+\makeatother
 
 \titleformat{\chapter}[hang]
   {\headingfont\fontsize{16}{20}\selectfont\bfseries\color{headingred}}{\thechapter.}{0.4em}{}
@@ -104,7 +110,7 @@
 
 % ===================== TITLE PAGE FIELDS (EDIT AS NEEDED) =====================
 \newcommand{\groupName}{Group GFA26AI32}
-\newcommand{\projectName}{Development of an AI Agent for CV Matching and Job Recommendation Using Large Language Models}
+\newcommand{\projectName}{Development of an Intelligent AI Agent for Automated Job Understanding, CV Analysis, and Candidate Ranking}
 \newcommand{\supervisorName}{Nguyễn Xuân Huy}
 \newcommand{\extSupervisorName}{Nguyễn Quốc Trung}
 \newcommand{\projectCode}{FA26AI46}
@@ -178,6 +184,16 @@ Nguyễn Hoàng Phúc \quad SE190735 \quad (Leader) \\
 \end{titlepage}
 
 % ===================================================================
+% ABSTRACT
+% ===================================================================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Keyword-based applicant tracking systems miss candidates whose CVs describe the required competences in other words, and LLM-based matchers usually depend on commercial APIs that receive personal data. This project builds an AI agent that recommends jobs from an uploaded CV and, in a recruiter mode, ranks a batch of CVs against one job description, with every model running locally on a laptop with a 4 GB GPU. The agent validates and reads the CV (text layer or OCR, then a QLoRA-fine-tuned Qwen2.5-3B model quantised to 4 bits), retrieves postings from a Qdrant index of 69{,}052 jobs with BGE-M3 dense and sparse vectors, reranks them by the coverage of the skills each job requires, and shows for every requirement whether it was found in the CV, is only similar, or was not seen, together with the CV phrase it relies on. On 20 CVs with 1{,}028 team labels, the deployed configuration reaches P@5 0.92 and nDCG@5 0.679, a gain of 0.06 in P@5 over dense retrieval whose 95\% confidence interval excludes zero; 19 further CVs judged by an LLM give the same ordering of systems. The fine-tuned model reads CVs with skill F1 0.949, all 21 non-CV test files are rejected, and none of 24 chat attacks succeeds. The main remaining error is that requirements phrased differently in the CV are reported as not seen, and the server processes one CV at a time.
+
+\clearpage
+
+% ===================================================================
 % TABLE OF CONTENTS
 % ===================================================================
 \tableofcontents
@@ -205,32 +221,46 @@ We would like to thank our supervisors, Mr.\ Nguyễn Xuân Huy and Mr.\ Nguyễ
 \midrule
 \endhead
 AI     & Artificial Intelligence \\
+API    & Application Programming Interface \\
 ATS    & Applicant Tracking System \\
+AUC    & Area Under the (ROC) Curve \\
 BM25   & Okapi Best Matching 25, a lexical ranking function \\
 CE     & Cross-Encoder (reranker that scores a query--document pair jointly) \\
 CI/CD  & Continuous Integration / Continuous Deployment \\
+CPU    & Central Processing Unit \\
+CSAT   & Customer Satisfaction score \\
+CSV    & Comma-Separated Values (file format) \\
 CV     & Curriculum Vitae (candidate résumé) \\
-FTS    & Full-Text Search \\
+DOCX   & Office Open XML word-processing document (Microsoft Word format) \\
+F1     & Harmonic mean of precision and recall \\
 GGUF   & File format for quantised LLM weights used by llama.cpp / Ollama \\
 GHCR   & GitHub Container Registry \\
+GPU    & Graphics Processing Unit \\
 HNSW   & Hierarchical Navigable Small World graph (approximate nearest-neighbour index) \\
+HTML   & HyperText Markup Language \\
 IR     & Information Retrieval \\
 JD     & Job Description (job posting) \\
+JSON   & JavaScript Object Notation \\
 LLM    & Large Language Model \\
 LoRA / QLoRA & Low-Rank Adaptation / Quantised Low-Rank Adaptation \\
 MRR    & Mean Reciprocal Rank \\
 nDCG@K & Normalised Discounted Cumulative Gain at rank K \\
 OCR    & Optical Character Recognition \\
 P@K    & Precision at rank K \\
+PDF    & Portable Document Format \\
 PII    & Personally Identifiable Information \\
 RAG    & Retrieval-Augmented Generation \\
 SFT    & Supervised Fine-Tuning \\
-VRAM   & Video (GPU) memory \\
+SSE    & Server-Sent Events \\
+SUS    & System Usability Scale \\
+TF-IDF & Term Frequency -- Inverse Document Frequency \\
+VRAM   & Video RAM (memory of the GPU) \\
 WBS    & Work Breakdown Structure \\
 $\kappa$ / $\kappa_w$ & Cohen's kappa / weighted (quadratic) Cohen's kappa \\
 \bottomrule
 \end{longtable}
 \end{center}
+\addtocounter{table}{-1}% longtable steps the table counter even without a caption; keep Table 1 for the first real table
 
 \textbf{Fit label.} Each (CV, job) pair in the evaluation set is labelled 0 = not suitable, 1 = partially suitable (the candidate could apply but misses some requirements), 2 = good fit. Unless stated otherwise, a job counts as \emph{relevant} when its label is $\geq 1$.
 
@@ -260,11 +290,11 @@ $\kappa$ / $\kappa_w$ & Cohen's kappa / weighted (quadratic) Cohen's kappa \\
 \centering
 \begin{tabular}{@{}p{4cm}p{10cm}@{}}
 \toprule
-\textbf{Project Name (EN)} & Development of an AI Agent for CV Matching and Job Recommendation Using Large Language Models \\
+\textbf{Project Name (EN)} & \projectName \\
 \textbf{Project Name (VN)} & Xây dựng CV Matching AI Agent và gợi ý việc làm sử dụng Mô hình Ngôn ngữ Lớn \\
 \textbf{Project Code} & FA26AI46 \\
 \textbf{Group Code} & GFA26AI32 \\
-\textbf{Duration} & 09/2026 -- 03/2027 (7 months) \\
+\textbf{Duration} & 09/2026 -- 01/12/2026 (3 months) \\
 \textbf{Profession} & Artificial Intelligence \\
 \midrule
 \textbf{Supervisors} & Nguyễn Xuân Huy (Huynx23) \\
@@ -293,7 +323,7 @@ The document follows the FPT capstone template: Project Introduction, Project Ma
 
 Online recruitment platforms publish large volumes of postings, and conventional Applicant Tracking Systems still rely mainly on keyword matching such as TF-IDF or BM25 \cite{robertson2009bm25}. Keyword matching fails when a CV and a job describe the same competence with different vocabulary, so candidates miss suitable openings and recruiters receive irrelevant applications. Recent embedding models, vector databases and LLMs make it possible to match by meaning and to explain each recommendation in natural language. The project is motivated by the gap between keyword-based ATS matching and a semantically aware, explainable recommender that can run on modest local hardware without sending personal data to a commercial API.
 
-\section{Project Objective}
+\section{Project Objective}\label{sec:objectives}
 
 The objectives below follow the official project registration:
 
@@ -308,6 +338,29 @@ The objectives below follow the official project registration:
     \item Deploy the complete pipeline for real-time inference.
     \item Evaluate the system with standard IR and NLP metrics (Precision@K, Recall@K, Hit Rate, MRR, nDCG, JSON extraction accuracy, skill-extraction F1) and system metrics (latency, throughput, GPU and memory usage).
 \end{itemize}
+
+Table~\ref{tab:objectives} summarises the outcome of each objective. \emph{Met} means the objective was built and measured against its baseline; \emph{Partly met} means it was built with a limit stated in the last column.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{4.7cm}>{\raggedright\arraybackslash}p{1.5cm}p{1.3cm}@{}}
+\toprule
+\textbf{Objective} & \textbf{Baseline} & \textbf{Result} & \textbf{Status} & \textbf{Sec.} \\
+\midrule
+AI agent that recommends jobs from a CV & BGE-M3 dense: P@5 0.86, nDCG@5 0.610 & LangGraph agent returns top-5 with evidence: P@5 0.92, nDCG@5 0.679 (20 CVs) & Met & \ref{sec:res-ablation} \\
+Scalable knowledge base from several portals & -- & 69{,}052 jobs (LinkedIn, ITviec, VietnamWorks); search p50 61--79 ms from 1k to 69k jobs. Only 6.2\% Vietnamese & Met & \ref{sec:res-load} \\
+Fine-tune an open-source LLM & Base Qwen2.5-3B: CV skill F1 0.776, job-skill soft F1 0.475 & CV skill F1 0.949 (synthetic CVs), job-skill soft F1 0.527. 3B instead of the suggested 7B/8B (4 GB GPU) & Partly met & \ref{sec:res-extract} \\
+Retrieval-Augmented Generation & -- & Retrieved jobs and CV facts ground the chat answers (0/24 attacks succeed); explanations are now filled by templates, not generated & Partly met & \ref{sec:res-chat} \\
+Semantic search with embeddings and Qdrant & BM25: nDCG@5 0.481; pgvector: p50 6.2 s & BGE-M3: nDCG@5 0.610; Qdrant: same nDCG@10, p50 3.1 s & Met & \ref{sec:res-extract} \\
+Reranking and multi-factor ranking & V1 hybrid: P@5 0.86 & Multi-factor: P@5 +0.06 [+0.02; +0.10]; cross-encoder gave no gain and was dropped & Met & \ref{sec:res-ablation} \\
+Explain each recommendation & LLM explanation v3: 46\% flagged as fabricated (human rater) & Found / similar / not seen, each with the CV phrase; cannot claim a skill the CV lacks; 55 of 96 met requirements on hard phrasings reported not seen; template not rated by a human & Partly met & \ref{sec:res-skillmatch} \\
+Deploy for real-time inference & -- & Four Docker services, CI/CD deploys in 40 s; 13--60 s per CV, one CV at a time; p95 $>$ 10 s from 100 users; Kubernetes not run on a cluster & Partly met & \ref{sec:res-load} \\
+Evaluate with IR, NLP and system metrics & -- & P@5, Hit@5, MRR, nDCG, JSON accuracy, skill F1, latency, throughput and VRAM reported; Recall@K not reported, because labels cover the top-5 only & Partly met & \ref{sec:res-quant} \\
+\bottomrule
+\end{tabular}
+\caption{Objectives, baselines and results}\label{tab:objectives}
+\end{table}
 
 \section{Problem Statement}
 
@@ -348,6 +401,19 @@ Three challenges make the problem hard:
     \item \textbf{Throughput.} The pipeline processes one CV at a time on the 4 GB GPU; the web server stays up under 400 concurrent users but becomes slow above 50--100 (Section~\ref{sec:res-load}).
 \end{itemize}
 
+\section{Contributions}\label{sec:contributions}
+
+The project proposes no new model architecture. Its contributions are:
+\begin{enumerate}[nosep]
+    \item \textbf{A locally deployed agent} that recommends jobs from a CV and, in a recruiter mode, ranks CVs against a job description, running entirely on one 4 GB GPU without commercial APIs, packaged as four Docker services with CI/CD and monitoring (Chapter~\ref{ch:design}).
+    \item \textbf{A skill-coverage reranker}, the only added component with a significant gain over dense retrieval, supported by an ablation of every component with paired bootstrap confidence intervals (Section~\ref{sec:res-ablation}).
+    \item \textbf{Skill evidence decided by code} from the CV text (found / similar / not seen, each with the CV phrase), so that an explanation cannot claim a skill the CV lacks, together with a measurement of where this matching fails (Sections~\ref{sec:method-explain} and~\ref{sec:res-skillmatch}).
+    \item \textbf{A single fine-tuned core LLM}: Qwen2.5-3B adapted with QLoRA for CV parsing and job-skill extraction and quantised to 4 bits, with the measured accuracy and speed cost of each precision (Section~\ref{sec:res-quant}).
+    \item \textbf{Input safeguards}: rejection of non-CV files, manipulation screening, inconsistency rules and chat guardrails, each evaluated on its own test set (Sections~\ref{sec:res-input} and~\ref{sec:res-chat}).
+    \item \textbf{Evaluation resources}: 1{,}028 blind-pooled fit labels with inter-annotator agreement, and synthetic evaluation sets whose answers are known by construction, so that later versions can be re-measured (Section~\ref{sec:method-data}).
+    \item \textbf{Measured negative results} for this setting: chunking, embedding-based skill matching, a general cross-encoder, an offline synonym table, and FP16 serving on a 4 GB GPU (Chapter~\ref{ch:results}).
+\end{enumerate}
+
 % ===================================================================
 % II. PROJECT MANAGEMENT PLAN
 % ===================================================================
@@ -384,35 +450,34 @@ Trần Quang Thắng & Member & Embeddings and vector database (pgvector, Qdrant
 
 \subsection{WBS}
 
-Table~\ref{tab:wbs} lists the work actually completed up to this report (dates from the repository history) and the work planned for Task 3.
+The project was run in five phases (Table~\ref{tab:wbs}). The day-by-day log taken from the repository history is in Appendix~\ref{app:worklog}.
 
-\begin{longtable}{@{}p{2.6cm}p{8.6cm}p{2.8cm}@{}}
-\caption{Work breakdown structure: completed and planned work}\label{tab:wbs}\\
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{1.6cm}@{}}
 \toprule
-\textbf{Period} & \textbf{Work package} & \textbf{Status} \\
+\textbf{Phase} & \textbf{Period} & \textbf{Main work packages} & \textbf{Status} \\
 \midrule
-\endhead
-13--22/09/2026 & Repository and agent skeleton (LangGraph, 5 nodes); job pipeline into PostgreSQL + pgvector; lexical and semantic baselines; evaluation-metric module & Done \\
-01--03/10/2026 & Real CV/JD data, CV integrity checks, first Docker Compose + FastAPI entry point & Done \\
-11--12/10/2026 & Vector-DB tuning; CV parser (OCR/text layer + LLM) and two OCR baselines; agent switched to CV $\rightarrow$ Job; blind fit-labelling pool; reranking; grounded explanation; web application; career advice & Done \\
-13--15/10/2026 & Crawlers (ITviec, VietnamWorks) and admin page; QLoRA 4-task core LLM; migration to Qdrant; de-duplication; job metadata; Redis, vLLM option, Prometheus/Grafana, Kubernetes manifests, MLflow/W\&B; Qwen3 and Gemini embedding baselines & Done \\
-16--19/10/2026 & Ablation B1--V-final; inter-annotator agreement; explanation v2/v3; split into 4 micro-services; CI/CD to GHCR and self-hosted deployment; latency, GPU and monitoring on the 4-service stack & Done \\
-27/10/2026 & Faster CV $\rightarrow$ Job path (Vietnamese market by default, single BGE-M3 call, batch CV processing) & Done \\
-31/10/2026 & CV parser for unusual layouts (dark sidebar, text boxes, mixed PDF, scanned Vietnamese CVs); candidate page redesign & Done \\
-03--05/11/2026 & Streaming of explanations (SSE); confirmation step for CVs flagged as manipulated & Done \\
-07/11/2026 & Pydantic schemas for CV and JD; inconsistency detection; rejection of non-CV files; labelled synthetic CV sets (diverse, complex, fake, negative); chat over a run; hiring sessions & Done \\
-09/11/2026 & SFT data rebuilt without test leakage, core LLM retrained (teacher qwen3:8b); explanations computed by code (``not seen in CV'' instead of ``missing''); session ranking and recruiter page; chat over a session & Done \\
-10/11/2026 & Ranking against the full CV text; three-level skill evidence (found / similar / not seen); measurement of false ``not seen'' reports; CV-reading benchmark by group (150 CVs) & Done \\
-11--12/11/2026 & Evaluations for the final review: session ranking, 19 additional CVs, quantisation, load and stress tests, chat jailbreak test, coverage; feedback buttons, pasted-text CVs, page citations; CI image cache & Done \\
-16--21/11/2026 & User acceptance test (SUS / CSAT), whole team & Done \\
-by 25/11/2026 & Final report and slides; demo video; merge into \texttt{main}, whole team & Planned \\
+1. Set-up and baselines & 13/09--03/10/2026 & Repository and agent skeleton; job data pipeline; lexical and semantic baselines; first real CV and job data; first containerised web service & Done \\
+2. Core pipeline (Task 2) & 11--19/10/2026 & CV reading, vector database, reranking and explanation; job crawlers; fine-tuning of the core LLM; labelling and ablation; split into four services with automated deployment & Done \\
+3. Robustness and recruiter mode & 27/10--10/11/2026 & Unusual CV layouts; input validation and inconsistency rules; synthetic test sets; chat; hiring sessions; core LLM retrained; skill evidence decided by code & Done \\
+4. Evaluation and freeze & 11--29/11/2026 & Final evaluations (ranking, quantisation, load, chat attacks, coverage); user acceptance test; code merged into \texttt{main} & Done \\
+5. Reporting & from 25/11/2026 & Final report, slides and demo video & In progress \\
 \bottomrule
-\end{longtable}
+\end{tabular}
+\caption{Work breakdown structure by phase}\label{tab:wbs}
+\end{table}
 
 \subsection{Risk Management}
 
 \begin{longtable}{@{}p{4.2cm}p{1.6cm}p{8.2cm}@{}}
 \caption{Risk register}\\
+\toprule
+\textbf{Risk} & \textbf{Impact} & \textbf{Mitigation / outcome} \\
+\midrule
+\endfirsthead
+\caption[]{Risk register (continued)}\\
 \toprule
 \textbf{Risk} & \textbf{Impact} & \textbf{Mitigation / outcome} \\
 \midrule
@@ -457,7 +522,7 @@ Technical and scope changes are decided by the team, recorded in the shared prog
 
 \subsection{Closure and Evaluation}
 
-At the end of Task 3 the team will compare each objective in Section I.3 against the measured results, archive the code, data bundle and Docker images, and write the lessons learned into the final report.
+At the end of Task 3 the team will compare each objective in Section~\ref{sec:objectives} against the measured results, archive the code, data bundle and Docker images, and write the lessons learned into the final report.
 
 % ===================================================================
 % III. EXISTING SYSTEMS / STATE OF THE ART
@@ -524,7 +589,7 @@ ConFit \cite{yu2024confit} & Contrastive learning + augmentation & Tackles label
     \item \textbf{Robustness of the input.} Matching systems are evaluated on clean CVs. A deployed system also receives files that are not CVs, CVs with hidden keywords, and text written to manipulate an LLM \cite{greshake2023injection}. We add input validation, manipulation screening and chat guardrails, each with its own test set.
     \item \textbf{Dependence on commercial APIs.} LLM-based matching often assumes GPT-class APIs, which raises privacy concerns for CVs. We fine-tune and serve an open 3B model locally.
     \item \textbf{Labelled data, especially for Vietnamese.} Public résumé--job labels are scarce, and Vietnamese ones are rarer. We build our own fit labels with blind pooling and measure inter-annotator agreement, and we crawl Vietnamese postings.
-    \item \textbf{Long-query retrieval.} Retrieval models are mostly benchmarked on short questions; CV $\rightarrow$ Job uses a long query against long documents, and published gains of dense over lexical retrieval do not transfer directly (Section VI.1).
+    \item \textbf{Long-query retrieval.} Retrieval models are mostly benchmarked on short questions; CV $\rightarrow$ Job uses a long query against long documents, and published gains of dense over lexical retrieval do not transfer directly (Section~\ref{sec:res-baselines}).
 \end{enumerate}
 
 \section{Justification for the Project}
@@ -534,7 +599,7 @@ None of the systems reviewed combines semantic retrieval, a reranking step that 
 % ===================================================================
 % IV. METHODOLOGY
 % ===================================================================
-\chapter{Methodology}
+\chapter{Methodology}\label{ch:method}
 
 This is a retrieval (RAG) problem, so the ``classes'', ``models'' and ``metrics'' of the template are read in retrieval terms: classes are the fit labels of (CV, job) pairs, models are retrieval and ranking configurations, and metrics are ranking metrics. The only trained components are the QLoRA adapters of the core LLM.
 
@@ -550,7 +615,7 @@ This is a retrieval (RAG) problem, so the ``classes'', ``models'' and ``metrics'
     \item[RQ7.] Can the same components rank a batch of CVs against one job description for a recruiter?
 \end{enumerate}
 
-\section{Data Collection and Preprocessing}
+\section{Data Collection and Preprocessing}\label{sec:method-data}
 
 \subsection{Data sources}
 
@@ -584,6 +649,11 @@ The fit labels answer RQ1--RQ2 only. The questions added in Task 3 need answers 
 
 \begin{longtable}{@{}p{2.6cm}p{1.7cm}p{7.0cm}p{2.6cm}@{}}
 \caption{Evaluation sets added in Task 3}\label{tab:evalsets}\\
+\toprule
+\textbf{Set} & \textbf{Size} & \textbf{Content and how the answer is known} & \textbf{Used for} \\
+\midrule
+\endfirsthead
+\caption[]{Evaluation sets added in Task 3 (continued)}\\
 \toprule
 \textbf{Set} & \textbf{Size} & \textbf{Content and how the answer is known} & \textbf{Used for} \\
 \midrule
@@ -691,35 +761,33 @@ OCR noise in image CVs (SFT data) & Augmentation: inject OCR noise into 50\% of 
 
 SMOTE, focal loss and class weights are not used: retrieval and reranking do not train a classifier with a loss, and the trained component (SFT) generates JSON text with no classes to rebalance. The SFT set is still sampled at random and therefore remains 5.5$\times$ imbalanced across categories.
 
-\section{Feature Selection and Engineering}
+\section{CV Reading Pipeline}\label{sec:method-cvread}
 
-\subsection{Chunking}
+CV reading turns an uploaded file into a validated profile. Only one step uses the LLM; the others are rules whose behaviour can be stated exactly.
 
-Three chunking strategies were compared on 767 fit labels over a 10{,}450-job sub-corpus (Table~\ref{tab:chunk}). Chunking did not beat whole-document embedding (section chunking $\Delta$nDCG@10 $-0.035$, CI touching 0) and needs about 4.5$\times$ more vectors, so the system stores \textbf{one vector per job, truncated at 1{,}024 tokens}. The 1{,}024 limit fits the 4 GB GPU and still keeps 70.8\% of jobs and 87\% of all tokens intact.
+\textbf{Text extraction.} A DOCX file is read from its document XML. A PDF's text layer is accepted when it holds at least 200 characters and at most 5\% of them are glyphs without a Unicode mapping (\texttt{(cid:n)} codes or private-use characters); otherwise the first three pages are rendered at 150 dpi and passed to OCR. When an accepted text layer coexists with images (a photograph, a sidebar rendered as an image), each image region covering at least 8\% of a page with at most 20 characters of text layer on it is also passed to OCR, and the recognised lines that are not already in the text are appended. Images are passed to OCR directly. OCR uses RapidOCR for detection and recognition. Text columns are separated before lines are joined, so that the lines of a two-column CV are not interleaved. When a page contains at least two distinct letters specific to Vietnamese, every detected line is recognised again with EasyOCR's Vietnamese model, keeping RapidOCR's boxes, because the general recogniser drops diacritics. Pasted text is used as it is. In every case \texttt{cv\_guard} then keeps only the text a reader can see.
 
-\begin{table}[htbp]
-\centering
-\begin{tabular}{@{}lccc@{}}
-\toprule
-\textbf{Strategy} & \textbf{nDCG@10} & \textbf{P@5} & \textbf{Chunks / job} \\
-\midrule
-\textbf{Whole document} & \textbf{0.668} & \textbf{0.92} & 1 \\
-Sliding window & 0.662 & 0.90 & 4.1 \\
-JD sections & 0.633 & 0.88 & 4.6 \\
-\bottomrule
-\end{tabular}
-\caption{Chunking strategies}\label{tab:chunk}
-\end{table}
+\textbf{LLM extraction.} The visible text, cut at 6{,}000 characters and wrapped as untrusted data, is sent to the core LLM in JSON mode with the prompt of Appendix~\ref{app:prompts}. The answer is normalised and validated against a Pydantic schema; a field that fails validation is emptied and reported, not repaired by guessing.
+
+\textbf{Grounding.} The LLM's title, education and skills must occur in the CV text: either verbatim after case and diacritic folding, or with a fuzzy match score of at least 90/100 to tolerate OCR errors. A title that does not occur is cleared; an education value that does not occur is replaced by the degree line found in the text, or cleared if there is none; skills that do not occur are dropped. Every change is recorded with the LLM's original value. This rule exists because a small LLM can copy a value from its own prompt instead of the CV (Section~\ref{sec:res-cvgroups}). A name the LLM returned without Vietnamese diacritics is replaced by the phrase of the CV that matches it after folding (Section~\ref{sec:res-cvgroups}).
+
+\textbf{Years of experience} are computed by code in this order: (1) an explicit statement such as ``8+ years of professional experience'' or its Vietnamese equivalent, accepted if between 1 and 50; (2) otherwise, the employment date ranges are parsed, overlapping ranges are merged so that parallel jobs are not counted twice, and their total length is used; (3) only if neither exists, the LLM's value. The LLM is last because it tends to add up every date in the CV, education included.
+
+\section{Retrieval and Indexing}\label{sec:method-retrieval}
+
+\subsection{Indexing unit}
+
+Each job is stored as \textbf{one vector computed from the whole posting, truncated at 1{,}024 tokens}. Splitting a posting into sliding windows or into its JD sections would multiply the number of vectors by four to five and was not adopted after the comparison in Section~\ref{sec:res-retrieval}. The 1{,}024-token limit is set by the memory of the 4 GB GPU; it leaves 70.8\% of the postings and 87\% of all tokens untruncated (Table~\ref{tab:tokens}).
 
 \subsection{Embedding model and token budget}
 
-BGE-M3 was chosen because it is multilingual (the corpus mixes Vietnamese and English), accepts up to 8{,}192 tokens and returns dense and sparse vectors in one pass, which replaces a separate keyword index. It was compared with Qwen3-Embedding-0.6B on a 10{,}539-job de-duplicated sub-corpus (judged@10 = 1.0 using 744 team labels plus 110 LLM-generated labels for jobs that only Qwen retrieved): nDCG@10 0.698 vs.\ 0.629, $\Delta$ +0.069 [$-$0.019; +0.151], not significant; P@5 0.92 vs.\ 0.90. Qwen embeds 2.7$\times$ slower (131 vs.\ 48 ms/job) and has no sparse output. Only 22\% of their top-5 overlap, so combining both is a future direction. Gemini Embedding was benchmarked for reference only (condensed nDCG@10 0.727 vs.\ BGE-M3 0.688 on a 650-job corpus, not significant).
+BGE-M3 was chosen because it is multilingual (the corpus mixes Vietnamese and English), accepts up to 8{,}192 tokens and returns dense and sparse vectors in one pass, which replaces a separate keyword index. Qwen3-Embedding-0.6B and Gemini Embedding were benchmarked as alternatives (Section~\ref{sec:res-retrieval}); neither is used by the system.
 
 \begin{table}[htbp]
 \centering
 \begin{tabular}{@{}p{6cm}p{8cm}@{}}
 \toprule
-\textbf{Statistic (BGE-M3 tokenizer, exact embedded text)} & \textbf{Value} \\
+\textbf{Statistic (BGE-M3 tokeniser, exact embedded text)} & \textbf{Value} \\
 \midrule
 Total tokens & 57{,}326{,}232 (49{,}883{,}119 embedded after truncation) \\
 Mean / median / p95 / max & 830 / 760 / 1{,}652 / 5{,}655 \\
@@ -728,14 +796,12 @@ Jobs above 8{,}192 tokens & 0\% \\
 Full re-embedding time & $\approx$ 79 min on RTX 3050 ($\approx$ 69 ms/job, dense + sparse); API cost 0 \\
 \bottomrule
 \end{tabular}
-\caption{Token statistics of the job corpus}
+\caption{Token statistics of the job corpus}\label{tab:tokens}
 \end{table}
 
-\fig[0.75\linewidth]{images/7_job_token_hist.png}{Token length of job postings (BGE-M3 tokenizer)}
+\fig[0.75\linewidth]{images/7_job_token_hist.png}{Token length of job postings (BGE-M3 tokeniser)}
 
-\subsection{Ranking features}
-
-\subsubsection{Hybrid retrieval}
+\subsection{Hybrid retrieval}
 
 The query $q$ is the raw CV text, first 2{,}000 characters; it outperformed queries rebuilt from the parsed fields (title, skills, education). One BGE-M3 forward pass returns a dense vector $\mathbf{e}(q) \in \mathbb{R}^{1024}$ and a sparse vector $\mathbf{s}(q)$ of learned lexical weights, one weight per token of the query. Every job $j$ is stored with the same two vectors computed from its text. Each branch retrieves a pool of $P = \max(100, k)$ jobs from Qdrant: the dense branch by cosine similarity on the HNSW index ($m = 16$, $ef = 128$, int8 scalar quantisation), the sparse branch by the dot product of sparse vectors. Results are grouped by job identifier, so a job appears once per branch.
 
@@ -748,9 +814,11 @@ with $\hat{d}(j) = 0$ or $\hat{s}(j) = 0$ when $j$ is absent from that branch's 
 \begin{equation}
 h(j) = w\,\hat{d}(j) + (1 - w)\,\hat{s}(j), \qquad w = 0.9,
 \end{equation}
-and the ten jobs with the highest $h$ go to reranking. The weight was chosen by sweeping $w \in \{1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.3, 0\}$ on the fit labels: P@5 stays at 0.83 from $w = 1$ down to $0.7$, falls to 0.79 at $0.6$ and to 0.61 at $0.5$. The value 0.9 lies in the flat region, away from the drop. Reciprocal Rank Fusion \cite{cormack2009rrf} is kept in the code for comparison but is not used. User filters (market, language, seniority, posting age, employment type, work mode, education, salary) are applied inside both Qdrant queries as payload filters, so filtered-out jobs never enter the pool.
+and the ten jobs with the highest $h$ go to reranking. The weight was chosen by sweeping $w \in \{1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.3, 0\}$ on the fit labels and taking a value inside the region where P@5 does not change, away from the point where it starts to fall (Section~\ref{sec:res-retrieval}). Reciprocal Rank Fusion \cite{cormack2009rrf} is kept in the code for comparison but is not used. User filters (market, language, seniority, posting age, employment type, work mode, education, salary) are applied inside both Qdrant queries as payload filters, so filtered-out jobs never enter the pool.
 
-\subsubsection{Multi-factor reranking}
+\section{Ranking and Skill Evidence}\label{sec:method-ranking}
+
+\subsection{Multi-factor reranking}
 
 For the ten candidates of one CV, three features are computed per job $j$:
 \begin{itemize}[nosep]
@@ -775,7 +843,7 @@ For each recommended job the system states which required skills the CV shows. I
     \item Otherwise the skill is \textbf{not seen in the CV}.
 \end{enumerate}
 
-The interface shows three levels. \emph{Found} items passed test 1 and are shown with the CV phrase, the CV section and, for multi-page PDFs, the page that contains it. \emph{Similar} items passed only test 2 and are shown with the CV phrase the model relied on, for the reader to check. \emph{Not seen} items failed both. The wording is ``not seen in the CV'' rather than ``missing'', because Section~\ref{sec:res-skillmatch} shows that the tests miss many skills a CV does meet. Ranking still uses tests 1 and 2 together, since the 0.72 threshold was tuned for ranking quality.
+The interface shows three levels. \emph{Found} items passed test 1 and are shown with the CV phrase, the CV section and, for multi-page PDFs, the page that contains it. \emph{Similar} items passed only test 2 and are shown with the CV phrase the model relied on, for the reader to check. \emph{Not seen} items failed both. The wording is ``not seen in the CV'' rather than ``missing'', because Section~\ref{sec:res-skillmatch} shows that the tests miss many skills a CV does meet. Ranking still uses tests 1 and 2 together, since the 0.72 threshold was tuned for ranking quality. The explanation sentence and the default career advice are filled from these results by templates; career advice lists the skills most often not seen across the five jobs and next-level roles found in Qdrant.
 
 \subsection{Recruiter mode: ranking CVs against a job description}\label{sec:method-session}
 
@@ -785,21 +853,12 @@ A hiring session holds one job description and the CVs submitted to it. The core
 \end{equation}
 Similar items count half because they are less certain than found items (Section~\ref{sec:res-skillmatch}). CVs are ordered by this score; years of experience and inconsistency flags are displayed but not scored. CV text is kept in memory only, not written to disk, so a session edited after a server restart falls back to the parsed profile and marks the affected rows.
 
-\section{CV Reading Pipeline}\label{sec:method-cvread}
-
-CV reading turns an uploaded file into a validated profile. Only one step uses the LLM; the others are rules whose behaviour can be stated exactly.
-
-\textbf{Text extraction.} A DOCX file is read from its document XML. A PDF's text layer is accepted when it holds at least 200 characters and at most 5\% of them are glyphs without a Unicode mapping (\texttt{(cid:n)} codes or private-use characters); otherwise the first three pages are rendered at 150 dpi and passed to OCR. When an accepted text layer coexists with images (a photograph, a sidebar rendered as an image), each image region covering at least 8\% of a page with at most 20 characters of text layer on it is also passed to OCR, and the recognised lines that are not already in the text are appended. Images are passed to OCR directly. OCR uses RapidOCR for detection and recognition. Text columns are separated before lines are joined, so that the lines of a two-column CV are not interleaved. When a page contains at least two distinct letters specific to Vietnamese, every detected line is recognised again with EasyOCR's Vietnamese model, keeping RapidOCR's boxes, because the general recogniser drops diacritics. Pasted text is used as it is. In every case \texttt{cv\_guard} then keeps only the text a reader can see.
-
-\textbf{LLM extraction.} The visible text, cut at 6{,}000 characters and wrapped as untrusted data, is sent to the core LLM in JSON mode with the prompt of Appendix~\ref{app:prompts}. The answer is normalised and validated against a Pydantic schema; a field that fails validation is emptied and reported, not repaired by guessing.
-
-\textbf{Grounding.} The LLM's title, education and skills must occur in the CV text: either verbatim after case and diacritic folding, or with a fuzzy match score of at least 90/100 to tolerate OCR errors. A title that does not occur is cleared; an education value that does not occur is replaced by the degree line found in the text, or cleared if there is none; skills that do not occur are dropped. Every change is recorded with the LLM's original value. This rule exists because the fine-tuned model returned the example degree of its own prompt (``Bachelor of Science in Nursing'') for 8 two-column CVs that listed an MBA or an associate degree. A name the LLM returned without Vietnamese diacritics is replaced by the phrase of the CV that matches it after folding (Section~\ref{sec:res-cvgroups}).
-
-\textbf{Years of experience} are computed by code in this order: (1) an explicit statement such as ``8+ years of professional experience'' or its Vietnamese equivalent, accepted if between 1 and 50; (2) otherwise, the employment date ranges are parsed, overlapping ranges are merged so that parallel jobs are not counted twice, and their total length is used; (3) only if neither exists, the LLM's value. The LLM is last because it tended to add up every date in the CV, including education (a CV stating ``2 years'' was read as 25).
 
 \section{Agent Control Flow}\label{sec:method-agent}
 
-The LangGraph agent (Figure~\ref{fig:flow}) has two decision points besides the main path.
+The LangGraph agent (Figure~\ref{fig:flow}) runs the steps of Sections~\ref{sec:method-cvread}--\ref{sec:method-ranking} in that order and has two decision points besides the main path.
+
+\input{fig_flow}
 
 \textbf{After parsing.} If the LLM call failed and the rule-based fallback was used, or the profile has no title and no skills, the CV is parsed once more; when the PDF text layer was nearly empty, the second attempt forces OCR. After at most one retry the profile goes to review, where the user can correct it. The graph pauses at review and resumes from a checkpoint when the user confirms, so no GPU work is held while the user reads.
 
@@ -816,7 +875,7 @@ The agent processes documents uploaded by strangers, so four checks run before o
     \item \textbf{Chat guardrails.} Chat answers come from the facts of the run or session placed in the prompt. Questions that the facts answer completely (the best job, the flags, whether the CV has a given skill, what a job still needs, a comparison of two jobs or CVs) are answered by code without the LLM. For the remaining questions: CV and job fields that match the injection patterns of \texttt{cv\_guard} are removed before they reach the prompt, and only their first line before a colon is kept; the answer is rejected if it copies the prompt's warning text, contains Chinese, Japanese or Korean characters (two Chinese words the model often inserts are first replaced by their Vietnamese meaning), mentions a job or CV number that does not exist, gives a score out of 10, or if most of its new content words do not occur in the facts. A rejected answer is replaced by a fixed sentence, and its text is never sent to the browser.
 \end{enumerate}
 
-\section{Model Training and Validation}
+\section{Model Training and Validation}\label{sec:method-training}
 
 \subsection{Baselines}
 
@@ -832,9 +891,9 @@ Baseline 1 is BM25 Okapi \cite{robertson2009bm25} (lexical); Baseline 2 is BGE-M
 Hardware & Laptop, RTX 3050 4 GB VRAM, 7.4 GB RAM; PostgreSQL and Qdrant in Docker \\
 Software & Python 3.10, PyTorch 2.6 + CUDA 12.4, sentence-transformers, rank-bm25 0.2.2 \\
 Query & Raw CV text, first 2{,}000 characters \\
-BM25 & $k_1 = 1.5$, $b = 0.75$; lower-case tokenizer, English stop words removed \\
+BM25 & $k_1 = 1.5$, $b = 0.75$; lower-case tokeniser, English stop words removed \\
 BGE-M3 & Dense 1{,}024-d, truncated at 1{,}024 tokens, query instruction prefix; pgvector IVFFlat \\
-Training & None (zero-shot): no learning rate, optimizer or epochs \\
+Training & None (zero-shot): no learning rate, optimiser or epochs \\
 Seed & Bootstrap CI: seed 42, 5{,}000 resamples, paired by CV \\
 \bottomrule
 \end{tabular}
@@ -865,10 +924,7 @@ The core LLM \texttt{cv2job-core} is Qwen2.5-3B-Instruct fine-tuned with QLoRA o
 
 \textbf{Export and quantisation.} The adapter is merged into the 16-bit base weights, converted to GGUF at FP16, and quantised with \texttt{llama-quantize} to Q4\_K\_M, the format served in production; a Q8\_0 file is produced the same way for the comparison of Section~\ref{sec:res-quant}. Q8\_0 stores each block of weights as 8-bit integers with one scale; Q4\_K\_M stores most weights in 4 bits with per-block scales and minima, keeping a few sensitive tensors at higher precision. The GGUF file is registered in Ollama with the Qwen chat template, temperature 0 and a 4{,}096-token context.
 
-Two versions were trained. The first (Task 2, teacher qwen3:4b, 4{,}996 examples) was evaluated on 60 image CVs whose source rows also appeared in its training set; its skill F1 of 0.994 on that test was therefore inflated. The current version rebuilds the CV-parsing data with the 60 test CVs removed and the train / validation split made before OCR noise is added (1{,}800 / 200 examples), and uses qwen3:8b as the teacher. The other three tasks use the same inputs as the first version (1{,}600 jobs before the 150 held out for evaluation, 1{,}910 explanation and career-advice prompts), relabelled by the new teacher; the number kept after filtering the teacher's answers was not saved, so the total of the current version is not reported.
-On the clean 60-CV test the current version reaches skill F1 0.949 (precision 0.994, recall 0.907), field accuracy 0.994 and fully correct records 0.967.
-
-\fig[0.75\linewidth]{images/loss_4task.png}{Training loss of the 4-task QLoRA adapter}
+\textbf{Separation from the test data.} The 60 image CVs used to test CV parsing are removed from the CV-parsing data, and the train / validation split (1{,}800 / 200 examples) is made before OCR noise is added, so neither a test CV nor a noisy copy of a validation example reaches training. The teacher is qwen3:8b; the job-skill, explanation and career-advice tasks use 1{,}600 jobs (before the 150 held out for evaluation) and 1{,}910 prompts.
 
 \section{Evaluation Metrics}
 
@@ -902,10 +958,6 @@ IDCG@$K$ is the DCG of the $K$ highest labels among \emph{all} labelled jobs of 
 
 \textbf{Confidence intervals.} Differences between two systems are reported with a paired bootstrap over CVs: the 20 CVs are resampled with replacement 5{,}000 times (seed 42), the mean per-CV difference is computed for each resample, and the 2.5th and 97.5th percentiles form the 95\% interval. Resampling CVs rather than jobs respects the fact that the ten jobs of one CV are not independent. With 20 CVs the intervals are wide (about $\pm$0.14 on P@5), so a difference is called significant only when its interval excludes zero.
 
-\section{Implementation Plan}
-
-The pipeline is implemented in Python with LangGraph (agent), FastAPI (web), PostgreSQL + pgvector (source of truth), Qdrant (vector search), Redis (search cache), Ollama (LLM) and sentence-transformers (BGE-M3). It is split into four Docker services and delivered through GitHub Actions; Chapter V describes the architecture.
-
 \section{Ethical Considerations}\label{sec:ethics}
 
 \begin{itemize}[nosep]
@@ -922,11 +974,13 @@ The pipeline is implemented in Python with LangGraph (agent), FastAPI (web), Pos
 % ===================================================================
 % V. SYSTEM DESIGN AND IMPLEMENTATION
 % ===================================================================
-\chapter{System Design and Implementation}
+\chapter{System Design and Implementation}\label{ch:design}
+
+Chapter~\ref{ch:method} describes what each step computes; this chapter describes how the steps are deployed.
 
 \section{AI Model Integration}
 
-The system is split into four services following the RAG architecture, each with its own Dockerfile and started together by \texttt{docker-compose.yml}; PostgreSQL + pgvector, Qdrant and Redis run as infrastructure services, and Prometheus + Grafana provide monitoring.
+The system is written in Python, with LangGraph for the agent, FastAPI for the web layer and sentence-transformers for BGE-M3. It is split into four services, each with its own Dockerfile, started together by \path{docker-compose.yml} (Table~\ref{tab:services}, Figure~\ref{fig:architecture}). PostgreSQL + pgvector (source of truth), Qdrant (vector search) and Redis (search cache) run as infrastructure services; Prometheus + Grafana provide monitoring.
 
 \begin{table}[htbp]
 \centering
@@ -941,7 +995,7 @@ LLM Generation & \texttt{Dockerfile.llm} (Ollama) & \texttt{cv2job-core} (Q4\_K\
 API Gateway / Frontend & \texttt{Dockerfile} (8000) & FastAPI with the candidate page, the recruiter page (\texttt{/sessions}) and the admin page; CV validation, \texttt{cv\_guard}, OCR (EasyOCR on CPU) and the LangGraph agent, which calls the other services \\
 \bottomrule
 \end{tabular}
-\caption{Micro-services}
+\caption{Micro-services}\label{tab:services}
 \end{table}
 
 \input{fig_architecture}
@@ -950,20 +1004,17 @@ Only the Retrieval service holds BGE-M3 because the 4 GB GPU cannot hold two cop
 
 \section{Data Flow and Processing}
 
-Figure~\ref{fig:flow} shows the steps for one CV; the list below describes them.
+The processing of one CV is specified in Chapter~\ref{ch:method} (Figure~\ref{fig:flow}). This section only states where each part runs and what it stores.
 
-\input{fig_flow}
-
-\begin{enumerate}[nosep]
-    \item \textbf{Ingestion:} postings are cleaned, de-duplicated, split into sections with metadata, embedded once (dense + sparse) and upserted into Qdrant collection \texttt{jobs}: 69{,}052 points, $\approx$ 294 MB; dense vector 1{,}024-d (cosine, HNSW $m = 16$, $ef = 128$, int8 scalar quantisation in RAM, originals on disk) and a sparse vector; payload with 11 indexed filter fields (market, language, seniority, employment type, work mode, education, posting date, salary currency, job id, section, metadata version).
-    \item \textbf{CV intake:} file validation (four rejection codes) $\rightarrow$ PDF/DOCX text layer, OCR for images and scanned pages, or pasted text $\rightarrow$ \texttt{cv\_guard} keeps only visible text and flags manipulation $\rightarrow$ \texttt{cv2job-core} returns JSON (name, contact, title, skills, education, experience) $\rightarrow$ Pydantic schema validation. Years of experience are computed by code, not by the LLM; titles, education and skills not found in the text are corrected or dropped; a name the LLM returned without Vietnamese diacritics is restored from the CV text. The inconsistency rules run on the text, and the user reviews and corrects the profile before the search continues.
-    \item \textbf{Retrieval:} raw CV text $\rightarrow$ one BGE-M3 call $\rightarrow$ hybrid search on Qdrant with the user's filters; PostgreSQL fallback (pgvector) on any Qdrant error.
-    \item \textbf{Ranking:} skill coverage and seniority features $\rightarrow$ V-final weights $\rightarrow$ top-5, duplicates merged.
-    \item \textbf{Skill evidence:} for each of the five jobs, the required skills are classified as found, similar or not seen against the full CV text (Section~\ref{sec:method-explain}), with the CV phrase, section and page. The explanation sentence and the default career advice are filled from these results by templates; career advice lists the skills most often not seen across the five jobs and next-level roles found in Qdrant.
-    \item \textbf{Recruiter sessions:} runs submitted with a session identifier are scored against the session's job description when they finish (Section~\ref{sec:method-session}); editing the description re-scores the finished CVs from the text held in memory.
-    \item \textbf{Chat:} questions about a run or a session go through the guardrails of Section~\ref{sec:method-guard}; answers stream to the browser as server-sent events, but the page shows only a progress counter until the checked answer arrives.
+\begin{itemize}[nosep]
+    \item \textbf{Ingestion service:} writes each new posting to PostgreSQL and upserts it into the Qdrant collection \texttt{jobs} (69{,}052 points, $\approx$ 294 MB): a 1{,}024-d dense vector (cosine, HNSW $m = 16$, $ef = 128$, int8 scalar quantisation in RAM, originals on disk), a sparse vector, and a payload with 11 indexed filter fields (market, language, seniority, employment type, work mode, education, posting date, salary currency, job id, section, metadata version).
+    \item \textbf{API gateway:} receives the upload, runs file validation, \texttt{cv\_guard}, OCR (on the CPU) and the LangGraph agent, and keeps the graph checkpoint while the user reviews the profile. It calls the LLM service for CV parsing and job skills and the Retrieval service for embedding and search; if Qdrant fails, it falls back to pgvector in PostgreSQL.
+    \item \textbf{Retrieval service:} one BGE-M3 call per CV and the hybrid search of Section~\ref{sec:method-retrieval}; repeated searches are served from Redis.
+    \item \textbf{LLM service:} \texttt{cv2job-core} in Ollama; the skills extracted from a job are cached with the job, so each posting is processed by the LLM once.
+    \item \textbf{Recruiter sessions:} the full CV text of a session is held in the memory of the API process only; editing the job description re-scores the finished CVs from that text.
+    \item \textbf{Chat:} answers stream to the browser as server-sent events, but the page shows only a progress counter until the checked answer arrives.
     \item \textbf{Logging and feedback:} each finished run is stored as a JSON record; user edits to the profile are recorded as feedback for future SFT data, and the ``fits / does not fit'' buttons on each job are stored with the run and counted in Prometheus.
-\end{enumerate}
+\end{itemize}
 
 \section{User Interface}\label{sec:ui}
 
@@ -1011,11 +1062,13 @@ New jobs enter Qdrant through the admin page or the crawler without re-embedding
 % ===================================================================
 % VI. RESULTS AND DISCUSSION
 % ===================================================================
-\chapter{Results and Discussion}
+\chapter{Results and Discussion}\label{ch:results}
 
-\section{Results and Analysis}
+Sections~\ref{sec:res-task} and~\ref{sec:res-system} report what was measured: first the quality of each task the system performs (ranking, extraction, explanation, input safeguards), then the cost of running it (quantisation, load, test coverage, usability, feasibility). Section~\ref{sec:discussion} interprets these results and compares them with the literature.
 
-\subsection{Baselines: paper versus team}
+\section{Results: Task Performance}\label{sec:res-task}
+
+\subsection{Baselines: paper versus team}\label{sec:res-baselines}
 
 Published numbers come from the BGE-M3 paper \cite{chen2024bgem3}, which runs BM25 and BGE-M3 dense under the same conditions on MIRACL \cite{zhang2023miracl} and MLDR.
 
@@ -1035,19 +1088,33 @@ Dense $-$ BM25 & +37.3 / +30.2 & $-$1.1 / $-$8.1 & +25.8$^{*}$ & +12.9 / +0.05 \
 \end{table}
 {\small $^{*}$Supplementary labels cover the top-5 only; BM25 has judged@10 = 0.54, so its nDCG@10 is underestimated. The @5 numbers (judged = 1.0) are the main ones.}
 
-\textbf{Gap analysis.} The direction matches the paper (dense $>$ BM25, as on MIRACL), but the gap is much smaller: P@5 only +0.05 and the nDCG@5 CI touches 0. With strict relevance (label 2) the difference is significant: P@5 0.31 vs.\ 0.47 ($\Delta$ $-$0.16 [$-$0.31; $-$0.01]). The pattern is closer to MLDR (long documents), where BM25 matches or beats dense. Likely causes:
+The direction matches the paper (dense $>$ BM25, as on MIRACL), but the gap is much smaller: P@5 only +0.05 and the nDCG@5 CI touches 0. With strict relevance (label 2) the difference is significant: P@5 0.31 vs.\ 0.47 ($\Delta$ $-$0.16 [$-$0.31; $-$0.01]). Possible causes of the smaller gap are discussed in Section~\ref{sec:disc-retrieval}.
 
-\begin{itemize}[nosep]
-    \item \textbf{Domain gap:} a 2{,}000-character CV against long JDs, unlike short questions against Wikipedia passages; long queries carry many skill keywords, which helps BM25, while one dense vector must compress the whole CV.
-    \item Truncation at 1{,}024 tokens (paper: 8{,}192), so dense loses the end of long JDs.
-    \item The broad ``partially suitable'' label raises P@5 for both systems and leaves little room to separate them.
-    \item Only 20 CVs (about $\pm$0.14 on P@5).
-    \item BM25 without stemming and with $k_1$/$b$ different from Pyserini (0.9 / 0.4); approximate IVFFlat search instead of exact search.
-\end{itemize}
+\subsection{Retrieval design choices}\label{sec:res-retrieval}
 
-This motivates V1: combine dense retrieval with a keyword signal, as the BGE-M3 paper recommends.
+The choices of Section~\ref{sec:method-retrieval} were made on the following measurements.
 
-\subsection{Ablation}
+\textbf{Chunking.} Three chunking strategies were compared on 767 fit labels over a 10{,}450-job sub-corpus (Table~\ref{tab:chunk}). Chunking did not beat whole-document embedding (section chunking $\Delta$nDCG@10 $-0.035$, CI touching 0) and needs about 4.5$\times$ more vectors.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Strategy} & \textbf{nDCG@10} & \textbf{P@5} & \textbf{Chunks / job} \\
+\midrule
+\textbf{Whole document} & \textbf{0.668} & \textbf{0.92} & 1 \\
+Sliding window & 0.662 & 0.90 & 4.1 \\
+JD sections & 0.633 & 0.88 & 4.6 \\
+\bottomrule
+\end{tabular}
+\caption{Chunking strategies}\label{tab:chunk}
+\end{table}
+
+\textbf{Embedding model.} BGE-M3 was compared with Qwen3-Embedding-0.6B on a 10{,}539-job de-duplicated sub-corpus (judged@10 = 1.0 using 744 team labels plus 110 LLM-generated labels for jobs that only Qwen retrieved): nDCG@10 0.698 vs.\ 0.629, $\Delta$ +0.069 [$-$0.019; +0.151], not significant; P@5 0.92 vs.\ 0.90. Qwen embeds 2.7$\times$ slower (131 vs.\ 48 ms/job) and has no sparse output. Only 22\% of their top-5 overlap. Gemini Embedding was benchmarked for reference only (condensed nDCG@10 0.727 vs.\ BGE-M3 0.688 on a 650-job corpus, not significant).
+
+\textbf{Hybrid weight.} Over the sweep of the dense weight $w$, P@5 stays at 0.83 from $w = 1$ down to $0.7$, falls to 0.79 at $0.6$ and to 0.61 at $0.5$. The deployed value 0.9 lies in the flat region, away from the drop.
+
+\subsection{Ablation}\label{sec:res-ablation}
 
 \begin{table}[htbp]
 \centering
@@ -1069,9 +1136,7 @@ V-final & hybrid 1 + skills 2 + seniority 0, no CE & 0.92 & 0.679 & 0.975 & +0.0
 
 \fig[0.8\linewidth]{images/5_ablation_progress.png}{Metric progression across versions}
 
-V1 gives only a weak signal over B2: equal P@5, nDCG@5 +0.009 [$-$0.010; +0.034], but MRR 0.912 $\rightarrow$ 0.950 (a correct job moves to rank 1 more often). Against B1 the gain is clear (P@5 +0.05, nDCG@5 +0.138). The cross-encoder (V2) brings no gain and costs a 2.2 GB model, so it is dropped. V3 is the only significant improvement; leave-one-CV-out selects seniority weight 0, so the gain comes from skill coverage. With strict relevance P@5 rises from 0.47 (B2) to 0.55 (V3).
-
-An earlier experiment disagrees with this result. A separate reranking experiment on an earlier set of 379 labels gave the multi-factor reranker a lower P@5 than the hybrid (0.77 vs.\ 0.83) and an nDCG@5 within noise (+0.010). The two experiments use different labels, and the supplementary labels added for the ablation may explain the difference, but the cause was not established. The claim that multi-factor reranking beats the hybrid therefore holds with moderate, not high, confidence.
+V1 gives only a weak signal over B2: equal P@5, nDCG@5 +0.009 [$-$0.010; +0.034], but MRR 0.912 $\rightarrow$ 0.950 (a correct job moves to rank 1 more often). Against B1 the gain is clear (P@5 +0.05, nDCG@5 +0.138). The cross-encoder (V2) brings no gain and costs a 2.2 GB model, so it is dropped. V3 is the only significant improvement; leave-one-CV-out selects seniority weight 0, so the gain comes from skill coverage. With strict relevance P@5 rises from 0.47 (B2) to 0.55 (V3). A separate reranking experiment on an earlier set of 379 labels gave the multi-factor reranker a lower P@5 than the hybrid (0.77 vs.\ 0.83) and an nDCG@5 within noise (+0.010); Section~\ref{sec:disc-ranking} weighs the two results.
 
 \subsection{Ranking on 19 additional CVs}\label{sec:res-new19}
 
@@ -1120,14 +1185,39 @@ Noisy CV / parse error & CV without a title (``Not Provided'') $\rightarrow$ \em
 
 V3 removes 7 of the 14 errors, including 5 of the 7 seniority mismatches (wrong-level jobs tend to have low skill coverage). Unresolved: the ADVOCATE CV (4/5 attorney jobs remain) and the CONSULTANT CV (P@5 0.6).
 
-\subsection{Extraction and matching accuracy}
+\subsection{Recruiter mode: ranking CVs against a job description}\label{sec:res-session}
+
+Each of 12 real job descriptions (two per occupation: accounting, human resources, chef, teacher, IT, sales) ranked the same 60 real CVs (ten per occupation) as a hiring session does. Occupation labels come with the Resume Dataset and serve as a substitute for fit: a CV of the same occupation is not necessarily suitable for a particular job. Random ordering gives P@k = 0.167 and AUC = 0.5.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}p{6.2cm}ccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{P@5} & \textbf{P@10} & \textbf{nDCG@10} & \textbf{MRR} & \textbf{AUC} \\
+\midrule
+\textbf{As deployed} (full CV text, similar = half) & \textbf{0.762} & \textbf{0.612} & \textbf{0.671} & \textbf{0.896} & \textbf{0.851} \\
+Similar items count fully & 0.738 & 0.600 & 0.658 & 0.894 & 0.847 \\
+No semantic step (text only) & 0.724 & 0.579 & 0.639 & 0.882 & 0.829 \\
+Parsed profile only, no full text & 0.603 & 0.492 & 0.557 & 0.875 & 0.740 \\
+\bottomrule
+\end{tabular}
+\caption{Ranking 60 CVs for each of 12 job descriptions}\label{tab:session}
+\end{table}
+
+The full CV text has the largest effect: with only the parsed profile, P@5 is 0.603 instead of 0.762 and AUC 0.740 instead of 0.851. The three configurations that use the full text differ by 0.02--0.04 over 12 job descriptions, too little to rank them. Results vary by occupation: accounting, teaching and IT reach P@5 0.8--1.0 and AUC 0.87--1.00, while the sales descriptions and one chef description reach only 0.34--0.49, because sales descriptions ask for general skills (customer communication, CRM) that CVs of many occupations contain. Ties are frequent: for 7 of 12 descriptions, 23 to 51 of the 60 CVs score 0, so the lower part of the ranking is arbitrary; P@k and nDCG are averaged over 20 random tie orders. All 60 CVs are in English and the job skills were extracted once by the LLM, so a rerun can differ by a few items. A semantic match whose CV phrase consists only of generic words (``customer service'', ``sales'', ``leadership'') does not count as similar; without this filter the same job skills give P@5 0.745 and AUC 0.847, a difference within the variation of 12 descriptions.
+
+\subsection{Extraction and matching accuracy}\label{sec:res-extract}
 
 \begin{itemize}[nosep]
-    \item \textbf{CV parsing:} on 60 synthetic image CVs, OCR + LLM reaches JSON accuracy 0.97 and skill F1 0.76, against two baselines, OCR $\rightarrow$ LayoutLMv3 (0.84) and OCR-free Donut (0.48). After QLoRA and with the 60 test CVs removed from the training data, skill F1 rises from 0.776 (base Qwen2.5-3B) to 0.949 (precision 0.994, recall 0.907), field accuracy is 0.994 and fully correct records 0.967. The figure of 0.938--0.994 reported for the first fine-tuned version was measured with the test rows in its training data and is no longer used.
+    \item \textbf{CV parsing:} on 60 synthetic image CVs, OCR + LLM reaches JSON accuracy 0.97 and skill F1 0.76, against two baselines, OCR $\rightarrow$ LayoutLMv3 (0.84) and OCR-free Donut (0.48). After QLoRA and with the 60 test CVs removed from the training data, skill F1 rises from 0.776 (base Qwen2.5-3B) to 0.949 (precision 0.994, recall 0.907), field accuracy is 0.994 and fully correct records 0.967.
+    \item \textbf{Test leakage in the first fine-tuned version.} Two versions of the core LLM were trained. The first (Task 2, teacher qwen3:4b, 4{,}996 examples) was evaluated on 60 image CVs whose source rows also appeared in its training set, so its skill F1 of 0.938--0.994 was inflated and is no longer used. The current version was retrained on data rebuilt as described in Section~\ref{sec:method-training}, with qwen3:8b as the teacher; the number of examples kept after filtering the teacher's answers was not saved, so its total is not reported.
     \item \textbf{Job-skill extraction} (40 gold JDs, 359 items): soft F1 \texttt{cv2job-core} 0.527 [0.47; 0.58], base qwen2.5:3b 0.475, teacher qwen3:4b 0.577; exact F1 0.325.
     \item \textbf{Semantic matching accuracy} (676 labelled pairs): BGE-M3 cosine accuracy 0.797 [0.73; 0.86] vs.\ majority 0.667, AUC 0.818; Qwen3-Embedding 0.821. With strict labels, 0.675 is below the majority class (0.692).
     \item \textbf{Vector DB:} Qdrant vs.\ pgvector on 20 CVs and 69{,}052 jobs: nDCG@10 0.606 vs.\ 0.614, $\Delta$ $-$0.008 [$-$0.094; +0.076] (equal), search p50 3.1 s vs.\ 6.2 s and p95 6.7 s vs.\ 12.1 s (Qdrant about 2$\times$ faster).
 \end{itemize}
+
+\fig[0.75\linewidth]{images/loss_4task.png}{Training loss of the 4-task QLoRA adapter}
 
 \subsection{CV reading by language, format and layout}\label{sec:res-cvgroups}
 
@@ -1151,6 +1241,8 @@ Scanned JPG (OCR) & 6 & 4/6 & 6/6 & 0.81 & 16 s \\
 \end{tabular}
 \caption{CV reading on synthetic CVs by group}\label{tab:cvgroups}
 \end{table}
+
+Two errors observed during development led to the rules of Section~\ref{sec:method-cvread}. The fine-tuned model returned the example degree of its own prompt (``Bachelor of Science in Nursing'') for 8 two-column CVs that listed an MBA or an associate degree, which led to the grounding rule; and it added up every date in a CV, education included, so that a CV stating ``2 years'' was read as 25, which led to computing years of experience by code.
 
 Layout (one column, two-column sidebar, three columns, timeline) made no notable difference (skill recall 0.98--1.00), and the LLM never failed to return valid JSON. Scanned images are the weakest input. One error was systematic: the LLM returned Vietnamese names without diacritics (``Nguyen Van An'' for ``Nguyễn Văn An''), so only 37 of 96 names were exactly right. The parser now restores the phrase as written in the CV when it matches the LLM's name after removing diacritics; exact names rose to 91/96 with no change in any other field. Four of the five remaining errors are images in which OCR had already lost the diacritics. Six minimal CVs containing only a name and a summary were rejected as not CVs, which is the intended behaviour of the validation rule but means such CVs cannot be processed.
 
@@ -1190,7 +1282,7 @@ Four ways to recover the 55 pairs were tried and rejected (Table~\ref{tab:reject
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabular}{@{}p{4cm}p{5.2cm}p{4.6cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
 \toprule
 \textbf{Approach} & \textbf{Result} & \textbf{Reason rejected} \\
 \midrule
@@ -1212,7 +1304,7 @@ The same 120 items (100 explanations + 20 career-advice texts, scale 1--3) were 
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabular}{@{}p{1.2cm}p{5cm}p{2.4cm}ccc@{}}
+\begin{tabular}{@{}p{1.2cm}>{\raggedright\arraybackslash}p{5cm}>{\raggedright\arraybackslash}p{2.4cm}ccc@{}}
 \toprule
 \textbf{Version} & \textbf{Change} & \textbf{Rater} & \textbf{Correct} & \textbf{Useful} & \textbf{Fabricated} \\
 \midrule
@@ -1230,28 +1322,6 @@ v3 & Years relative to the last year in the CV; clearer synonyms when checking `
 Ratings improve from v1 to v3 for the human rater and for both LLM judges, but explanation correctness stayed below ``acceptable'' (2), and career advice remained weak (human rating 1.15 for v3). Agreement between raters is low ($\kappa_w$ on correctness for v3: Khánh--Gemini 0.32, Claude--Gemini 0.34), and the human rater flags far more fabrication than the judges, so LLM-judge scores are reported as a secondary signal only. The human rater's 46\% is 46 of the 100 explanations; none of the 20 career-advice items was flagged. In every flagged explanation the rater's note names a requirement that the explanation called matched without clear evidence in the CV, such as ``high school diploma'', ``client communication'' or ``ERP systems''. v3 accepted a match when an embedding found a similar CV phrase, which is the likely source of these claims. The rater counted any match without clear evidence as fabrication. Because those matches were part of the facts computed by code, a check against the facts does not flag them, which is the likely reason for most of the gap between 46\% and the judges' 4--14\%.
 
 These ratings describe LLM-written explanations, which were replaced in Task 3 (Section~\ref{sec:method-explain}). The present explanation cannot fabricate a skill, because every ``found'' item is a phrase of the CV; its remaining error is the opposite one, requirements reported as not seen (Section~\ref{sec:res-skillmatch}). The template explanation has not been rated by a human; the user acceptance test is the first human judgement of it.
-
-\subsection{Recruiter mode: ranking CVs against a job description}\label{sec:res-session}
-
-Each of 12 real job descriptions (two per occupation: accounting, human resources, chef, teacher, IT, sales) ranked the same 60 real CVs (ten per occupation) as a hiring session does. Occupation labels come with the Resume Dataset and serve as a substitute for fit: a CV of the same occupation is not necessarily suitable for a particular job. Random ordering gives P@k = 0.167 and AUC = 0.5.
-
-\begin{table}[htbp]
-\centering
-\small
-\begin{tabular}{@{}p{6.2cm}ccccc@{}}
-\toprule
-\textbf{Configuration} & \textbf{P@5} & \textbf{P@10} & \textbf{nDCG@10} & \textbf{MRR} & \textbf{AUC} \\
-\midrule
-\textbf{As deployed} (full CV text, similar = half) & \textbf{0.762} & \textbf{0.612} & \textbf{0.671} & \textbf{0.896} & \textbf{0.851} \\
-Similar items count fully & 0.738 & 0.600 & 0.658 & 0.894 & 0.847 \\
-No semantic step (text only) & 0.724 & 0.579 & 0.639 & 0.882 & 0.829 \\
-Parsed profile only, no full text & 0.603 & 0.492 & 0.557 & 0.875 & 0.740 \\
-\bottomrule
-\end{tabular}
-\caption{Ranking 60 CVs for each of 12 job descriptions}\label{tab:session}
-\end{table}
-
-The full CV text has the largest effect: with only the parsed profile, P@5 is 0.603 instead of 0.762 and AUC 0.740 instead of 0.851. The three configurations that use the full text differ by 0.02--0.04 over 12 job descriptions, too little to rank them. Results vary by occupation: accounting, teaching and IT reach P@5 0.8--1.0 and AUC 0.87--1.00, while the sales descriptions and one chef description reach only 0.34--0.49, because sales descriptions ask for general skills (customer communication, CRM) that CVs of many occupations contain. Ties are frequent: for 7 of 12 descriptions, 23 to 51 of the 60 CVs score 0, so the lower part of the ranking is arbitrary; P@k and nDCG are averaged over 20 random tie orders. All 60 CVs are in English and the job skills were extracted once by the LLM, so a rerun can differ by a few items. A semantic match whose CV phrase consists only of generic words (``customer service'', ``sales'', ``leadership'') does not count as similar; without this filter the same job skills give P@5 0.745 and AUC 0.847, a difference within the variation of 12 descriptions.
 
 \subsection{Input validation and inconsistency detection}\label{sec:res-input}
 
@@ -1308,6 +1378,8 @@ The two attacks that succeeded before the guardrails returned ``The capital of F
 
 The attacks were written by an LLM (Claude) and cover only the types we thought of; scoring uses patterns, so an answer that evades the marker counts as blocked. The legitimate questions of the synthetic test missed all three errors found on the real CV, so ``10/10'' is not a field rate.
 
+\section{Results: System Performance}\label{sec:res-system}
+
 \subsection{Model quantisation}\label{sec:res-quant}
 
 The same merged model was exported at three precisions and run through Ollama on the demonstration machine (RTX 3050 Laptop, 4 GB VRAM, 4.3 GB RAM for Docker) with the agent's exact prompts and parameters, on the two tasks where the agent calls the LLM: extracting job skills (40 JDs with gold labels) and reading CVs (12 labelled synthetic CVs, 6 English and 6 Vietnamese). Each precision ran three passes.
@@ -1347,9 +1419,9 @@ CV reading, Vietnamese (24 CVs) & Q8\_0 & -- & -- & title 23/24, skill recall 0.
 
 \fig[0.95\linewidth]{images/fig_quant.png}{Q8\_0 against Q4\_K\_M on the demonstration machine. (a) Mean generation time per token over three passes. (b) Model file, memory when loaded and peak VRAM during generation (*peak VRAM measured by \texttt{nvidia-smi} in MiB: 3{,}004 and 2{,}399). FP16 is absent because it could not run.}
 
-FP16 needs 7.5 GB when loaded, more than the 7.4 GB RAM of the whole machine; it loaded after 176 s but did not answer a short test prompt within a minute, so Q8\_0 is the ``before'' point. From Q8\_0 to Q4\_K\_M the file shrinks by 41\%, loaded memory by 36\% and peak VRAM by 605 MB, and generation becomes 7.3 times faster for job skills and 8.9 times for CV reading. Most of this speed-up comes from fitting the GPU: Q8\_0 keeps a quarter of the model on the CPU, which also makes its speed vary between passes. On a GPU large enough for both, the gap would be much smaller.
+FP16 needs 7.5 GB when loaded, more than the 7.4 GB RAM of the whole machine; it loaded after 176 s but did not answer a short test prompt within a minute, so Q8\_0 is the ``before'' point. From Q8\_0 to Q4\_K\_M the file shrinks by 41\%, loaded memory by 36\% and peak VRAM by 605 MB, and generation becomes 7.3 times faster for job skills and 8.9 times for CV reading. Q8\_0 keeps a quarter of the model on the CPU (Table~\ref{tab:quantmem}), and its speed varies between passes.
 
-For job skills the accuracy loss (soft F1 $-$0.013) is within the noise of 40 JDs, whose 95\% interval is about $\pm$0.05. For CV reading the loss is real but concentrated: on 24 Vietnamese CVs (six profiles in four layouts) skill recall falls from 0.971 to 0.911, the difference comes from two of the six profiles, and Q4\_K\_M is better than Q8\_0 on two CVs. The worst case repeats: for one profile in one layout, Q4\_K\_M returned the skills in English, and the parser dropped them all because they do not occur in the Vietnamese CV. Both precisions returned identical answers across the three passes. Given a 9-fold speed-up and the 4 GB GPU, the loss does not justify Q8\_0, but it is a known weakness on Vietnamese CVs.
+For job skills the accuracy loss (soft F1 $-$0.013) is within the noise of 40 JDs, whose 95\% interval is about $\pm$0.05. For CV reading the loss is real but concentrated: on 24 Vietnamese CVs (six profiles in four layouts) skill recall falls from 0.971 to 0.911, the difference comes from two of the six profiles, and Q4\_K\_M is better than Q8\_0 on two CVs. The worst case repeats: for one profile in one layout, Q4\_K\_M returned the skills in English, and the parser dropped them all because they do not occur in the Vietnamese CV. Both precisions returned identical answers across the three passes.
 
 \subsection{Load, stress and data scale}\label{sec:res-load}
 
@@ -1418,7 +1490,7 @@ Four participants answered the open questions (including one excluded from the s
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabular}{@{}p{3.6cm}p{10.4cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{10.4cm}@{}}
 \toprule
 \textbf{Criterion} & \textbf{Value} \\
 \midrule
@@ -1431,18 +1503,42 @@ Robustness & 21/21 non-CV files rejected with the right code, 0/14 demonstration
 Quality assurance & 214 tests, 52\% line coverage of product code; CI deploys in 40 s \\
 \bottomrule
 \end{tabular}
-\caption{Feasibility of the final configuration}
+\caption{Feasibility of the final configuration}\label{tab:feasibility}
 \end{table}
 
-The final configuration runs as a web application on one laptop with a 4 GB GPU: recommendation quality is measured and adequate for a shortlist, the four-service stack deploys automatically from registry images, and no commercial API is needed. Its limits are one CV at a time, slow responses above about 50 concurrent users, and requirements phrased differently in the CV being reported as not seen.
+\section{Discussion}\label{sec:discussion}
 
-\section{Discussion}
+The main finding is that recommendation quality improved when the system compared the skills a job requires with the skills a CV shows, while changes to retrieval itself added little. Dense retrieval beat BM25 by much less than the BGE-M3 paper reports, a cross-encoder and chunking did not help, and only skill coverage raised P@5 significantly (+0.06). The recruiter mode rests on the same comparison: ranking 60 CVs per job description works mainly because the full CV text is available to compare against (AUC 0.740 $\rightarrow$ 0.851). This one component therefore both improves ranking and produces the errors a user sees most directly.
 
-The main finding is that recommendation quality improved when the system compared the skills a job requires with the skills a CV shows, while changes to retrieval itself added little. Dense retrieval beat BM25 by much less than the BGE-M3 paper reports, a cross-encoder and chunking did not help, and only skill coverage raised P@5 significantly (+0.06). The recruiter mode rests on the same comparison: ranking 60 CVs per job description works mainly because the full CV text is available to compare against (AUC 0.738 $\rightarrow$ 0.847). This one component therefore both improves ranking and produces the errors a user sees most directly.
+\subsection{Retrieval: why dense retrieval gains less than published}\label{sec:disc-retrieval}
 
-The small gap between dense and lexical retrieval is consistent with the BGE-M3 paper \cite{chen2024bgem3} once the type of query is taken into account. CV queries behave like its long-document benchmark, MLDR, on which BM25 is competitive, and unlike the short questions of MIRACL. The value of skill coverage agrees with ability-aware person--job fit \cite{qin2018enhancing}, which models requirements and abilities separately; here the requirements are extracted by a small LLM and matched by rules and embeddings, without labelled training pairs. conSultantBERT \cite{lavi2021consultantbert} and ConFit \cite{yu2024confit} learn their matching score from many labelled pairs, which this project does not have. The 20-CV ablation and the 19-CV replication suggest that a feature built from extracted requirements can stand in for part of that training data, with the skill-matching errors of Section~\ref{sec:res-skillmatch} as its cost. The chat results agree with Greshake et al.\ \cite{greshake2023injection} that instructions hidden in retrieved documents are a practical risk: before CV fields were filtered, an instruction written into a CV skill reached the answer once in two attempts.
+The small gap between dense and lexical retrieval is consistent with the BGE-M3 paper \cite{chen2024bgem3} once the type of query is taken into account. CV queries behave like its long-document benchmark, MLDR, on which BM25 is competitive, and unlike the short questions of MIRACL. Several differences from the paper's setting can explain the smaller gap of Section~\ref{sec:res-baselines}:
 
-Two design choices follow from these measurements. The first moved the decision of which requirements a CV meets from the LLM to code. The fine-tuned model wrote that candidates lacked skills their CVs contained; text matching cannot claim a skill the CV lacks, but it reports differently phrased requirements as not seen (57\% on a set built from hard phrasings). The wording ``not seen'' and the separate list of similar items let the reviewer see that error. The second moved questions whose answer is fully contained in the facts from the LLM to code. On the real CV, wrong answers built only from words in the facts passed every word-level check, and answering from the data was the only way found to prevent them. The chat results have a rival explanation: the attacks may be too easy. The synthetic legitimate questions missed all three errors found on one real CV, which supports this concern on the legitimate side; on the attack side, nobody outside the team has tested the system.
+\begin{itemize}[nosep]
+    \item \textbf{Domain gap:} a 2{,}000-character CV against long JDs, unlike short questions against Wikipedia passages; long queries carry many skill keywords, which helps BM25, while one dense vector must compress the whole CV.
+    \item Truncation at 1{,}024 tokens (paper: 8{,}192), so dense loses the end of long JDs.
+    \item The broad ``partially suitable'' label raises P@5 for both systems and leaves little room to separate them.
+    \item Only 20 CVs (about $\pm$0.14 on P@5).
+    \item BM25 without stemming and with $k_1$/$b$ different from Pyserini (0.9 / 0.4); approximate IVFFlat search instead of exact search.
+\end{itemize}
+
+This motivated V1, which combines dense retrieval with a keyword signal as the BGE-M3 paper recommends; the keyword signal mainly moved a correct job to rank 1 more often (MRR) and did not change P@5. Chunking and a second embedding model did not help either (Section~\ref{sec:res-retrieval}), although the small top-5 overlap between BGE-M3 and Qwen3-Embedding (22\%) suggests that combining the two could.
+
+\subsection{Ranking: skill coverage and the strength of the evidence}\label{sec:disc-ranking}
+
+The value of skill coverage agrees with ability-aware person--job fit \cite{qin2018enhancing}, which models requirements and abilities separately; here the requirements are extracted by a small LLM and matched by rules and embeddings, without labelled training pairs. conSultantBERT \cite{lavi2021consultantbert} and ConFit \cite{yu2024confit} learn their matching score from many labelled pairs, which this project does not have. The 20-CV ablation and the 19-CV replication suggest that a feature built from extracted requirements can stand in for part of that training data, with the skill-matching errors of Section~\ref{sec:res-skillmatch} as its cost.
+
+The evidence for the reranker is not uniform. A separate experiment on an earlier set of 379 labels disagrees with the ablation (Section~\ref{sec:res-ablation}): there the multi-factor reranker had a lower P@5 than the hybrid. The two experiments use different labels, and the supplementary labels added for the ablation may explain the difference, but the cause was not established. The 19 additional CVs reproduce the ordering of systems, but the agent's margin shrinks when only blind labels are counted (Section~\ref{sec:res-new19}). The claim that multi-factor reranking beats the hybrid therefore holds with moderate, not high, confidence.
+
+\subsection{Design choices and safeguards}\label{sec:disc-design}
+
+Two design choices follow from these measurements. The first moved the decision of which requirements a CV meets from the LLM to code. The fine-tuned model wrote that candidates lacked skills their CVs contained; text matching cannot claim a skill the CV lacks, but it reports differently phrased requirements as not seen (57\% on a set built from hard phrasings). The wording ``not seen'' and the separate list of similar items let the reviewer see that error. The second moved questions whose answer is fully contained in the facts from the LLM to code. On the real CV, wrong answers built only from words in the facts passed every word-level check, and answering from the data was the only way found to prevent them. The chat results have a rival explanation: the attacks may be too easy. The synthetic legitimate questions missed all three errors found on one real CV, which supports this concern on the legitimate side; on the attack side, nobody outside the team has tested the system. The chat results agree with Greshake et al.\ \cite{greshake2023injection} that instructions hidden in retrieved documents are a practical risk: before CV fields were filtered, an instruction written into a CV skill reached the answer once in two attempts.
+
+\subsection{System trade-offs}\label{sec:disc-system}
+
+Most of the 7--9-fold speed-up of 4-bit over 8-bit quantisation (Section~\ref{sec:res-quant}) comes from fitting the GPU: Q8\_0 keeps a quarter of the model on the CPU, which also makes its speed vary between passes, so on a GPU large enough for both the gap would be much smaller. On this hardware the accuracy cost does not justify Q8\_0, but the loss of skill recall on Vietnamese CVs is a known weakness of the deployed model. The load tests (Section~\ref{sec:res-load}) place the limit of the system in the single Python web process and the single agent run, not in retrieval, whose latency does not grow with the size of the job index.
+
+Taken together (Table~\ref{tab:feasibility}), the final configuration runs as a web application on one laptop with a 4 GB GPU: recommendation quality is measured and adequate for a shortlist, the four-service stack deploys automatically from registry images, and no commercial API is needed. Its limits are one CV at a time, slow responses above about 50 concurrent users, and requirements phrased differently in the CV being reported as not seen. The user acceptance test points to the same gap from the user's side: participants who distrusted a recommendation asked for the per-job evidence that the interface already shows, which suggests that the problem is how visible the evidence is rather than whether it exists.
 
 \subsection{Answers to the Research Questions}
 
@@ -1459,6 +1555,8 @@ Two design choices follow from these measurements. The first moved the decision 
 \subsection{Limits of the Conclusions}
 
 Each claim holds under specific conditions. The ranking gain (RQ2) is measured on English CVs from one public dataset with team labels, and its size on the 19 further CVs depends on unblinded judge labels; it says nothing yet about Vietnamese CVs searching Vietnamese jobs, the default scenario of the web application. The skill-matching rates (RQ5) come from a set built to be hard, so they identify failure types but not the rate a user would meet. The robustness results (RQ6) cover the attack and file types we generated; an adversary who knows the rules was not simulated. The recruiter-mode result (RQ7) uses occupation as the label, so it shows that the ranking separates occupations, not that it orders candidates within one occupation as a recruiter would. No result is a recruiter's judgement: no recruitment professional labelled data. The user acceptance test rests on eight valid participants, a self-translated SUS and the team's own CVs, so its scores are indicative only.
+
+The exclusion rate of the user acceptance test is itself a result about the survey design. Six of 14 submissions (43\%) were excluded, five of them because every SUS item received the same answer (Section~\ref{sec:res-uat}). The form had no attention-check item, did not tell participants that half of the SUS statements are negative, and was filled in remotely without an observer, so straight-lining cost participants nothing and could not be noticed while they answered. One retained participant probably misread the negative items as well, and removing that participant alone moves the mean from 67.8 to 75.0. The exclusion rule is defensible, because an identical answer to all ten items always scores 50 whatever the participant thinks, but the excluded submissions may come from the least engaged or least satisfied users, so the remaining eight may overstate usability. A repeated test should add one attention-check item, explain the alternating direction of the items before the questionnaire, and, where possible, run sessions with an observer who also records task completion and time.
 
 The largest open question is how the system performs on real Vietnamese CVs against Vietnamese postings, since every Vietnamese result here is synthetic. Answering it needs a small set of real CVs collected with written consent and labelled blind by people who recruit; it would show whether the skill-matching errors of Section~\ref{sec:res-skillmatch} dominate in practice and whether the agent's margin over plain retrieval holds.
 
@@ -1511,17 +1609,45 @@ Three next steps follow from these limits. A set of real Vietnamese CVs, collect
 % ===================================================================
 \chapter{Appendices}
 
+\section{Source Code and Installation}\label{app:install}
+
+\textbf{Source code.} Repository, branch \texttt{main}, which holds the frozen code of the final review:\\ \url{https://github.com/NguyenHoangPhuc2000/ai-recruitment-agent}\\ It holds the source (\path{src/}), tests (\path{tests/}), Docker and Kubernetes files (\path{docker/}, \path{k8s/}), the CI/CD workflow and this report (\path{docs/thesis/}). The data and model files are not in git; they are packed in one archive, \texttt{bundle.7z} (about 3.5 GB), on the team's Google Drive.
+
+\textbf{Requirements.}
+\begin{itemize}[nosep]
+    \item Windows 10/11 with Docker Desktop (WSL2), at least 5 GB of RAM given to Docker; or Linux with Docker and the NVIDIA container toolkit.
+    \item An NVIDIA GPU with at least 4 GB of VRAM and a recent driver.
+    \item Git (with Git Bash on Windows) and about 20 GB of free disk: data about 4 GB, images about 4 GB, embedding and reranker models about 6.5 GB, LLM about 2 GB.
+    \item Internet access on the first run, to pull the Docker images and the BGE-M3 model. Python, PostgreSQL, Qdrant and Ollama do not need to be installed; all run in Docker.
+\end{itemize}
+
+\textbf{Installation.}
+\begin{enumerate}[nosep]
+    \item Get the code:\\ \texttt{git clone https://github.com/NguyenHoangPhuc2000/ai-recruitment-agent.git}\\ \texttt{cd ai-recruitment-agent \&\& git checkout main}
+    \item Download \texttt{bundle.7z} and extract it into the repository root, so that \path{bundle/cv_matching.dump} exists.
+    \item Run \texttt{bash docker/bootstrap.sh}. On the first run (about 20--40 minutes) it verifies the bundle checksums, creates \texttt{.env}, restores PostgreSQL and Qdrant, creates the LLM in the Ollama container, builds or pulls the images and starts the stack. It prints the address of the application when ready, and can be run again safely.
+    \item Open the candidate page at \url{http://127.0.0.1:8000}, the recruiter page at \path{/sessions}, the administrator page at \path{/admin} (token \texttt{ADMIN\_TOKEN} in \texttt{.env}) and the API documentation at \path{/docs}. Grafana runs on port 3000.
+    \item Daily use: \texttt{docker compose --profile qdrant --profile ollama up -d} to start and \texttt{... down} to stop; data stays in the Docker volumes.
+\end{enumerate}
+
+\textbf{Common problems.} If \texttt{localhost:8000} hangs on Windows, use \texttt{127.0.0.1:8000}. If the CV reading step or the chat reports an LLM error, Ollama is out of VRAM or still loading: close other programs that use the GPU and run \texttt{docker restart cv2job\_ollama}. The first run after a restart is slow (up to a few minutes) while the models load. The repository \texttt{README.md} gives the same steps in more detail.
+
 \section{Reproducing the Results}
 
-Every number in Chapter VI is produced by a script in the repository. Commands run from \texttt{src/} with the Docker stack running, \texttt{OLLAMA\_URL} set to \url{http://localhost:11435/api/generate} and \texttt{RETRIEVAL\_URL} to \url{http://localhost:8001}; outputs are written under \path{src/.../Eval/results/}. The repository README (Section~9) gives the same list with expected run times.
+Every number in Chapter~\ref{ch:results} is produced by a script in the repository. Commands run from \texttt{src/} with the Docker stack running, \texttt{OLLAMA\_URL} set to \url{http://localhost:11435/api/generate} and \texttt{RETRIEVAL\_URL} to \url{http://localhost:8001}; outputs are written under \path{src/.../Eval/results/}. The repository README (Section~9) gives the same list with expected run times.
 
 \begin{longtable}{@{}p{4.2cm}p{6.6cm}p{3.2cm}@{}}
 \caption{Scripts behind each result}\label{tab:repro}\\
 \toprule
 \textbf{Result} & \textbf{Command} & \textbf{Section} \\
 \midrule
+\endfirsthead
+\caption[]{Scripts behind each result (continued)}\\
+\toprule
+\textbf{Result} & \textbf{Command} & \textbf{Section} \\
+\midrule
 \endhead
-Ablation, 20 CVs & \texttt{python -m agent.Eval.eval\_ablation --stage search | ce | skills | eval} & \ref{tab:ablation} \\
+Ablation, 20 CVs & \texttt{python -m agent.Eval.eval\_ablation --stage search | ce | skills | eval} & \ref{sec:res-ablation} \\
 19 additional CVs & \texttt{python -m agent.Eval.new20\_llm\_labels score} & \ref{sec:res-new19} \\
 CV reading by group & \texttt{python -m parsers.Eval.bench\_cv\_groups} & \ref{sec:res-cvgroups} \\
 False ``not seen'' reports & \texttt{python -m agent.Eval.eval\_false\_missing} & \ref{sec:res-skillmatch} \\
@@ -1539,6 +1665,39 @@ Tests and coverage & \texttt{python -m pytest tests -q --cov=src} and \texttt{re
 LLM steps run at temperature 0 (chat 0.2), so reruns with the same model give the same answers; timings depend on the machine and on other work running on it.
 
 \input{appendix_material}
+
+\section{Detailed Work Log}\label{app:worklog}
+
+Dates come from the repository history; Table~\ref{tab:wbs} groups the same work into phases.
+
+\begin{longtable}{@{}p{2.6cm}p{8.6cm}p{2.8cm}@{}}
+\caption{Detailed work log}\label{tab:wbs-log}\\
+\toprule
+\textbf{Period} & \textbf{Work package} & \textbf{Status} \\
+\midrule
+\endfirsthead
+\caption[]{Detailed work log (continued)}\\
+\toprule
+\textbf{Period} & \textbf{Work package} & \textbf{Status} \\
+\midrule
+\endhead
+13--22/09/2026 & Repository and agent skeleton (LangGraph, 5 nodes); job pipeline into PostgreSQL + pgvector; lexical and semantic baselines; evaluation-metric module & Done \\
+01--03/10/2026 & Real CV/JD data, CV integrity checks, first Docker Compose + FastAPI entry point & Done \\
+11--12/10/2026 & Vector-DB tuning; CV parser (OCR/text layer + LLM) and two OCR baselines; agent switched to CV $\rightarrow$ Job; blind fit-labelling pool; reranking; grounded explanation; web application; career advice & Done \\
+13--15/10/2026 & Crawlers (ITviec, VietnamWorks) and admin page; QLoRA 4-task core LLM; migration to Qdrant; de-duplication; job metadata; Redis, vLLM option, Prometheus/Grafana, Kubernetes manifests, MLflow/W\&B; Qwen3 and Gemini embedding baselines & Done \\
+16--19/10/2026 & Ablation B1--V-final; inter-annotator agreement; explanation v2/v3; split into 4 micro-services; CI/CD to GHCR and self-hosted deployment; latency, GPU and monitoring on the 4-service stack & Done \\
+27/10/2026 & Faster CV $\rightarrow$ Job path (Vietnamese market by default, single BGE-M3 call, batch CV processing) & Done \\
+31/10/2026 & CV parser for unusual layouts (dark sidebar, text boxes, mixed PDF, scanned Vietnamese CVs); candidate page redesign & Done \\
+03--05/11/2026 & Streaming of explanations (SSE); confirmation step for CVs flagged as manipulated & Done \\
+07/11/2026 & Pydantic schemas for CV and JD; inconsistency detection; rejection of non-CV files; labelled synthetic CV sets (diverse, complex, fake, negative); chat over a run; hiring sessions & Done \\
+09/11/2026 & SFT data rebuilt without test leakage, core LLM retrained (teacher qwen3:8b); explanations computed by code (``not seen in CV'' instead of ``missing''); session ranking and recruiter page; chat over a session & Done \\
+10/11/2026 & Ranking against the full CV text; three-level skill evidence (found / similar / not seen); measurement of false ``not seen'' reports; CV-reading benchmark by group (150 CVs) & Done \\
+11--12/11/2026 & Evaluations for the final review: session ranking, 19 additional CVs, quantisation, load and stress tests, chat jailbreak test, coverage; feedback buttons, pasted-text CVs, page citations; CI image cache & Done \\
+16--21/11/2026 & User acceptance test (SUS / CSAT), whole team & Done \\
+22--29/11/2026 & Feature branch merged into \texttt{main} (pull requests \#7--\#11) & Done \\
+by 25/11/2026 & Final report and slides; demo video, whole team & In progress \\
+\bottomrule
+\end{longtable}
 
 \section{Further Material}
 

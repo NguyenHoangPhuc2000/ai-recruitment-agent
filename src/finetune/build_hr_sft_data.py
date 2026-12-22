@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.career import _base_title, current_level, next_level, skill_gaps
 from agent.Eval.eval_explain import grounded
 from agent.explain import SkillMatcher, cv_phrases, explain_job, normalize_skills

@@ -222,22 +222,51 @@ def in_region(x0: float, y0: float, x1: float, y1: float, r: Box) -> bool:
     return r[0] <= cx < r[2] and r[1] <= cy < r[3]
 
 
+def _split_chips(page, words, text: str) -> str:
+    """Ky nang trinh bay thanh tung o nhan canh nhau: extract_text noi chung thanh "Facebook Ads Google Ads".
+    Dong co >= 2 khung nho chua chu -> dat lai dau phay giua cac khung. Dong ngan khong khung ngay tren hang o la
+    ten nhom ("Digital & Performance") -> them dau hai cham de cv_skills khong tinh la ky nang."""
+    rows: Dict[int, Dict[float, str]] = {}
+    for b in page.rects + page.curves:
+        if not (6 < b["bottom"] - b["top"] < 30 and b["x1"] - b["x0"] < 0.45 * float(page.width)):
+            continue
+        inside = [w["text"] for w in words if w["x0"] >= b["x0"] - 1 and w["x1"] <= b["x1"] + 1
+                  and w["top"] >= b["top"] - 2 and w["bottom"] <= b["bottom"] + 2]
+        if 0 < len(inside) <= 4:
+            rows.setdefault(round(b["top"]), {})[round(b["x0"])] = " ".join(inside)
+    chip_rows = [[row[x] for x in sorted(row)] for row in rows.values()]
+    for chips in chip_rows:
+        if len(chips) > 1:
+            text = text.replace(" ".join(chips), ", ".join(chips), 1)
+    joined = {", ".join(chips) for chips in chip_rows}
+    lines = text.split("\n")
+    for i, (title, below) in enumerate(zip(lines, lines[1:])):
+        if ("," in below and below in joined and title not in joined and title[:1].isupper()
+                and len(title.split()) <= 6 and title[-1].isalnum()):
+            lines[i] += ":"
+    return "\n".join(lines)
+
+
 def _page_text(page) -> str:
     """extract_text theo tung cot; pdfplumber doc ca dong ngang qua 2 cot neu de nguyen."""
     words = page.extract_words()
     regions = column_regions([(w["x0"], w["top"], w["x1"], w["bottom"]) for w in words], page.bbox)
     if len(regions) == 1:
-        return page.extract_text() or ""
+        return _split_chips(page, words, page.extract_text() or "")
     parts = [page.filter(lambda o, r=r: o.get("object_type") != "char" or
                          in_region(o["x0"], o["top"], o["x1"], o["bottom"], r)).extract_text() for r in regions]
-    return "\n".join(p for p in parts if p)
+    return _split_chips(page, words, "\n".join(p for p in parts if p))
+
+
+_SRGB_8BIT = np.arange(256, dtype=np.float32) / 255
+# sRGB -> tuyen tinh cho ca 256 muc 8-bit, tinh 1 lan: tra bang thay vi luy thua tung diem anh (cung ket qua float32)
+_LINEAR_8BIT = np.where(_SRGB_8BIT <= 0.03928, _SRGB_8BIT / 12.92, ((_SRGB_8BIT + 0.055) / 1.055) ** 2.4)
 
 
 def _render_luminance(pdf_doc, index: int) -> np.ndarray:
     """Do sang tung diem anh cua trang THAT SU hien thi: nen la rect, path hay anh deu nhu nhau."""
-    rgb = np.asarray(pdf_doc[index].render(scale=RENDER_SCALE).to_pil().convert("RGB"), dtype=np.float32) / 255
-    v = np.where(rgb <= 0.03928, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    return v @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    rgb = np.asarray(pdf_doc[index].render(scale=RENDER_SCALE).to_pil().convert("RGB"))
+    return _LINEAR_8BIT[rgb] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 
 def _pdf_reasons(ch: Dict[str, Any], lum: np.ndarray, bbox, median_size: float, cfg: GuardConfig) -> List[str]:

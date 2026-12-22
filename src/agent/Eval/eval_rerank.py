@@ -11,7 +11,7 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/, Eval/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/, parsers/, Eval/)
 from agent.rerank import WEIGHTS, exp_fit  # cùng công thức / trọng số với Agent
 
 _HERE = Path(__file__).resolve().parent

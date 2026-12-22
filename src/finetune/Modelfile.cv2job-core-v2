@@ -1,0 +1,23 @@
+# LLM lõi bản làm lại: Qwen2.5-3B-Instruct + QLoRA 3 nhiệm vụ, tất cả học trên benchmark công khai có nhãn người
+# (fit: resume-job-description-fit, kỹ năng JD: SkillSpan, đọc CV: DataTurks) — src/finetune/colab_core_llm_v2.ipynb,
+# Drive FA26AI45/core_v2. Tải GGUF về data/models/ rồi tạo (từ thư mục gốc repo):
+#   ollama create cv2job-core-v2 -f src/finetune/Modelfile.cv2job-core-v2
+# Dùng: CV2JOB_LLM=cv2job-core-v2 trong .env (1 model cho mọi bước).
+FROM ../../data/models/qwen2.5-3b-core_v2-q4_k_m.gguf
+
+# Các bước gọi /api/generate với "prompt" (không gửi system) -> template dạng prompt của Qwen2.5 ChatML.
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+
+# Đúng system prompt lúc train (src/finetune/build_data_v2.py: SYSTEM)
+SYSTEM """You are an information extraction model for a recruitment assistant. Answer with JSON only."""
+
+PARAMETER temperature 0
+PARAMETER num_ctx 4096
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>

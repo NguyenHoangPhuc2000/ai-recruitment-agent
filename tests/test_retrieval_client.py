@@ -6,7 +6,7 @@ import pytest
 # cuối sys.path: src/embeddings/main.py không được che src/main.py của test_api
 sys.path.append(str(Path(__file__).resolve().parents[1] / "src" / "embeddings"))
 
-import qdrant_jobs  # noqa: E402
+from retrieval import qdrant_jobs  # noqa: E402
 import retrieval_client  # noqa: E402
 
 

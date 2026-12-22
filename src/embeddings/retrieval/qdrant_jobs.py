@@ -14,12 +14,12 @@ Tìm kiếm (search_jobs): CV -> dense + sparse -> Qdrant Query API, hợp nhấ
 Nhánh sparse thay cho Postgres FTS (từ khoá có trọng số do bge-m3 học, không cần stopword / tsvector).
 
 Agent dùng collection "jobs" = 1 vector / job (--chunk-mode whole, 1024 token): eval_chunking cho thấy chia đoạn
-không hơn nhúng nguyên bài (whole+sparse c_nDCG@10 0,668 = whole). hybrid_search() = điểm vào cho agent/job_nodes.
+không hơn nhúng nguyên bài (whole+sparse c_nDCG@10 0,668 = whole). hybrid_search() = điểm vào cho agent/graph/job_nodes.
 
 CHẠY nạp (từ src/, cần Postgres + Qdrant: docker compose --profile qdrant up -d vector-db):
-  python -m embeddings.qdrant_jobs ingest --limit 200000 --chunk-mode whole --collection jobs --recreate  # agent
-  python -m embeddings.qdrant_jobs ingest --job-ids-file <json> --collection job_chunks_eval
-  python -m embeddings.qdrant_jobs refresh-meta [--all]      # metadata theo luật hiện tại (job_sections.META_VERSION)
+  python -m embeddings.retrieval.qdrant_jobs ingest --limit 200000 --chunk-mode whole --collection jobs --recreate  # agent
+  python -m embeddings.retrieval.qdrant_jobs ingest --job-ids-file <json> --collection job_chunks_eval
+  python -m embeddings.retrieval.qdrant_jobs refresh-meta [--all]      # metadata theo luật hiện tại (job_sections.META_VERSION)
                                                              # cho point đã nạp, KHÔNG nhúng lại; mặc định chỉ point cũ
 """
 
@@ -357,7 +357,7 @@ _enc: Optional[M3Encoder] = None
 def _encoder() -> M3Encoder:
     """M3Encoder dùng chung trọng số bge-m3 với embedding.get_model (không nạp model lần 2)."""
     global _enc
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from config import settings
     from embedding import get_model
 
@@ -454,7 +454,7 @@ def _hybrid_search(query: str, k: int, filters: Optional[Dict], collection: str)
 
 
 def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) -> List[Dict]:
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
     cols = "job_id, title, company, experience, description, location, salary, source, lang, date_posted"
@@ -475,7 +475,7 @@ def _jobs_from_db(ids: Optional[List[str]] = None, limit: Optional[int] = None) 
 
 def _archived_duplicates(ids: List[str]) -> List[List[Dict]]:
     """Bản sao của từng job trong job_postings_dup (gộp trùng 2026-10-14); bảng chưa có -> danh sách rỗng."""
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
     from db import get_db_connection
 
     conn = get_db_connection()
@@ -509,7 +509,7 @@ def main():
     r.add_argument("--collection", default=COLLECTION)
     r.add_argument("--all", action="store_true", help="mọi point (mặc định chỉ point có meta_version cũ)")
     a = ap.parse_args()
-    import agent.nodes  # noqa: F401  (sys.path cho embeddings/: job_sections, db — chạy bằng python -m)
+    import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/: job_sections, db — chạy bằng python -m)
 
     if a.cmd == "refresh-meta":
         t = time.perf_counter()

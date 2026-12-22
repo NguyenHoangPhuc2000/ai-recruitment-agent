@@ -8,7 +8,7 @@ from typing import Dict, List
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent import hr_reasoning as hr
 from agent.career import current_level, next_level, skill_gaps
 from agent.Eval.eval_explain import load_pairs, score

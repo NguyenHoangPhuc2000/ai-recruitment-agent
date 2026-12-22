@@ -7,11 +7,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-from agent.state import AgentState
+from agent.graph.state import AgentState
 
 # search/cv_search/jd_parser coi src/embeddings/ và src/parsers/ là root khi import
 # ("from config import settings"...), còn file này chạy với src/ là root.
-_SRC_DIR = Path(__file__).resolve().parent.parent
+_SRC_DIR = Path(__file__).resolve().parents[2]
 for _p in (_SRC_DIR, _SRC_DIR / "parsers", _SRC_DIR / "embeddings"):  # embeddings đứng đầu: "db" phải là embeddings/db.py, không phải thư mục src/db/
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
@@ -93,7 +93,7 @@ def candidate_retrieval_node(state: AgentState) -> Dict:
         return {"retrieved_candidates": [], "cv_texts": {},
                 "execution_logs": _log(state, "JD rỗng — bỏ qua truy xuất")}
     try:
-        from cv_search import search_cvs
+        from retrieval.cv_search import search_cvs
 
         hits = search_cvs(query, k=k)
     except Exception as e:

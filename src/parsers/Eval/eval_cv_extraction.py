@@ -10,8 +10,28 @@ from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from PIL import Image
+
 from parsers.cv_ocr.baselines import DonutOCRFree, LayoutLMv3OCR, load_image
-from parsers.cv_parser import OcrLLMExtractor
+from parsers.cv_parser import _ocr_engine, extract_fields
+
+
+class OcrLLMExtractor:
+    """B3: OCR -> LLM của cv_parser (cùng interface với baselines.py)."""
+    name = "B3_ocr_qwen_llm"
+
+    def __init__(self):
+        self.ocr = _ocr_engine()
+        self.last_timing: Dict[str, float] = {}
+
+    def extract(self, image: Image.Image) -> Dict:
+        t0 = time.perf_counter()
+        text = self.ocr.text(image)
+        t1 = time.perf_counter()
+        res = extract_fields(text)
+        self.last_timing = {"ocr_s": t1 - t0, "model_s": time.perf_counter() - t1, "fallback": res["method"] != "llm"}
+        return res["fields"]
+
 
 _SRC = Path(__file__).resolve().parents[2]
 DATA_DIR = _SRC / "parsers" / "Eval" / "cv_synth"

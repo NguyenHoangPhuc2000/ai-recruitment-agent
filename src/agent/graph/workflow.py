@@ -9,9 +9,9 @@ from pathlib import Path
 
 from langgraph.graph import END, StateGraph
 
-from agent.job_nodes import (career_advice_node, explain_jobs_node, parse_cv_node, rank_jobs_node,
+from agent.graph.job_nodes import (career_advice_node, explain_jobs_node, parse_cv_node, rank_jobs_node,
                              retrieve_jobs_node)
-from agent.nodes import (
+from agent.graph.nodes import (
     candidate_retrieval_node,
     cv_integrity_node,
     db_logging_node,
@@ -19,9 +19,9 @@ from agent.nodes import (
     jd_parsing_node,
     reranking_node,
 )
-from agent.state import AgentState
+from agent.graph.state import AgentState
 
-_SRC_DIR = Path(os.path.abspath(__file__)).parent.parent
+_SRC_DIR = Path(os.path.abspath(__file__)).parents[2]
 _REPO_ROOT = _SRC_DIR.parent
 _LOG_DIR = _REPO_ROOT / "logs"
 
@@ -45,7 +45,7 @@ def _linear_graph(steps):
 
 
 def build_job_recommendation_agent(skip_parse: bool = False, checkpointer=None):
-    """CV -> Job (đúng đề bài), có bộ điều khiển agent (agent/controller.py):
+    """CV -> Job (đúng đề bài), có bộ điều khiển agent (agent/graph/controller.py):
 
         parse_cv ─┬─(LLM lỗi / thiếu hồ sơ, ≤1 lần)─► reparse_cv ─┐
                   └──────────────────────────────────────────────┴─► review_profile (interrupt nếu human_review)
@@ -56,7 +56,7 @@ def build_job_recommendation_agent(skip_parse: bool = False, checkpointer=None):
 
     checkpointer: bắt buộc khi state["human_review"] = True (web: InMemorySaver, resume bằng Command(resume=...)).
     skip_parse=True: vào thẳng retrieve_jobs (giữ cho code / eval cũ)."""
-    from agent.controller import (accept_result_node, adjust_retrieval_node, record_feedback_node, reparse_cv_node,
+    from agent.graph.controller import (accept_result_node, adjust_retrieval_node, record_feedback_node, reparse_cv_node,
                                   review_profile_node,
                                   route_after_accept, route_after_parse, route_after_retrieve, verify_explanations_node)
 
@@ -163,7 +163,7 @@ def run_job_evaluation(k: int = DEFAULT_EVAL_K, n_samples: int = DEFAULT_EVAL_N_
 def run_evaluation(k: int = DEFAULT_EVAL_K, n_samples: int = DEFAULT_EVAL_N_SAMPLES, seed: int = 42,
                    jd_source: str = "pg", jd_csv: str = None) -> dict:
     eb, CATEGORY_KEYWORDS, _, _, evaluate_single_query = _eval_modules()
-    from cv_search import get_index  # noqa: E402  (nodes.py đã thêm src/embeddings vào sys.path)
+    from retrieval.cv_search import get_index  # noqa: E402  (nodes.py đã thêm src/embeddings vào sys.path)
 
     # Cân bằng ngành giống benchmark: lấy dư (~2 x n/24 JD mỗi ngành, thứ tự đã xáo) rồi giữ n_samples JD đầu.
     per_cat = 2 * -(-n_samples // len(CATEGORY_KEYWORDS))

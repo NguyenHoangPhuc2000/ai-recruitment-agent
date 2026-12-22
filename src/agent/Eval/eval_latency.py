@@ -197,7 +197,7 @@ def main():
         done = set()
         if runs_path.exists():
             done = {json.loads(l)["cv"] for l in runs_path.read_text(encoding="utf-8").splitlines() if l.strip()}
-        from agent.workflow import build_job_recommendation_agent
+        from agent.graph.workflow import build_job_recommendation_agent
 
         app = build_job_recommendation_agent()
         cvs = (sorted((CV_DIR / "pdf").glob("cv_*.pdf"))[args.offset:args.offset + args.n] if args.pdf_only

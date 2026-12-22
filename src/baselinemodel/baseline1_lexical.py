@@ -20,7 +20,7 @@ except ImportError:
 def _load_production_stop_words() -> Set[str]:
     """Tái dùng ĐÚNG bộ stop word (NLTK 'stopwords', ~179 từ tiếng Anh,
     có fallback nếu không tải được) mà hệ thống production đang dùng ở
-    src/embeddings/search.py::_load_stop_words() cho weighted_hybrid_search.
+    src/embeddings/retrieval/search.py::_load_stop_words() cho weighted_hybrid_search.
     Dùng chung bộ stop word giúp baseline lexical ở đây so sánh đúng
     tinh thần với cách hệ thống thật đang lọc từ khóa (không bị lệch
     tiêu chuẩn giữa baseline và production).
@@ -37,7 +37,7 @@ def _load_production_stop_words() -> Set[str]:
         import importlib.util
 
         embeddings_dir = Path(__file__).resolve().parent.parent / "embeddings"
-        search_path = embeddings_dir / "search.py"
+        search_path = embeddings_dir / "retrieval" / "search.py"
         if not search_path.exists():
             return set()
 
@@ -103,7 +103,7 @@ class LexicalBaseline:
     Args:
         method: "bm25" hoặc "tfidf".
         use_stop_words: Nếu True, lọc stop word tiếng Anh (lấy đúng từ
-            src/embeddings/search.py::STOP_WORDS — NLTK 'stopwords', ~179 từ)
+            src/embeddings/retrieval/search.py::STOP_WORDS — NLTK 'stopwords', ~179 từ)
             trước khi tính BM25/TF-IDF, áp dụng đối xứng cho cả CV (query) và
             JD (candidate). Mặc định False để KHÔNG làm thay đổi hành vi của
             chế độ synthetic/HF dataset hiện có (dữ liệu synthetic có cả

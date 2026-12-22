@@ -3,8 +3,8 @@ import json
 import re
 from pathlib import Path
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.feedback import _in_text, skill_diff
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
+from agent.graph.feedback import _in_text, skill_diff
 from finetune.build_sft_data import SYSTEM
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "sft" / "cv_parse_feedback.jsonl"

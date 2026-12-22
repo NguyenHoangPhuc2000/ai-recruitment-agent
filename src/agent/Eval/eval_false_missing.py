@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.explain import SkillMatcher, cv_phrases
 
 HERE = Path(__file__).resolve().parent

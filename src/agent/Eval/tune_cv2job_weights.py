@@ -11,8 +11,8 @@ from typing import Dict, List
 import numpy as np
 import pandas as pd
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
-from agent.job_nodes import parsed_prefix_query  # "agent" = query cũ (chức danh + kỹ năng + CV)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
+from agent.graph.job_nodes import parsed_prefix_query  # "agent" = query cũ (chức danh + kỹ năng + CV)
 
 _HERE = Path(__file__).resolve().parent
 _SRC = _HERE.parents[1]
@@ -35,7 +35,7 @@ def read_labels(path: Path) -> Dict[tuple, int]:
 
 def run_searches(cvs: List[Dict], weights: List[float], k: int, cache: Path) -> List[Dict]:
     """Kết quả search, cache theo (cv, query, sw) vào runs.jsonl để chạy lại không cần Postgres."""
-    from search import weighted_hybrid_search_top_k
+    from retrieval.search import weighted_hybrid_search_top_k
 
     done = {}
     if cache.exists():

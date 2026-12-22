@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>So CV với yêu cầu tuyển dụng</title>
+  <meta name="description" content="Tìm việc hợp với một CV, hoặc xếp thứ tự đọc CV theo mô tả công việc.">
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba34">
+  <link rel="stylesheet" href="/static/home.css?v=2">
+</head>
+<body class="home">
+  <header class="home-head">
+    <h1>Bạn đang tìm việc hay đang tuyển người?</h1>
+    <p>Mỗi yêu cầu trong tin tuyển dụng được so với CV, kèm chỗ tìm thấy. Ô xanh là yêu cầu CV đã có.</p>
+  </header>
+
+  <main class="doors">
+    <a class="door" href="/cv">
+      <h2>Tìm việc hợp với CV</h2>
+      <p class="door-lede">Tải một CV lên, sửa lại những gì máy đọc sai, rồi xem 5 việc hợp nhất và những kỹ năng còn thiếu.</p>
+      <div class="demo" aria-hidden="true">
+        <p class="demo-top"><b>Một CV</b><span>so với nhiều việc</span></p>
+        <ol>
+          <li><b>1</b><span>Kế toán tổng hợp</span><i class="s" data-n="1111101"></i></li>
+          <li><b>2</b><span>Kế toán công nợ</span><i class="s" data-n="1101100"></i></li>
+          <li><b>3</b><span>Chuyên viên kiểm toán</span><i class="s" data-n="1010010"></i></li>
+        </ol>
+        <p class="demo-note">Ví dụ minh hoạ</p>
+      </div>
+      <span class="door-go">Tôi tìm việc</span>
+    </a>
+
+    <a class="door hire" href="/sessions">
+      <h2>Chọn CV nên đọc trước</h2>
+      <p class="door-lede">Dán mô tả công việc, duyệt danh sách yêu cầu, rồi nộp tới 100 CV mỗi lần. Máy xếp thứ tự đọc, bạn quyết định.</p>
+      <div class="demo" aria-hidden="true">
+        <p class="demo-top"><b>Một vị trí</b><span>so với nhiều CV</span></p>
+        <ol>
+          <li><b>1</b><span>Trần Minh An</span><i class="s" data-n="1111011"></i></li>
+          <li><b>2</b><span>Lê Thu Hà</span><i class="s" data-n="1101010"></i></li>
+          <li><b>3</b><span>Phạm Quốc Bảo</span><i class="s" data-n="0100100"></i></li>
+        </ol>
+        <p class="demo-note">Ví dụ minh hoạ, tên không có thật</p>
+      </div>
+      <span class="door-go">Tôi tuyển người</span>
+    </a>
+  </main>
+
+  <p class="home-foot">Mọi bước chạy trên máy chủ này, CV không gửi sang dịch vụ khác. File gốc bị xoá sau khi đọc; ở phần tuyển dụng, nội dung CV được giữ tới khi bạn xoá đợt tuyển.</p>
+  <script>
+    document.querySelectorAll(".s").forEach((s, row) => s.replaceWith(Object.assign(document.createElement("span"), {
+      className: "strip", innerHTML: [...s.dataset.n].map((c, i) => `<i class="cell${c === "1" ? " met" : ""}" style="--d:${(row % 3) * 120 + i * 45}ms"></i>`).join("") })));
+  </script>
+</body>
+</html>

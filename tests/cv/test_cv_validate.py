@@ -49,7 +49,7 @@ def test_good_signature_passes():
 
 def test_pasted_text_cv_is_read_and_checked(tmp_path):
     """Văn bản CV dán trực tiếp đi như file .txt: đọc được, vẫn qua bước kiểm 'có phải CV không'."""
-    from parsers.cv_validate import check_cv_file
+    from parsers.cv_parser import check_cv_file
 
     cv = tmp_path / "cv.txt"
     cv.write_text("Nguyễn Văn An\nan@example.com 0901234567\nKinh nghiệm\n01/2020 - 03/2024 Kế toán tổng hợp, Công ty A\n"

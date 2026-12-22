@@ -1,4 +1,4 @@
-from agent.explain import filter_requirements, normalize_skills, rank_missing
+from agent.explain import filter_requirements, normalize_skills, rank_requirements
 
 
 def test_soft_skills_dropped_job_specific_kept():
@@ -9,15 +9,40 @@ def test_soft_skills_dropped_job_specific_kept():
         "Team leadership", "Client communication", "Negotiation", "Microsoft Excel", "Data communication protocols"]
 
 
+def test_tasks_and_traits_dropped_real_skills_kept():
+    drop = ["Develop RESTful APIs", "ensure code reliability", "developing", "Building scalable applications", "Work with MongoDB",
+            "responsible", "Proactive", "Technical", "Overseeing vendors", "Identifies risks", "Support PoC"]
+    keep = ["RESTful APIs", "Team leadership", "Talent acquisition", "Building codes", "Balance sheet reconciliation", "US GAAP",
+            "Lead generation", "Design patterns", "Management accounting", "Performance tuning", "Troubleshooting", "Teaching",
+            "Integration testing", "Development", "Technical writing", "Creative writing", "Working capital", "Support desk", "Building materials",
+            "Driving license", "Articulate Storyline"]
+    assert filter_requirements(drop + keep) == keep
+
+
+def test_broken_brackets_split_whole_ones_kept():
+    assert normalize_skills(["cloud platforms (AWS", "Azure", "or GCP)", "…", "React (Hooks, Context)", "C/C#"]) == \
+        ["cloud platforms", "AWS", "Azure", "GCP", "React (Hooks, Context)", "C/C#"]
+
+
 def test_vietnamese_experience_requirement_is_not_a_skill():
     assert filter_requirements(["2 năm kinh nghiệm", "Ít nhất 6 tháng thực tập", "3+ years experience", "Kinh nghiệm", "Kế toán"]) == ["Kế toán"]
 
 
-def test_rank_missing_title_and_frequency_first_ties_keep_order():
+def test_rank_requirements_title_and_frequency_first_ties_keep_order():
     job = {"title": "Senior Java Developer",
            "description": "We use Docker daily. Docker and Kubernetes in production. Docker images. AWS is a plus."}
-    assert rank_missing(["AWS", "Kubernetes", "Docker", "Java", "Terraform"], job) == \
+    assert rank_requirements(["AWS", "Kubernetes", "Docker", "Java", "Terraform"], job) == \
         ["Java", "Docker", "AWS", "Kubernetes", "Terraform"]
+
+
+def test_rank_requirements_puts_knowledge_before_traits_but_title_first():
+    from agent.explain import _skill_rank_weights
+
+    w, _ = _skill_rank_weights()
+    u = w / (w @ w) ** 0.5
+    emb = {"trusted partner": -u, "Kafka": u, "Backend": -u}
+    assert rank_requirements(["trusted partner", "Kafka", "Backend"], {"title": "Backend Engineer", "description": ""}, emb) == \
+        ["Backend", "Kafka", "trusted partner"]
 
 
 def test_text_evidence_paraphrase_degree_and_no_false_hits():
@@ -135,7 +160,7 @@ def test_similar_skills_are_shown_apart_from_matched():
     t = template_explain(f)
     assert "đáp ứng 2 yêu cầu" in t and 'Gần giống, cần xem lại: Payroll processing (CV ghi "Invoice processing")' in t
     facts = facts_text({"cv": cv, "jobs": [{"name": "Kế toán", **r}]})
-    assert "CV đáp ứng 2/4 yêu cầu kỹ năng. Đã có: Excel, Lead generation." in facts and "không tính là đã có" in facts
+    assert "CV đáp ứng 2 yêu cầu kỹ năng. Đã có: Excel, Lead generation." in facts and "không tính là đã có" in facts
 
 
 def test_cv_section_cites_heading_above_evidence():

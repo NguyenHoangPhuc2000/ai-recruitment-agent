@@ -8,7 +8,7 @@ from typing import Dict, List
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.explain import MATCH_THRESHOLD, extract_job_skills, normalize_skills, skills_label
 
 OUT = Path(__file__).resolve().parent / "results" / "job_skills"

@@ -70,13 +70,6 @@ services:
       HF_HUB_OFFLINE: ${DOCKER_HF_HUB_OFFLINE:-0}
     volumes:
       - ${HF_CACHE:-~/.cache/huggingface}:/root/.cache/huggingface
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
     depends_on:
       db:
         condition: service_healthy
@@ -134,7 +127,7 @@ services:
       timeout: 3s
       retries: 20
 
-  # 3. Qdrant: collection "jobs" mà agent CV -> Job tìm (embeddings/qdrant_jobs.py) + index CV cho chiều JD -> CV.
+  # 3. Qdrant: collection "jobs" mà agent CV -> Job tìm (embeddings/retrieval/qdrant_jobs.py) + index CV cho chiều JD -> CV.
   #    Bật khi cần: docker compose --profile qdrant up -d
   vector-db:
     image: qdrant/qdrant:v1.19.2
@@ -191,7 +184,7 @@ services:
     image: vllm/vllm-openai:v0.6.4
     container_name: cv2job_vllm
     profiles: ["vllm"]
-    command: ["--model", "/models/cv2job-core-merged", "--served-model-name", "cv2job-core", "cv-parser",
+    command: ["--model", "/models/cv2job-core-merged", "--served-model-name", "cv2job-core-v2", "cv-parser",
               "--quantization", "bitsandbytes", "--load-format", "bitsandbytes", "--max-model-len", "4096",
               "--gpu-memory-utilization", "0.85"]
     ports:
@@ -206,7 +199,7 @@ services:
               count: 1
               capabilities: [gpu]
 
-  # 7. Ollama trong Docker (máy không cài Ollama): bootstrap.sh tạo model cv2job-core từ bundle/models (GGUF).
+  # 7. Ollama trong Docker (máy không cài Ollama): bootstrap.sh tạo model cv2job-core-v2 từ bundle/models (GGUF).
   #    docker compose --profile ollama up -d ollama ; app dùng khi .env có DOCKER_OLLAMA_URL=http://ollama:11434/api/generate
   ollama:
     build:
@@ -217,7 +210,7 @@ services:
     restart: unless-stopped
     profiles: ["ollama"]
     environment:
-      # giữ cv2job-core trên GPU (mặc định Ollama gỡ sau 5 phút rảnh -> người dùng sau chờ nạp lại). Crawler vẫn tự
+      # giữ cv2job-core-v2 trên GPU (mặc định Ollama gỡ sau 5 phút rảnh -> người dùng sau chờ nạp lại). Crawler vẫn tự
       # gỡ model trước khi nhúng trên GPU (crawler/run._unload_llm)
       OLLAMA_KEEP_ALIVE: "-1"
     ports:

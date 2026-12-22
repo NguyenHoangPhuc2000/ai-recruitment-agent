@@ -29,11 +29,11 @@ class AgentState(TypedDict, total=False):
     retrieved_jobs: List[Dict]       # search.py trên job_postings
     ranked_jobs: List[Dict]
 
-    # Bộ điều khiển agent (agent/controller.py): nhánh điều kiện + thử lại, mỗi quyết định ghi vào agent_decisions
+    # Bộ điều khiển agent (agent/graph/controller.py): nhánh điều kiện + thử lại, mỗi quyết định ghi vào agent_decisions
     filters: Dict[str, Any]          # bộ lọc người dùng: market (vn|intl), lang (vi|en), level, max_age_days (search.py)
     human_review: bool               # True = dừng ở review_profile (interrupt) chờ người dùng sửa hồ sơ (web)
     review: Dict[str, Any]           # bản máy đọc / bản đã sửa / trường đổi (do review_profile ghi)
-    feedback_consent: bool           # người dùng cho phép lưu text CV làm dữ liệu train (agent/feedback.py)
+    feedback_consent: bool           # người dùng cho phép lưu text CV làm dữ liệu train (agent/graph/feedback.py)
     parse_attempts: int
     retrieve_attempts: int
     retrieve_strategy: str           # "cv_text" (mặc định, đã đo tốt nhất) | "profile" (chức danh + kỹ năng + học vấn)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List
 
-from agent.state import AgentState
+from agent.graph.state import AgentState
 
 WEAK_SIM = 0.60
 MAX_PARSE_RETRY = 1
@@ -38,7 +38,7 @@ def route_after_parse(state: AgentState) -> str:
 def reparse_cv_node(state: AgentState) -> Dict:
     """Đọc lại CV 1 lần. Lỗi LLM thường là tạm thời (Ollama 500 / timeout); PDF có rất ít chữ ở text layer thì
     nhiều khả năng là bản scan -> ép OCR."""
-    from agent.nodes import _log
+    from agent.graph.nodes import _log
     from parsers.cv_parser import parse_cv
 
     reason = profile_problem(state)
@@ -79,7 +79,7 @@ def review_profile_node(state: AgentState) -> Dict:
         return {}
     from langgraph.types import interrupt
 
-    from agent.nodes import _log
+    from agent.graph.nodes import _log
 
     cv = state.get("parsed_cv") or {}
     t0 = time.time()
@@ -100,12 +100,12 @@ def review_profile_node(state: AgentState) -> Dict:
 
 
 def record_feedback_node(state: AgentState) -> Dict:
-    """Lưu bản máy đọc / bản người dùng sửa (agent/feedback.py) — chỉ khi có bước người dùng kiểm tra. Lỗi DB không
+    """Lưu bản máy đọc / bản người dùng sửa (agent/graph/feedback.py) — chỉ khi có bước người dùng kiểm tra. Lỗi DB không
     chặn lượt gợi ý."""
     if not state.get("review") or state.get("persist") is False:
         return {}
-    from agent.feedback import record
-    from agent.nodes import _log
+    from agent.graph.feedback import record
+    from agent.graph.nodes import _log
 
     try:
         s = record(state)
@@ -169,9 +169,8 @@ def adjust_retrieval_node(state: AgentState) -> Dict:
 def verify_explanations_node(state: AgentState) -> Dict:
     """Bỏ mục "còn thiếu" không có từ nội dung nào trong tiêu đề + mô tả job (LLM bịa); job không trích được yêu
     cầu (LLM lỗi lúc rank) thì trích lại 1 lần. Ghi số mục bị bỏ vào agent_decisions."""
-    from agent.Eval.eval_explain import grounded
-    from agent.explain import explain_jobs
-    from agent.nodes import _log
+    from agent.explain import explain_jobs, grounded
+    from agent.graph.nodes import _log
 
     report = [dict(r) for r in state.get("final_ranking_report") or []]
     jobs = {str(j["job_id"]): j for j in state.get("ranked_jobs") or []}

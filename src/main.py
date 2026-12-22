@@ -6,12 +6,13 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
-from typing import List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
+from urllib.parse import urlencode
 
 # Console Windows mặc định cp1252 -> print tiếng Việt trong các node làm hỏng cả lượt chạy
 for _stream in (sys.stdout, sys.stderr):
@@ -42,11 +43,26 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.on_event("startup")
 def _warm_up():
+    runs.stopping.clear()
     runs.warm_up()
+    sessions.resume()
+
+
+@app.on_event("shutdown")
+def _stop():
+    runs.stopping.set()  # CV của lô đang chạy dở không bị ghi là lỗi; lần khởi động sau chạy lại
 
 
 @app.get("/", include_in_schema=False)
-def home():
+def home(run: str = ""):
+    """Chọn một trong hai luồng: /cv (ứng viên) hoặc /sessions (tuyển dụng)."""
+    if run:  # liên kết ?run=<id> lưu từ khi trang ứng viên còn ở /
+        return RedirectResponse(f"/cv?{urlencode({'run': run})}")
+    return FileResponse(STATIC / "home.html")
+
+
+@app.get("/cv", include_in_schema=False)
+def candidate_page():
     return FileResponse(STATIC / "index.html")
 
 
@@ -71,13 +87,17 @@ def _check_signature(ext: str, data: bytes, name: str = "") -> None:
 
 def _need_session(session_id: str) -> None:
     if session_id and not sessions.exists(session_id):
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
+
+
+class JDReq(BaseModel):
+    title: str = Field(default="", max_length=120)
+    text: str = Field(max_length=6000, pattern=r"\S")
 
 
 class SessionReq(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    jd_title: str = Field(default="", max_length=120)
-    jd_text: str = Field(default="", max_length=6000)
+    name: str = Field(max_length=80, pattern=r"\S")
+    jds: List[JDReq] = Field(min_length=1, max_length=5)
 
 
 @app.get("/sessions", include_in_schema=False)
@@ -87,9 +107,9 @@ def sessions_page():
 
 @app.post("/api/sessions", status_code=201)
 def create_session(req: SessionReq):
-    """Phiên tuyển dụng: gom các lượt CV nộp cho một vị trí (kèm JD tuỳ chọn). Nộp CV vào phiên bằng form field
-    session_id ở /api/runs và /api/batches."""
-    return {"session_id": sessions.create(req.name, req.jd_title, req.jd_text)}
+    """Phiên tuyển dụng: một hoặc nhiều JD, máy trích sẵn yêu cầu từng JD. Duyệt yêu cầu bằng PATCH .../jds/{jd_id} rồi mới
+    nộp được CV ở /api/batches."""
+    return {"session_id": sessions.create(req.name, [j.model_dump() for j in req.jds])}
 
 
 @app.get("/api/sessions")
@@ -101,42 +121,81 @@ def list_sessions():
 def get_session(session_id: str):
     s = sessions.get(session_id)
     if s is None:
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
     return s
 
 
 class SessionEdit(BaseModel):
-    """Trường không gửi = giữ nguyên."""
-    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
-    jd_title: Optional[str] = Field(default=None, max_length=120)
-    jd_text: Optional[str] = Field(default=None, max_length=6000)
+    name: str = Field(max_length=80, pattern=r"\S")
 
 
 @app.patch("/api/sessions/{session_id}")
 def edit_session(session_id: str, req: SessionEdit):
-    """Sửa tên / JD của phiên; đổi JD thì lần xếp hạng sau trích lại kỹ năng."""
-    if not sessions.update(session_id, req.model_dump(exclude_none=True)):
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+    if not sessions.rename(session_id, req.name):
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
     return {"session_id": session_id}
+
+
+class JDEdit(BaseModel):
+    """Trường không gửi = giữ nguyên."""
+    title: Optional[str] = Field(default=None, max_length=120)
+    text: Optional[str] = Field(default=None, max_length=6000, pattern=r"\S")
+    skills: Optional[List[Annotated[str, Field(max_length=60)]]] = Field(default=None, max_length=60)
+    confirmed: Optional[bool] = None
+
+
+@app.post("/api/sessions/{session_id}/jds", status_code=201)
+def add_session_jd(session_id: str, req: JDReq):
+    """Thêm JD vào phiên; CV đã có được chấm với JD này sau khi HR duyệt yêu cầu."""
+    jd = sessions.add_jd(session_id, req.title, req.text)
+    if jd is None:
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
+    return jd
+
+
+@app.patch("/api/sessions/{session_id}/jds/{jd_id}")
+def edit_session_jd(session_id: str, jd_id: str, req: JDEdit):
+    """Sửa JD hoặc duyệt yêu cầu (confirmed = true). Đổi text thì máy trích lại yêu cầu và cần duyệt lại."""
+    try:
+        jd = sessions.edit_jd(session_id, jd_id, req.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if jd is None:
+        raise HTTPException(404, "Không tìm thấy JD này trong đợt tuyển.")
+    return jd
+
+
+class DecisionReq(BaseModel):
+    run_id: str
+    jd_id: str
+    decision: Optional[Literal["pick", "maybe", "reject"]] = None
+
+
+@app.put("/api/sessions/{session_id}/decisions")
+def session_decision(session_id: str, req: DecisionReq):
+    """HR đánh dấu một CV cho một JD: pick = chọn, maybe = xem lại, reject = loại, null = bỏ đánh dấu."""
+    if not sessions.decide(session_id, req.run_id, req.jd_id, req.decision):
+        raise HTTPException(404, "Không tìm thấy CV hoặc JD này trong đợt tuyển.")
+    return {"decision": req.decision}
 
 
 @app.delete("/api/sessions/{session_id}")
 def delete_session(session_id: str):
-    """Xoá phiên; các lượt CV đã chạy vẫn xem lại được bằng id của lượt."""
+    """Xoá phiên cùng toàn văn CV đã lưu; hồ sơ các lượt đã chạy vẫn xem lại được bằng id của lượt."""
     if not sessions.delete(session_id):
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
     return {"deleted": session_id}
 
 
 @app.get("/api/sessions/{session_id}/ranking")
-def session_ranking(session_id: str):
-    """Xếp hạng CV đã xong của phiên theo JD của phiên (độ phủ kỹ năng JD)."""
+def session_ranking(session_id: str, jd: str = ""):
+    """Xếp hạng CV đã chấm của phiên theo một JD (mặc định JD đầu tiên); pending = số CV còn chờ chấm với JD này."""
     try:
-        r = sessions.rank(session_id)
+        r = sessions.rank(session_id, jd)
     except ValueError as e:
         raise HTTPException(400, str(e))
     if r is None:
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+        raise HTTPException(404, "Không tìm thấy đợt tuyển hoặc JD này.")
     return r
 
 
@@ -145,7 +204,7 @@ async def validate_cv(file: UploadFile = File(...)):
     """Kiểm tra nhanh một file có phải CV đọc được không (không chạy agent): {ok, code, message, chars, source}.
     code: bad_signature | unreadable | no_text | not_cv. Đọc cả OCR nên ảnh / PDF scan có thể mất vài giây."""
     import tempfile
-    from parsers.cv_validate import check_cv_file
+    from parsers.cv_parser import check_cv_file
 
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED:
@@ -188,7 +247,7 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
     _check_signature(ext, data)
     _need_session(session_id)
     if session_id and hashlib.sha256(data).hexdigest() in sessions.known_hashes(session_id):
-        raise HTTPException(409, "CV này đã có trong phiên.")
+        raise HTTPException(409, "CV này đã có trong đợt tuyển.")
     run_id = runs.start(file.filename, data, max(1, min(10, top_k)), filters, session_id)
     if run_id is None:
         raise HTTPException(429, "Đang xử lý một CV khác. Thử lại sau khi lượt đó xong.")
@@ -198,13 +257,12 @@ async def create_run(file: UploadFile = File(...), top_k: int = Form(5), market:
 
 
 @app.post("/api/batches", status_code=202)
-async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5), market: str = Form("vn"),
-                       lang: str = Form(""), level: str = Form(""), session_id: str = Form("")):
-    """Nhiều CV một lần (HR / thư ký): mỗi CV chạy trọn luồng, không dừng kiểm tra hồ sơ, lần lượt từng CV.
-    Theo dõi bằng GET /api/batches/{id}; kết quả chi tiết từng CV mở bằng ?run=<id> như lượt thường."""
-    market = "" if market == "all" else market
-    if market not in ("", "vn", "intl") or lang not in ("", "vi", "en") or (level and level not in LEVELS):
-        raise HTTPException(422, "Bộ lọc không hợp lệ.")
+async def create_batch(files: List[UploadFile] = File(...), session_id: str = Form(min_length=1)):
+    """Nộp nhiều CV vào phiên tuyển dụng: mỗi CV được đọc hồ sơ rồi chấm với các JD của phiên, lần lượt từng CV.
+    Theo dõi bằng GET /api/batches/{id}; hồ sơ từng CV mở bằng ?run=<id>."""
+    _need_session(session_id)
+    if not sessions.ready(session_id):
+        raise HTTPException(409, "Hãy duyệt yêu cầu của ít nhất một JD trước khi nộp CV.")
     if not 1 <= len(files) <= runs.MAX_BATCH:
         raise HTTPException(422, f"Mỗi lô từ 1 đến {runs.MAX_BATCH} CV.")
     data = []
@@ -217,24 +275,20 @@ async def create_batch(files: List[UploadFile] = File(...), top_k: int = Form(5)
             raise HTTPException(413, f"'{f.filename}': file rỗng hoặc lớn hơn 10 MB.")
         _check_signature(ext, b, f.filename)
         data.append((f.filename, b))
-    filters = {k: v for k, v in {"market": market, "lang": lang, "level": level}.items() if v}
-    _need_session(session_id)
-    skipped = []
-    if session_id:
-        seen, fresh = sessions.known_hashes(session_id), []
-        for name, b in data:
-            h = hashlib.sha256(b).hexdigest()
-            if h in seen:
-                skipped.append(name)
-            else:
-                seen.add(h)
-                fresh.append((name, b))
-        data = fresh
-        if not data:
-            raise HTTPException(409, "Tất cả CV này đã có trong phiên.")
-    batch_id = runs.start_batch(data, max(1, min(10, top_k)), filters, session_id)
-    if session_id:
-        sessions.add_batch(session_id, batch_id)
+        if sum(len(x) for _, x in data) > runs.MAX_BATCH_BYTES:
+            raise HTTPException(413, f"Tổng dung lượng lô vượt {runs.MAX_BATCH_BYTES // 2**20} MB; chia thành nhiều lô.")
+    skipped, seen, fresh = [], sessions.known_hashes(session_id), []
+    for name, b in data:
+        h = hashlib.sha256(b).hexdigest()
+        if h in seen:
+            skipped.append(name)
+        else:
+            seen.add(h)
+            fresh.append((name, b))
+    if not fresh:
+        raise HTTPException(409, "Tất cả CV này đã có trong đợt tuyển.")
+    batch_id = runs.start_batch(fresh, session_id)
+    sessions.add_batch(session_id, batch_id)
     return {"batch_id": batch_id, "skipped_duplicates": skipped}
 
 
@@ -343,26 +397,30 @@ def run_chat(run_id: str, req: ChatReq):
     return [_no_raw(ev)["final"] for ev in events if "final" in ev][-1]
 
 
-def _session_chat(session_id: str, req: "ChatReq"):
+class SessionChatReq(ChatReq):
+    jd_id: str = ""  # bảng xếp hạng đang mở; trống = JD đầu tiên
+
+
+def _session_chat(session_id: str, req: SessionChatReq):
     if not sessions.exists(session_id):
-        raise HTTPException(404, "Không tìm thấy phiên tuyển dụng này.")
+        raise HTTPException(404, "Không tìm thấy đợt tuyển này.")
     try:
-        events = sessions.chat_stream(session_id, req.question.strip(), [t.model_dump() for t in req.history])
-    except ValueError as e:  # JD không trích được kỹ năng
+        events = sessions.chat_stream(session_id, req.question.strip(), [t.model_dump() for t in req.history], req.jd_id)
+    except ValueError as e:  # JD chưa được duyệt yêu cầu
         raise HTTPException(400, str(e))
     if events is None:
-        raise HTTPException(409, "Phiên chưa có CV nào chạy xong để hỏi.")
+        raise HTTPException(409, "Đợt tuyển chưa có CV nào chạy xong để hỏi.")
     return map(_no_raw, events)
 
 
 @app.post("/api/sessions/{session_id}/chat/stream")
-def session_chat_stream(session_id: str, req: ChatReq):
-    """HR hỏi về cả phiên (CV nào hợp JD nhất, ai chưa thấy kỹ năng nào, so sánh CV). SSE: {"text"} cộng dồn, rồi {"final"}."""
+def session_chat_stream(session_id: str, req: SessionChatReq):
+    """HR hỏi về bảng của một JD trong phiên (CV nào hợp JD nhất, ai chưa thấy kỹ năng nào, so sánh CV). SSE: {"text"} cộng dồn, rồi {"final"}."""
     return _sse(_session_chat(session_id, req))
 
 
 @app.post("/api/sessions/{session_id}/chat")
-def session_chat(session_id: str, req: ChatReq):
+def session_chat(session_id: str, req: SessionChatReq):
     """Như /chat/stream nhưng trả một lần: {"text", "source", "note", "seconds"}."""
     return [ev["final"] for ev in _session_chat(session_id, req) if "final" in ev][-1]
 
@@ -373,7 +431,7 @@ class ProfileEdits(BaseModel):
     years_experience: Optional[float] = None
     education: Optional[str] = None
     skills: Optional[List[str]] = None
-    allow_training: bool = False      # cho phép lưu text CV làm dữ liệu cải thiện mô hình (agent/feedback.py)
+    allow_training: bool = False      # cho phép lưu text CV làm dữ liệu cải thiện mô hình (agent/graph/feedback.py)
 
 
 @app.post("/api/runs/{run_id}/confirm", status_code=202)

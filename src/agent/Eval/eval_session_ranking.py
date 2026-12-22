@@ -6,9 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.explain import SkillMatcher, cv_phrases, extract_job_skills, filter_requirements, normalize_skills, text_evidence
-from embedding import encode_documents  # noqa: E402  (src/embeddings, sys.path do agent.nodes)
+from embedding import encode_documents  # noqa: E402  (src/embeddings, sys.path do agent.graph.nodes)
 from web.sessions import sim_text  # noqa: E402  (cùng đoạn văn với xếp hạng của phiên)
 
 HERE = Path(__file__).resolve().parent

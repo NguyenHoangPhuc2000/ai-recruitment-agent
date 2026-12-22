@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import requests
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval.eval_job_skills import JDS, match_count, prf
 from agent.explain import MATCH_THRESHOLD, MAX_JOB_CHARS, SkillMatcher, _JOB_SKILLS_PROMPT_V2, normalize_skills
 from llm_client import ollama_url

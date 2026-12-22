@@ -8,10 +8,10 @@ from typing import Dict, List
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.Eval.eval_search_speed import LABEL_FILES
 from agent.Eval.tune_cv2job_weights import LAB, _HERE, read_labels
-from agent.job_nodes import build_job_query
+from agent.graph.job_nodes import build_job_query
 
 OUT = LAB / "embedding_baseline"
 CACHE = _HERE.parents[2] / "data" / "cache" / "emb_baseline"

@@ -120,7 +120,7 @@ def chunk_job(title: str, description: str, mode: str = "section") -> List[Dict]
 # Metadata (luật)
 # --------------------------------------------------------------------------
 # Phiên bản luật metadata, ghi vào payload Qdrant ("meta_version"). ĐỔI luật bên dưới -> tăng giá trị này, rồi chạy
-# `python -m embeddings.qdrant_jobs refresh-meta` (hoặc nút trên /admin) để job đã nạp nhận metadata mới (không nhúng lại).
+# `python -m embeddings.retrieval.qdrant_jobs refresh-meta` (hoặc nút trên /admin) để job đã nạp nhận metadata mới (không nhúng lại).
 META_VERSION = "2026-10-15.2"
 
 # Sửa 2026-10-15 theo lỗi đo trên 100 JD gán tay (eval_job_metadata), kiểm lại trên 30 JD holdout gán trước khi sửa:

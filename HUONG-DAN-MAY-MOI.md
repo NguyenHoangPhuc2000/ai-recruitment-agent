@@ -88,7 +88,7 @@ Nếu lệnh thứ hai báo không thấy file, tìm xem các file `.whl` đang 
 ## Bước 5. Cài đặt tự động (một lệnh)
 
 **Máy không có GPU NVIDIA:** trước lệnh cài đặt, chạy thêm hai lệnh này một lần. Chúng tạo file `.env` có dòng báo
-Docker dùng thêm `docker-compose.cpu.yml`, file bỏ yêu cầu GPU để LLM và tìm kiếm chạy trên CPU:
+Docker dùng thêm `docker-compose.cpu.yml`, file bỏ yêu cầu GPU để LLM chạy trên CPU:
 
 ```bash
 ls docker-compose.cpu.yml || git pull      # thiếu file này nghĩa là chưa lấy bản mới
@@ -113,7 +113,7 @@ Lệnh này lần lượt in ra 7 bước:
 | `[2/7]` | Tạo file `.env`, sinh mật khẩu DB và **mã trang quản trị** | tức thì |
 | `[3/7]` | Nạp Postgres: phải thấy `nạp 4311 job` | 2–5 phút |
 | `[4/7]` | Nạp Qdrant: phải thấy `Qdrant: 4311 job` | 1–3 phút |
-| `[5/7]` | Tạo model LLM `cv2job-core` trong Ollama | 3–5 phút |
+| `[5/7]` | Tạo model LLM `cv2job-core-v2` trong Ollama | 3–5 phút |
 | `[6/7]` | Build 4 image Docker từ `docker/wheels` | 15–30 phút |
 | `[7/7]` | Khởi động, tải model bge-m3 (~2,2 GB) | 5–15 phút |
 

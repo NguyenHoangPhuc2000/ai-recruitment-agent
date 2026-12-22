@@ -16,4 +16,14 @@ config
 **/*.safetensors
 !docker/wheels/*.whl
 src/db/Resume
+# Chỉ dùng khi train / đánh giá, service không import
+**/Eval
+src/embeddings/Test
+src/model
+src/baselinemodel
+src/finetune
+src/db/data
+src/db/output
+**/*.ipynb
+**/*.bak
 bundle

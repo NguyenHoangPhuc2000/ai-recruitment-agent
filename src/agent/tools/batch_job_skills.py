@@ -4,7 +4,7 @@ import argparse
 import json
 import time
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 from agent.explain import DEFAULT_MODEL, JOB_SKILLS_CACHE, extract_job_skills, skills_label
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-import agent.nodes  # noqa: F401  (sys.path cho embeddings/)
+import agent.graph.nodes  # noqa: F401  (sys.path cho embeddings/)
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE / "results" / "labeling_cv2job"
@@ -27,8 +27,8 @@ def _get(url: str) -> dict:
 def make_pool(batch: str, base: str) -> None:
     import pandas as pd
 
-    from search import semantic_search_top_k, weighted_hybrid_search_top_k
-    from agent.job_nodes import parsed_prefix_query
+    from retrieval.search import semantic_search_top_k, weighted_hybrid_search_top_k
+    from agent.graph.job_nodes import parsed_prefix_query
     from db import get_db_connection
 
     picks = {p["cv_id"]: p for p in json.loads((LAB / "new20_cvs.json").read_text())}
