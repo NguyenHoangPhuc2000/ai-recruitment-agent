@@ -517,9 +517,17 @@ _BENEFIT_RE = re.compile(
     r"(?:full|part)[- ]time(?: availability| position| work)?)$", re.IGNORECASE)
 
 
+def _split_brackets(s: str) -> List[str]:
+    """Liệt kê trong ngoặc bị cắt thành từng cụm: "cloud platforms (AWS" -> 2 mục, "or GCP)" -> "GCP"."""
+    if s.count("(") != s.count(")"):
+        s = re.sub(r"^(?:or|and)\s+", "", s)
+        return [p for p in (x.strip(" .,;:") for x in re.split(r"[()]", s)) if re.search(r"\w", p)]
+    return [s] if re.search(r"\w", s) else []
+
+
 def normalize_skills(skills: List[str]) -> List[str]:
     """Bỏ đuôi chung (xem _SUFFIX_RE), mục phúc lợi (_BENEFIT_RE) và trùng lặp sau khi bỏ."""
-    out = (_SUFFIX_RE.sub("", s).strip() or s for s in skills)
+    out = (_SUFFIX_RE.sub("", p).strip() or p for s in skills for p in _split_brackets(s))
     return list(dict.fromkeys(s for s in out if not _BENEFIT_RE.match(s.strip())))
 
 
@@ -537,9 +545,34 @@ _SOFT_RE = re.compile(
     r"chịu được áp lực(?: công việc)?|ham học hỏi|cẩn thận|trung thực|chủ động)$", re.IGNORECASE)
 
 
+# Nhiệm vụ ("Develop RESTful APIs", "ensure code reliability") và phẩm chất: SkillSpan gán chúng là kỹ năng nên model lõi mới
+# trích cả. Động từ chọn tay từ nhãn "skill" của SkillSpan train; không gồm từ còn là danh từ nghề (team, training, lead,
+# document, design, troubleshooting, coaching...).
+_TASK_RE = re.compile(
+    r"^(?:(?:achiev|advis|analy[sz]|anticipat|assess|assist|collaborat|communicat|conduct|configur|contribut|"
+    r"coordinat|creat|deliver|defin|develop|encourag|enhanc|ensur|establish|evaluat|evolv|execut|facilitat|formulat|foster|"
+    r"identify|implement|improv|influenc|integrat|investigat|leverag|maintain|manag|optimi[sz]|organi[sz]|participat|"
+    r"perform|prepar|priorit[iy][sz]|provid|resolv|solv|striv|translat|utili[sz]|validat)(?:e|es|s|ing|eing|ee)?|"
+    r"analyses|identif(?:y|ies)|drives?|driving(?! licen[cs]e)|oversee(?:s|ing)?|embraces?|champion|craft(?:ing)?(?= )|cultivate|elevate|deploy|meet|understand|handle|gather|tackl(?:e|es|ed|ing)|enforce|enable|keep(?:ing)?|find|share|sharing|think|see|delegate|troubleshoot|debug|"
+    r"build(?:ing)?(?! (?:codes?|materials?|safety|design|maintenance|automation|management|services|inspections?|operations|information|systems?)\b)|"
+    r"designing|supporting|handling|leading|balancing|mentor|motivate|own|owning|takes?|bring|learn|make|using|"
+    r"support(?= )(?! (?:tickets?|desk|engineering)\b)|work(?:ing)? (?:with|on|in|as|to|closely|effectively|directly|independently|autonomously)\b)"
+    r"(?![\w-])", re.IGNORECASE)
+_TRAIT_RE = re.compile(
+    r"^(?:(?:highly|very|self|a)[- ])?(?:proactive|responsible|passionate|ambitious|curious|curiosity|motivated|disciplined|dynamic|"
+    r"friendly|flexible|energetic|enthusiastic|creative|independent|positive|organi[sz]ed|structured|pragmatic|hands-on|hard[- ]?working|"
+    r"collaborative|eager to learn|willing to learn|sense of ownership|problem[- ]solv(?:er|ing)|technical|best practices|open[- ]?minded|open mind|outgoing|driven|result-driven|determined|service minded|"
+    r"tự học|quyết đoán|thực hiện áp lực|chịu áp lực|nhiệt tình|năng động)$", re.IGNORECASE)
+
+
+def _is_task(s: str) -> bool:
+    s = s.strip(" -•*\x95")
+    return bool(_TASK_RE.match(s) or _TRAIT_RE.match(s))
+
+
 def filter_requirements(skills: List[str]) -> List[str]:
-    """Bỏ mục không phải kỹ năng (_NON_SKILL_RE) và kỹ năng mềm chung chung (_SOFT_RE) khỏi danh sách yêu cầu của job."""
-    return [s for s in skills if not _NON_SKILL_RE.search(s) and not _SOFT_RE.match(s.strip())]
+    """Bỏ mục không phải kỹ năng (_NON_SKILL_RE), nhiệm vụ / phẩm chất (_is_task) và kỹ năng mềm chung chung (_SOFT_RE)."""
+    return [s for s in skills if not _NON_SKILL_RE.search(s) and not _SOFT_RE.match(s.strip()) and not _is_task(s)]
 
 
 def rank_missing(missing: List[str], job: Dict) -> List[str]:
@@ -599,11 +632,12 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
             job_skills, method = [], "fallback"
     job_skills = normalize_skills(job_skills)
     m = matcher.match(job_skills, cv_phrases(cv), cv_text, emb)
-    matched = [s for s, _ in m["matched"]]
+    shown = [(s, ev) for s, ev in m["matched"] if not _is_task(s)]  # hiển thị; skill_cov vẫn tính trên cả danh sách
+    matched = [s for s, _ in shown]
     # Mục chỉ khớp nhờ so nghĩa ("≈ cụm của CV") mà toàn văn CV không có chữ nào của nó: mức "gần giống", phần HIỂN THỊ không
     # gọi là đã có (đo 2026-11-10: tới 10/60 kỹ năng cùng nghề khớp nhầm kiểu "Payroll processing" ≈ "Invoice processing").
     # matched_skills / match_evidence / skill_cov giữ nguyên: xếp hạng và các bộ eval đã đo với chúng.
-    similar = [[s, ev[2:].rsplit(" (", 1)[0]] for s, ev in m["matched"] if ev.startswith("≈") and not text_evidence(s, cv_text)]
+    similar = [[s, ev[2:].rsplit(" (", 1)[0]] for s, ev in shown if ev.startswith("≈") and not text_evidence(s, cv_text)]
     # Hiển thị: bỏ mục không phải kỹ năng ("5 years experience", "work ethic"). Xếp hạng (rank_jobs) vẫn dùng
     # danh sách đầy đủ "missing_all" — đúng cấu hình đã đo trên nhãn fit (bộ lọc không cải thiện xếp hạng).
     missing = rank_missing(filter_requirements(m["missing"]), job)
@@ -620,7 +654,7 @@ def explain_job(job: Dict, cv: Dict, cv_text: str, matcher: SkillMatcher, model:
                 reason = str(out["summary"]).strip()
         except Exception as e:
             print(f"[explain] diễn đạt lý do lỗi ({type(e).__name__}: {e}) — dùng câu mẫu")
-    return {"job_skills": job_skills, "matched_skills": matched, "similar_skills": similar, "match_evidence": m["matched"],
+    return {"job_skills": job_skills, "matched_skills": matched, "similar_skills": similar, "match_evidence": shown,
             "missing_skills": missing, "missing_all": m["missing"], "skill_cov": _rank_cov(m), "reason": reason, "tokens": tokens, "method": method,
             "latency_s": time.perf_counter() - t0}
 

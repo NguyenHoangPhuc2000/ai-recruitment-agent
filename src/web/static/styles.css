@@ -197,17 +197,6 @@ summary { cursor: pointer; }
 .cell.near { border-color: var(--pen); background: linear-gradient(135deg, var(--pen) 50%, transparent 50%); }  /* gần giống: nửa ô */
 .strip-demo .cell { width: 30px; height: 30px; }
 
-/* Khoảnh khắc chuyển động duy nhất: mực tô dần từ trái sang khi kết quả xuất hiện */
-@media (prefers-reduced-motion: no-preference) {
-  .jobs.reveal .cell.met {
-    background: linear-gradient(var(--pen), var(--pen)) no-repeat;
-    background-size: 100% 100%;
-    animation: ink 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: calc(var(--i) * 45ms + var(--j) * 120ms);
-  }
-  @keyframes ink { from { background-size: 0 100%; } }
-}
-
 /* ---------- Bảng 5 việc ---------- */
 .results { container-type: inline-size; }
 .jobs-head, .job {
@@ -226,6 +215,11 @@ summary { cursor: pointer; }
 .level:not(:empty)::before { content: " · "; }
 .company:empty + .level::before { content: none; }
 .fit-text { font: 700 var(--step-1)/1.1 var(--font-head); font-variant-numeric: tabular-nums; }
+.job-match, .match-head { grid-column: span 2; }
+.job-match { font-size: var(--step--1); overflow-wrap: anywhere; }
+.job-match.none { color: var(--ink-2); }
+.more-reqs { font-size: var(--step--1); }
+.more-reqs summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
 .fit-text.band { font: 600 var(--step--1)/1.3 var(--font); }
 .fit-text.none { font: 400 var(--step--1)/1.3 var(--font); color: var(--ink-2); }
 .toggle {
@@ -275,7 +269,7 @@ summary { cursor: pointer; }
   .job { grid-template-columns: 36px minmax(0, 1fr) auto; row-gap: 10px; align-items: start; }
   .rank { grid-row: span 3; }
   .job-main { grid-column: 2 / -1; }
-  .job .strip { grid-column: 2 / -1; }
+  .job .strip, .job-match { grid-column: 2 / -1; }
   .job .cell { width: 18px; height: 18px; }
   .job .fit-text { grid-column: 2; align-self: center; }
   .toggle { grid-column: 3; justify-self: end; }
@@ -430,10 +424,7 @@ summary { cursor: pointer; }
 .paths { margin-top: 14px; display: grid; gap: 22px; }
 .path-title { font-weight: 600; line-height: 1.3; }
 .path-org { color: var(--ink-2); font-size: var(--step--1); }
-.fit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.path .fit { margin-top: 8px; }
 .path .cell { width: 18px; height: 18px; }
-.path .fit-text { font: 500 var(--step-0)/1.3 var(--font); }
 .path-lists { margin-top: 8px; display: grid; gap: 4px; font-size: var(--step--1); max-width: 70ch; }
 .path-lists b { font-weight: 600; }
 /* Màn rộng: lời tư vấn và kỹ năng bên trái, vị trí tiếp theo bên phải; thiếu một phía thì về một cột */

@@ -473,19 +473,11 @@ function renderResult(run, partial = false) {
       const near = new Map(job.similar_skills || []);
       const met = (job.matched_skills || []).filter((s) => !near.has(s)), missing = job.missing_skills || [];
       const total = met.length + near.size + missing.length;
-      const strip = node.querySelector(".strip");
-      strip.setAttribute("aria-label", `Đáp ứng ${met.length} trên ${total} yêu cầu` + (near.size ? `, ${near.size} gần giống` : ""));
-      [...met.map((s) => [s, "met"]), ...[...near.keys()].map((s) => [s, "near"]), ...missing.map((s) => [s, ""])].forEach(([s, kind], j) => {
-        const c = document.createElement("i");
-        c.className = kind ? `cell ${kind}` : "cell";
-        c.title = kind === "met" ? `Có: ${s}` : kind === "near" ? `Gần giống: ${s} (CV ghi "${near.get(s)}")` : `Chưa thấy trong CV: ${s}`;
-        c.style.setProperty("--i", j);
-        c.style.setProperty("--j", i);
-        strip.append(c);
-      });
-      const fitText = node.querySelector(".fit-text");
-      fitText.textContent = total ? `${met.length}/${total}` : "Chưa trích được";
-      fitText.classList.toggle("none", !total);
+      const match = node.querySelector(".job-match");
+      match.textContent = met.length ? `Khớp: ${brief(met, 4)}`
+        : !total ? "Chưa trích được yêu cầu"
+        : near.size ? `Chỉ gần giống: ${brief([...near.keys()], 4)}` : "Chưa thấy yêu cầu nào khớp";
+      match.classList.toggle("none", !met.length);
       const why = Object.fromEntries((job.match_evidence || []).map(([s, e]) => [s, e]));
       node.querySelector(".ev-met").replaceChildren(...(met.length ? met : ["Chưa có yêu cầu nào khớp"]).map((s) => {
         const li = document.createElement("li");
@@ -504,7 +496,15 @@ function renderResult(run, partial = false) {
         li.append(Object.assign(document.createElement("span"), { className: "why", textContent: `CV ghi "${like}"` }));
         return li;
       }));
-      node.querySelector(".ev-missing").replaceChildren(...(missing.length ? missing : ["Mọi yêu cầu đều đã thấy trong CV"]).map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+      const items = (xs) => xs.map((s) => Object.assign(document.createElement("li"), { textContent: s }));
+      const evMissing = node.querySelector(".ev-missing");
+      evMissing.replaceChildren(...items(missing.length ? missing.slice(0, SHOW_REQS)
+        : [total ? "Mọi yêu cầu đều đã thấy trong CV" : "Chưa trích được yêu cầu"]));
+      if (missing.length > SHOW_REQS) {
+        const ul = Object.assign(document.createElement("ul"), { className: "ev-missing" });
+        ul.append(...items(missing.slice(SHOW_REQS)));
+        evMissing.after(moreReqs(missing.length - SHOW_REQS, ul));
+      }
       // Hai danh sách ở trên đã nói phần kỹ năng; dòng này chỉ thêm cấp độ và điểm xếp hạng
       const parts = [];
       if (job.experience_level) parts.push(`Tin tuyển cấp ${job.experience_level}, CV có ${r.cv.years_experience ?? "?"} năm kinh nghiệm.`);
@@ -538,9 +538,6 @@ function renderResult(run, partial = false) {
     list.hidden = !r.jobs.length;
     $("tabs").hidden = !r.jobs.length;
     if (partial) setCareer("loading");  // việc đã xếp xong, tư vấn nghề còn chạy nền: đọc việc trước, tab kia báo khi xong
-    list.classList.remove("reveal");
-    void list.offsetWidth;
-    list.classList.add("reveal");
   }
   if (partial) return;  // tư vấn nghề + thời gian xử lý hiện khi lượt xong
 
@@ -565,18 +562,13 @@ function renderResult(run, partial = false) {
   $("results").focus();
 }
 
-function fitStrip(met, missing, near = new Map()) {
-  const strip = document.createElement("span");
-  strip.className = "strip";
-  strip.setAttribute("role", "img");
-  strip.setAttribute("aria-label", `Đã có ${met.length} trên ${met.length + near.size + missing.length} yêu cầu` + (near.size ? `, ${near.size} gần giống` : ""));
-  [...met.map((s) => [s, "met"]), ...[...near.keys()].map((s) => [s, "near"]), ...missing.map((s) => [s, ""])].forEach(([s, kind]) => {
-    const c = document.createElement("i");
-    c.className = kind ? `cell ${kind}` : "cell";
-    c.title = kind === "met" ? `Có: ${s}` : kind === "near" ? `Gần giống: ${s} (CV ghi "${near.get(s)}")` : `Chưa thấy trong CV: ${s}`;
-    strip.append(c);
-  });
-  return strip;
+// Tin dài có tới 60-70 yêu cầu (máy chủ đã xếp mục quan trọng trước): hiện SHOW_REQS mục đầu, phần còn lại bấm mới mở
+const SHOW_REQS = 10;
+const brief = (xs, n) => xs.slice(0, n).join(", ") + (xs.length > n ? ` và ${xs.length - n} mục khác` : "");
+function moreReqs(rest, body) {
+  const d = Object.assign(document.createElement("details"), { className: "more-reqs" });
+  d.append(Object.assign(document.createElement("summary"), { textContent: `Xem thêm ${rest} yêu cầu` }), body);
+  return d;
 }
 
 // Giải thích / tư vấn do LLM lõi viết THEO YÊU CẦU từ dữ kiện đã kiểm (agent/hr_reasoning.py); sai -> câu mẫu.
@@ -691,12 +683,13 @@ const ACTION_VN = { reparse: "Đọc lại CV", reparse_ocr: "Đọc lại CV b�
 function renderDecisions(r, filters) {
   const ds = r.decisions || [];
   const weak = ds.find((d) => d.action === "accept_result");
-  // Việc đứng đầu chỉ đáp ứng < 35% yêu cầu khi đang giới hạn một thị trường: thường là ngành ít tin ở thị trường đó
+  // Việc đứng đầu chỉ khớp 0-2 mục và < 35% yêu cầu khi đang giới hạn một thị trường: thường là ngành ít tin ở thị trường đó
   // (vd. điều dưỡng trong tin ITviec / VietnamWorks). Đo 2026-11-07: CV hợp thị trường đứng đầu >= 0,5.
+  // shortcut: đo trên danh sách ~11 mục / tin; model mới ra 30-60 mục nên thêm điều kiện số mục, chưa đo lại
   const top = (r.jobs || [])[0], met = top ? (top.matched_skills || []).length : 0;
   const tot = top ? met + (top.missing_skills || []).length : 0;
   const narrow = ["vn", "intl"].includes((filters || {}).market);
-  const scope = !weak && narrow && tot > 0 && met / tot < 0.35;
+  const scope = !weak && narrow && tot > 0 && met <= 2 && met / tot < 0.35;
   $("agent-notes").hidden = !ds.length && !scope;
   $("agent-warn").hidden = !weak && !scope;
   $("agent-warn").textContent = weak
@@ -780,22 +773,20 @@ function renderCareer(r) {
     const title = Object.assign(document.createElement("p"), { className: "path-title", textContent: p.title });
     const org = Object.assign(document.createElement("p"), { className: "path-org" });
     org.textContent = [p.company, p.n_similar > 1 ? `${p.n_similar} tin cùng chức danh` : ""].filter(Boolean).join(" · ");
-    const fit = document.createElement("div");
-    fit.className = "fit";
     const near = new Map(p.similar_skills || []);
     const met = (p.matched_skills || []).filter((s) => !near.has(s)), missing = p.missing_skills || [];
-    const total = met.length + near.size + missing.length;
-    fit.append(fitStrip(met, missing, near), Object.assign(document.createElement("span"), {
-      className: "fit-text", textContent: total ? `Đã có ${met.length}/${total} yêu cầu` : "Chưa trích được yêu cầu" }));
     const lists = document.createElement("div");
     lists.className = "path-lists";
     if (met.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Đã có:</b> " }));
     if (met.length) lists.lastChild.append(met.join(", "));
     if (near.size) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Gần giống, cần xem lại:</b> " }));
     if (near.size) lists.lastChild.append([...near].map(([s, like]) => `${s} (CV ghi "${like}")`).join("; "));
-    if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Chưa thấy trong CV:</b>" }));
-    if (missing.length) lists.lastChild.append(missing.join(", "));
-    row.append(title, org, fit, lists);
+    if (missing.length) lists.append(Object.assign(document.createElement("p"), { innerHTML: "<b>Chưa thấy trong CV:</b> " }));
+    if (missing.length) lists.lastChild.append(missing.slice(0, SHOW_REQS).join(", "));
+    if (missing.length > SHOW_REQS) lists.append(moreReqs(missing.length - SHOW_REQS,
+      Object.assign(document.createElement("p"), { textContent: missing.slice(SHOW_REQS).join(", ") })));
+    if (!lists.children.length) lists.append(Object.assign(document.createElement("p"), { textContent: "Chưa trích được yêu cầu" }));
+    row.append(title, org, lists);
     return row;
   }));
 }
@@ -836,7 +827,7 @@ function followBatch(batchId) {
       const tr = document.createElement("tr");
       const top = r.jobs[0];
       const cells = [i + 1, r.filename, [r.cv.name, r.cv.title].filter(Boolean).join(" · "),
-        top ? `${top.name}${top.company ? ` (${top.company})` : ""}, đáp ứng ${top.matched}/${top.total}` : "",
+        top ? `${top.name}${top.company ? ` (${top.company})` : ""}, khớp ${top.matched} yêu cầu` : "",
         (STATUS_VN[r.status] || r.status) + (r.seconds != null ? `, ${vn(r.seconds)} giây` : "") + (r.error ? `: ${r.error_code ? (CODE_VN[r.error_code] || r.error_code) + ". " : ""}${r.error}` : "")];
       cells.forEach((c) => tr.append(Object.assign(document.createElement("td"), { textContent: c })));
       const link = document.createElement("td");

@@ -151,7 +151,7 @@ def _job_fit(j: Dict[str, Any]) -> str:
     sim = j.get("similar_skills") or []
     met, miss = [s for s in j.get("matched_skills") or [] if s not in {x[0] for x in sim}], j.get("missing_skills") or []
     near = (" Gần giống, cần xem lại (không tính là đã có): " + "; ".join(f'{a} (CV ghi "{b}")' for a, b in sim[:8]) + "." if sim else "")
-    return (f"CV đáp ứng {len(met)}/{len(met) + len(sim) + len(miss)} yêu cầu kỹ năng. Đã có: {_skills(met, 8)}.{near} "
+    return (f"CV đáp ứng {len(met)} yêu cầu kỹ năng. Đã có: {_skills(met, 8)}.{near} "
             f"Chưa thấy trong CV: {_skills(miss, 8)}.")
 
 

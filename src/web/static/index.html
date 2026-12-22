@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Việc làm hợp với CV của bạn</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba29">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba31">
 </head>
 <body class="candidate">
   <a class="skip" href="#results">Bỏ qua tới kết quả</a>
@@ -92,21 +92,18 @@
         <div id="empty" class="empty">
           <p>Kho có hơn 66.000 tin đã gộp trùng. Mỗi việc trả về ghi rõ CV đã có yêu cầu nào, chưa thấy yêu cầu nào.</p>
           <figure class="legend" aria-label="Cách đọc bảng kết quả">
-            <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+            <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span class="match-head">Yêu cầu CV đã có</span><span></span></div>
             <div class="job">
               <span class="rank">1</span>
               <div class="job-main">
                 <p class="job-title">Chuyên viên Nhân sự</p>
                 <p class="job-org">Ví dụ minh hoạ, không phải tin thật</p>
               </div>
-              <span class="strip" role="img" aria-label="Đáp ứng 3 trên 5 yêu cầu">
-                <i class="cell met"></i><i class="cell met"></i><i class="cell met"></i><i class="cell"></i><i class="cell"></i>
-              </span>
-              <span class="fit-text">3/5</span>
-              <p class="example-note">Ô đặc là yêu cầu CV có: Tuyển dụng, Luật Lao động, Excel. Ô rỗng là chưa thấy: HRIS, Tiếng Anh.</p>
+              <p class="job-match">Khớp: Tuyển dụng, Luật Lao động, Excel</p>
+              <p class="example-note">Bấm "Xem bằng chứng" ở mỗi việc để đọc phần chưa thấy trong CV, ví dụ HRIS, Tiếng Anh.</p>
             </div>
             <ol class="blank-rows" aria-hidden="true"><li>2</li><li>3</li><li>4</li><li>5</li></ol>
-            <figcaption class="visually-hidden">Mỗi ô là một yêu cầu. Ô đặc: CV có. Ô rỗng: chưa thấy trong CV.</figcaption>
+            <figcaption class="visually-hidden">Mỗi việc ghi các yêu cầu CV đã có.</figcaption>
           </figure>
           <p class="privacy">Mọi mô hình chạy trên máy này. CV không gửi ra ngoài, file tải lên bị xoá sau khi đọc.</p>
         </div>
@@ -207,7 +204,7 @@
 
         <div id="jobs-panel" role="tabpanel" aria-labelledby="tab-jobs">
           <!-- shortcut: tiêu đề cột ẩn theo #jobs bằng :has(), trình duyệt rất cũ sẽ luôn hiện -->
-          <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span>Yêu cầu, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <div class="jobs-head" aria-hidden="true"><span></span><span>Việc</span><span class="match-head">Yêu cầu CV đã có</span><span></span></div>
           <ol id="jobs" class="jobs" hidden></ol>
         </div>
 
@@ -254,8 +251,7 @@
         <h3 class="job-title"></h3>
         <p class="job-org"><span class="company"></span><span class="level"></span></p>
       </div>
-      <span class="strip" role="img"></span>
-      <span class="fit-text"></span>
+      <p class="job-match"></p>
       <button type="button" class="toggle" aria-expanded="false">Xem bằng chứng</button>
       <div class="evidence" hidden>
         <div class="ev-col">
@@ -281,6 +277,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba31"></script>
+  <script src="/static/app.js?v=hocba32"></script>
 </body>
 </html>

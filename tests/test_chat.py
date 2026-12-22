@@ -13,7 +13,7 @@ RESULT = {
 
 def test_facts_text_has_counts_and_flags():
     t = facts_text(RESULT)
-    assert "1/3 yêu cầu" in t and "Chưa thấy trong CV: Go, Kafka" in t
+    assert "đáp ứng 1 yêu cầu" in t and "Chưa thấy trong CV: Go, Kafka" in t
     assert "overlap (low): A chồng B 14 tháng" in t and "missing_name" in t
 
 
@@ -58,7 +58,7 @@ def test_best_question_answered_from_facts_not_llm(client, monkeypatch):
     from agent.chat import direct_best, usable
     from web import runs
 
-    assert direct_best(RESULT, "Việc nào hợp nhất, còn thiếu gì?").startswith("Việc hợp nhất là Backend Dev - ACME: CV đáp ứng 1/3")
+    assert direct_best(RESULT, "Việc nào hợp nhất, còn thiếu gì?").startswith("Việc hợp nhất là Backend Dev - ACME: CV đáp ứng 1 yêu cầu")
     assert direct_best(RESULT, "Tóm tắt ứng viên") is None and direct_best({"jobs": []}, "hợp nhất") is None
     assert usable("Việc 1 hợp nhất với kỹ năng Python.", 2) and not usable("Việc 3 hợp nhất với kỹ năng Python.", 2)
     monkeypatch.setattr(runs, "get", lambda rid: {"status": "done", "result": RESULT})
