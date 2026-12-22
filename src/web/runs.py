@@ -6,7 +6,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from prometheus_client import Counter, Histogram
 
@@ -14,9 +14,9 @@ _ROOT = Path(__file__).resolve().parents[2]
 RUN_DIR = _ROOT / "logs" / "web_runs"
 UPLOAD_DIR = _ROOT / "logs" / "web_uploads"
 
-# Lớp phiên (web/sessions.py) gắn hai hàm này khi được import; runs không import ngược lên sessions.
-session_jd_text: Callable[[str], str] = lambda sid: ""  # JD của phiên, "" nếu không có
-match_session: Callable[[str, Dict[str, Any], str], Optional[Dict[str, Any]]] = lambda sid, cv, text: None
+# Lớp phiên (web/sessions.py) gắn hàm này khi được import; runs không import ngược lên sessions.
+score_session: Callable[[Dict[str, Any], str], None] = lambda run, text: None  # (lượt, toàn văn CV): chấm với các JD của phiên
+stopping = threading.Event()  # server đang tắt: lượt của lô dở dang không bị ghi là lỗi, lần khởi động sau chạy lại
 
 # Bước hiển thị cho người dùng (tên node LangGraph -> nhãn tiếng Việt)
 STEPS = [("parse_cv", "Đọc CV"), ("review_profile", "Bạn kiểm tra hồ sơ"), ("retrieve_jobs", "Tìm việc phù hợp"),
@@ -66,9 +66,20 @@ def _finished(run: Dict[str, Any]) -> None:
     _save(run)
 
 
+def write_json(path: Path, obj: Any) -> None:
+    """Ghi qua file tạm rồi đổi tên: server bị tắt giữa chừng cũng không để lại file JSON cụt."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, default=str), encoding="utf-8")
+    try:
+        os.replace(tmp, path)
+    except PermissionError:  # Windows: file đích đang được luồng khác đọc
+        path.write_text(tmp.read_text(encoding="utf-8"), encoding="utf-8")
+        tmp.unlink()
+
+
 def _save(run: Dict[str, Any]) -> None:
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    (RUN_DIR / f"{run['id']}.json").write_text(json.dumps(_public(run), ensure_ascii=False, default=str), encoding="utf-8")
+    write_json(RUN_DIR / f"{run['id']}.json", _public(run))
 
 
 def _result(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -89,27 +100,14 @@ def _result(state: Dict[str, Any]) -> Dict[str, Any]:
             "token_usage": state.get("token_usage") or {}, "logs": state.get("execution_logs") or []}
 
 
-def _session_fit(run: Dict[str, Any], state: Optional[Dict[str, Any]] = None) -> None:
-    """Lượt thuộc phiên có JD: so kỹ năng JD với toàn văn CV ngay bây giờ (text chỉ còn trong bộ nhớ), lưu kết quả so."""
-    if state is not None:  # khoá "_cv" chỉ ở bộ nhớ (_public bỏ khi lưu / trả API): để refit() so lại khi JD đổi
-        run["_cv"] = (state.get("parsed_cv") or {}, state.get("cv_clean_text") or "")
-    if not run.get("session") or "_cv" not in run:
+def _session_fit(run: Dict[str, Any], state: Dict[str, Any]) -> None:
+    """Lượt thuộc phiên tuyển dụng: chấm CV với các JD của phiên (run["result"] đã có)."""
+    if not run.get("session"):
         return
     try:
-        run["session_fit"] = match_session(run["session"], *run["_cv"])
-    except Exception as e:  # LLM / retrieval lỗi: lượt vẫn xong, xếp hạng lùi về hồ sơ đã parse
+        score_session(run, state.get("cv_clean_text") or "")
+    except Exception as e:  # LLM / retrieval lỗi: lượt vẫn xong, sessions.rank() cho chấm lại phần còn thiếu
         print(f"[web] so với JD của phiên lỗi ({type(e).__name__}: {e})")
-
-
-def refit(run_id: str) -> Optional[Dict[str, Any]]:
-    """JD của phiên đổi (hoặc mới có) sau khi lượt xong: so lại với toàn văn CV còn trong bộ nhớ, lưu kết quả so mới.
-    None nếu không còn text (server đã khởi động lại): rank() lùi về hồ sơ đã parse."""
-    run = _runs.get(run_id)
-    if run is None or not run.get("_cv", ({}, ""))[1]:
-        return None
-    _session_fit(run)
-    _save(run)
-    return run.get("session_fit")
 
 
 def _mark(run: Dict[str, Any], node: str, seconds: float) -> None:
@@ -158,20 +156,22 @@ def _state(run_id: str) -> Dict[str, Any]:
     return _agent().get_state({"configurable": {"thread_id": run_id}}).values
 
 
-def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, Any]] = None,
-            human_review: bool = True, parse_only: bool = False) -> None:
+def _worker(run_id: str, cv_path: Path, top_k: int = 5, filters: Optional[Dict[str, Any]] = None,
+            parse_only: bool = False) -> None:
     """Chạy graph tới interrupt ở review_profile (status "review", nhả _busy trong lúc người dùng kiểm tra).
-    human_review=False (xử lý theo lô): chạy thẳng tới hết, không dừng hỏi.
-    parse_only=True (lô của phiên có JD): dừng ở review_profile và kết thúc lượt luôn — HR chỉ cần hồ sơ + so với JD,
+    parse_only=True (lô của phiên tuyển dụng): dừng ở review_profile và kết thúc lượt luôn — HR chỉ cần hồ sơ + so với JD,
     không tìm việc cho ứng viên (bỏ retrieve / rank / giải thích, phần tốn thời gian nhất của một lượt)."""
     run = _runs[run_id]
     with _busy:
-        run["status"], run["started_at"] = "running", time.time()
+        with _lock:
+            if stopping.is_set() or run["status"] != "queued":  # server đang tắt, hoặc phiên đã bị xoá (cancel)
+                return
+            run["status"], run["started_at"] = "running", time.time()
         try:
-            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": human_review,
+            state = {"mode": "cv_to_job", "cv_file": str(cv_path), "top_k": top_k, "persist": True, "human_review": True,
                      "filters": filters or {}}
             pause = _stream(run, state)
-            if pause is None or parse_only:  # không dừng (đã tắt human_review) hoặc chỉ cần hồ sơ -> xong luôn
+            if pause is None or parse_only:
                 if parse_only:
                     run["steps"] = [s for s in run["steps"] if s["status"] == "done"]
                 state = _state(run_id)
@@ -189,12 +189,11 @@ def _worker(run_id: str, cv_path: Path, top_k: int, filters: Optional[Dict[str, 
             run["_prefetch"].start()
             run["_review_started"], run["status"] = time.time(), "review"  # sau khi có _jobs_ready: confirm() đọc nó
         except Exception as e:  # lỗi hiển thị cho người dùng, không làm sập server
-            _fail(run, e)
+            if not (stopping.is_set() and run["batch"]):
+                _fail(run, e)
         finally:
-            try:
-                cv_path.unlink()  # không giữ file CV của người dùng (text đã đọc nằm trong checkpoint, chỉ trong bộ nhớ)
-            except OSError:
-                pass
+            if run["status"] != "running":  # lô bị ngắt vì server tắt: giữ file để lần khởi động sau chạy lại
+                _drop_upload(cv_path)
 
 
 def _prefetch(run_id: str, jobs_ready: threading.Event) -> None:
@@ -290,18 +289,35 @@ def confirm(run_id: str, edits: Dict[str, Any]) -> str:
     return "ok"
 
 
+def _drop_upload(cv_path: Path) -> None:
+    """Không giữ file CV của người dùng khi lượt đã kết thúc."""
+    try:
+        cv_path.unlink()
+    except OSError:
+        pass
+
+
+def _upload_path(run_id: str, filename: str) -> Path:
+    return UPLOAD_DIR / f"{run_id}{Path(filename).suffix.lower()}"
+
+
+def _new_steps() -> List[Dict[str, Any]]:
+    return [{"node": n, "label": lab, "status": "running" if i == 0 else "pending", "seconds": None}
+            for i, (n, lab) in enumerate(STEPS)]
+
+
 def _new_run(filename: str, data: bytes, filters: Optional[Dict[str, Any]], batch: Optional[str] = None, session: str = ""):
     run_id = uuid.uuid4().hex[:12]
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    cv_path = UPLOAD_DIR / f"{run_id}{Path(filename).suffix.lower()}"
+    cv_path = _upload_path(run_id, filename)
     cv_path.write_bytes(data)
-    steps = [{"node": n, "label": lab, "status": "running" if i == 0 else "pending", "seconds": None}
-             for i, (n, lab) in enumerate(STEPS)]
-    _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": steps, "result": None,
+    _runs[run_id] = {"id": run_id, "filename": filename, "status": "queued", "steps": _new_steps(), "result": None,
                      "error": None, "created_at": time.time(), "started_at": None, "seconds": None, "filters": filters or {},
                      "batch": batch, "sha256": hashlib.sha256(data).hexdigest()}
     if session:  # có ngay từ đầu: lượt xong là so được với JD của phiên (_session_fit)
         _runs[run_id]["session"] = session
+    if batch:  # hàng đợi của lô nằm trên đĩa: server khởi động lại thì load_pending() đọc lại
+        _save(_runs[run_id])
     return run_id, cv_path
 
 
@@ -315,30 +331,68 @@ def start(filename: str, data: bytes, top_k: int = 5, filters: Optional[Dict[str
 
 
 # --------------------------------------------------------------------------
-# Xử lý theo lô (HR / thư ký tải nhiều CV một lần): mỗi CV là một lượt bình thường (xem lại được qua ?run=<id>),
-# không dừng ở bước kiểm tra hồ sơ, chạy lần lượt trên một luồng (máy 1 GPU — chạy song song chỉ tranh nhau VRAM).
-# Danh sách lượt của lô lưu logs/web_runs/batch_<id>.json.
+# Lô CV của phiên tuyển dụng: mỗi CV là một lượt (xem lại được qua ?run=<id>), chỉ đọc hồ sơ + chấm với JD của phiên
+# (parse_only), chạy lần lượt trên một luồng (máy 1 GPU — chạy song song chỉ tranh nhau VRAM).
+# Danh sách lượt của lô lưu logs/web_runs/batch_<id>.json; lượt còn chờ nằm trên đĩa nên chạy tiếp được sau khi khởi động lại.
 # --------------------------------------------------------------------------
 MAX_BATCH = 100
 MAX_BATCH_BYTES = 200 * 1024 * 1024  # tổng dung lượng một lô (máy 7,4 GB RAM giữ cả lô trong bộ nhớ khi nhận)
 
 
-def start_batch(files: list, top_k: int = 5, filters: Optional[Dict[str, Any]] = None, session: str = "") -> str:
-    """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy).
-    Phiên có JD: mỗi CV chỉ đọc hồ sơ + so với JD (parse_only)."""
-    parse_only = bool(session and session_jd_text(session))
+def _run_queue(ids: List[str]) -> None:
+    for run_id in ids:
+        _worker(run_id, _upload_path(run_id, _runs[run_id]["filename"]), parse_only=True)  # tự chờ _busy
+
+
+def start_batch(files: list, session: str) -> str:
+    """files = [(tên file, bytes)]. Trả batch_id; các CV xếp hàng chạy nối tiếp (chờ cả lượt lẻ đang chạy)."""
     batch_id = uuid.uuid4().hex[:12]
-    items = [(*_new_run(name, data, filters, batch_id, session), name) for name, data in files]
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    (RUN_DIR / f"batch_{batch_id}.json").write_text(json.dumps(
-        {"id": batch_id, "created_at": time.time(), "runs": [rid for rid, _, _ in items]}), encoding="utf-8")
-
-    def _run_all():
-        for run_id, cv_path, _ in items:
-            _worker(run_id, cv_path, top_k, filters, human_review=parse_only, parse_only=parse_only)  # tự chờ _busy
-
-    threading.Thread(target=_run_all, daemon=True).start()
+    ids = [_new_run(name, data, None, batch_id, session)[0] for name, data in files]
+    write_json(RUN_DIR / f"batch_{batch_id}.json", {"id": batch_id, "created_at": time.time(), "runs": ids})
+    threading.Thread(target=_run_queue, args=(ids,), daemon=True).start()
     return batch_id
+
+
+def load_pending() -> List[Dict[str, Any]]:
+    """Khi server khởi động: lượt của lô còn dở trên đĩa, theo thứ tự nộp, đưa về trạng thái chờ (chạy lại từ đầu)."""
+    out = []
+    for p in RUN_DIR.glob("*.json"):
+        if p.name.startswith(("session_", "batch_")):
+            continue
+        try:
+            run = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            print(f"[web] bỏ qua file lượt hỏng: {p.name}")
+            continue
+        if run.get("batch") and run.get("session") and run["status"] in ("queued", "running"):
+            run.update(status="queued", steps=_new_steps())
+            _runs[run["id"]] = run
+            out.append(run)
+    return sorted(out, key=lambda r: r["created_at"])
+
+
+def resume(pending: List[Dict[str, Any]]) -> None:
+    """Chạy tiếp các lượt từ load_pending(); mất file CV thì báo nộp lại."""
+    ids = []
+    for run in pending:
+        if _upload_path(run["id"], run["filename"]).exists():
+            ids.append(run["id"])
+        else:
+            cancel(run["id"], "Máy chủ khởi động lại và không còn file CV này. Hãy nộp lại CV.")
+    if ids:
+        print(f"[web] chạy tiếp {len(ids)} CV còn chờ từ lần chạy trước")
+        threading.Thread(target=_run_queue, args=(ids,), daemon=True).start()
+
+
+def cancel(run_id: str, reason: str) -> None:
+    """Bỏ một lượt còn chờ trong hàng đợi (lượt đang chạy hoặc đã xong thì giữ nguyên)."""
+    run = _runs.get(run_id)
+    with _lock:
+        if run is None or run["status"] != "queued":
+            return
+        run["status"], run["error"] = "error", reason
+    _save(run)
+    _drop_upload(_upload_path(run_id, run["filename"]))
 
 
 def get_batch(batch_id: str) -> Optional[Dict[str, Any]]:

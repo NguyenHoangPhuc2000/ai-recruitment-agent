@@ -75,7 +75,7 @@ function renderOverview(ov) {
     el("td", { className: "bar-col" }, el("span", { className: "bar", style: `--w:${(100 * (s.p50 || 0) / max).toFixed(1)}%` })))));
 
   $("recent-table").tBodies[0].replaceChildren(...r.recent.map((x) => el("tr", {},
-    el("td", {}, el("a", { href: `/?run=${x.id}`, textContent: x.filename || x.id })),
+    el("td", {}, el("a", { href: `/cv?run=${x.id}`, textContent: x.filename || x.id })),
     el("td", { textContent: STATUS_VN[x.status] || x.status, title: x.error || "" }),
     el("td", { className: "num", textContent: vn(x.seconds) }), el("td", { className: "num", textContent: vn(x.n_jobs, 0) }),
     el("td", { textContent: x.edited == null ? "—" : (x.edited.length ? x.edited.map((f) => FIELD_VN[f] || f).join(", ") : "giữ nguyên") }))));

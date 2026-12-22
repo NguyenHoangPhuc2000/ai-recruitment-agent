@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Việc làm hợp với CV của bạn</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba31">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba34">
 </head>
 <body class="candidate">
   <a class="skip" href="#results">Bỏ qua tới kết quả</a>
@@ -13,13 +13,13 @@
   <div class="shell">
     <aside class="rail" aria-label="Tải CV và bộ lọc">
       <h1 class="brand">Việc hợp với CV</h1>
-      <p class="field-hint"><a href="/sessions">Phiên tuyển dụng (dành cho HR) →</a></p>
+      <p class="field-hint"><a href="/">Về trang chủ</a></p>
 
       <form id="upload" class="drop" novalidate>
         <input id="file" name="file" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg,.txt" class="visually-hidden" multiple>
         <label for="file" class="drop-target" id="drop-target">
           <span class="drop-main">Chọn hoặc thả CV vào đây</span>
-          <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB. Nhiều CV (tối đa 30) sẽ chạy theo lô.</span>
+          <span class="drop-sub">PDF, DOCX hoặc ảnh chụp, tối đa 10 MB.</span>
         </label>
         <p class="file-name" id="file-name" hidden></p>
         <details class="paste">
@@ -185,13 +185,6 @@
         </details>
 
         <p id="run-error" class="run-error" role="alert" hidden></p>
-        <section id="batch" hidden aria-live="polite">
-          <p id="batch-sum"></p>
-          <table class="data">
-            <thead><tr><th>#</th><th>CV</th><th>Chức danh</th><th>Việc hợp nhất</th><th>Trạng thái</th><th></th></tr></thead>
-            <tbody id="batch-rows"></tbody>
-          </table>
-        </section>
         <aside id="agent-notes" class="agent-notes" hidden aria-live="polite">
           <p class="agent-warn" id="agent-warn" hidden></p>
           <details><summary id="agent-sum"></summary><ul id="agent-list"></ul></details>
@@ -277,6 +270,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js?v=hocba32"></script>
+  <script src="/static/app.js?v=hocba34"></script>
 </body>
 </html>

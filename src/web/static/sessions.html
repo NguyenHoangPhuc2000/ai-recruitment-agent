@@ -3,80 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Phiên tuyển dụng</title>
+  <title>Tuyển dụng</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba31">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba35">
+  <link rel="stylesheet" href="/static/recruit.css?v=2">
 </head>
-<body class="candidate">
-  <div class="shell">
-    <aside class="rail" aria-label="Phiên tuyển dụng">
-      <h1 class="brand">Phiên tuyển dụng</h1>
-      <p class="field-hint"><a href="/">← Trang ứng viên</a></p>
+<body class="recruit">
+  <a class="skip" href="#main" id="skip">Bỏ qua tới nội dung</a>
+  <header class="topbar">
+    <a class="top-name" href="#" id="to-list">Tuyển dụng</a>
+    <nav aria-label="Điều hướng"><a href="#">Đợt tuyển</a><a href="/">Trang chủ</a></nav>
+  </header>
 
-      <ul id="list" class="sess-list" aria-label="Các phiên"></ul>
+  <main id="main" tabindex="-1">
+    <p class="form-error" id="werr" role="alert" hidden></p>
 
-      <details id="new-wrap" class="more-filters">
-        <summary id="new-sum">Tạo phiên mới</summary>
-        <form id="new" class="drop" novalidate>
-          <label class="field"><span>Vị trí đang tuyển</span><input name="name" maxlength="80" required></label>
-          <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
-          <label class="field"><span>Nội dung JD (tuỳ chọn)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
-          <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo mức hợp với JD.</p>
-          <button type="submit" class="primary" id="new-btn">Tạo phiên</button>
-        </form>
-      </details>
-      <p class="form-error" id="err" role="alert" hidden></p>
+    <!-- Danh sách đợt tuyển -->
+    <section id="v-list" hidden>
+      <div class="head"><h1>Đợt tuyển</h1><a class="primary" href="#new">Tạo đợt tuyển</a></div>
+      <ul id="list" class="sess"></ul>
+      <div id="list-empty" class="start" hidden>
+        <p>Chưa có đợt tuyển nào. Mỗi đợt đi qua ba bước:</p>
+        <ol>
+          <li><b>Dán mô tả công việc.</b> Một đợt có thể gồm nhiều vị trí.</li>
+          <li><b>Duyệt yêu cầu máy trích ra.</b> Mọi CV được so theo danh sách này.</li>
+          <li><b>Nộp CV.</b> Mỗi CV được đọc một lần và chấm với mọi vị trí.</li>
+        </ol>
+      </div>
+    </section>
 
-    </aside>
-
-    <main class="work">
-      <section class="results" aria-labelledby="results-title">
-        <h2 id="results-title">Chọn hoặc tạo một phiên</h2>
-        <p class="form-error" id="werr" role="alert" hidden></p>
-        <p id="empty" class="empty-note">Phiên gom các CV nộp cho một vị trí, để xem lại theo từng đợt.</p>
-
-        <div id="detail" hidden>
-          <details id="up-wrap" class="more-filters">
-            <summary>Nộp CV vào phiên</summary>
-            <form id="upload" class="drop">
-              <input id="files" name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden" multiple required>
-              <label for="files" class="drop-target">
-                <span class="drop-main" id="files-label">Chọn CV để nộp vào phiên</span>
-                <span class="drop-sub">PDF, DOCX hoặc ảnh, tối đa 30 CV một lần.</span>
-              </label>
-              <button type="submit" class="primary" id="send" hidden>Nộp các CV đã chọn</button>
-            </form>
-
-          </details>
-
-          <p id="msg" class="sess-msg" role="status"></p>
-          <p id="jd" class="sess-msg" hidden></p>
-          <div class="sess-actions">
-            <button id="rank" type="button" class="toggle">Xếp hạng theo JD</button>
-            <button id="refresh" type="button" class="toggle">Làm mới</button>
-            <button id="edit" type="button" class="toggle">Sửa phiên</button>
-            <button id="del" type="button" class="toggle">Xoá phiên</button>
-          </div>
-
-          <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Nhóm</span><span></span></div>
-          <div id="rows" class="jobs"></div>
-
-          <section id="chat" class="chat" hidden aria-labelledby="chat-title">
-            <h2 id="chat-title">Hỏi về phiên này</h2>
-            <p class="career-lede">Trả lời từ dữ kiện của các CV đã xong trong phiên: hồ sơ đọc được, kỹ năng JD đã có hoặc chưa thấy, điểm cần xem lại. Với quyết định thật, hãy đối chiếu lại bảng phía trên.</p>
-            <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
-            <ol class="chat-log" id="chat-log"></ol>
-            <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
-            <form class="chat-form" id="chat-form" autocomplete="off">
-              <label class="visually-hidden" for="chat-q">Câu hỏi về phiên</label>
-              <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: CV nào hợp JD nhất?">
-              <button type="submit" class="primary" id="chat-send">Hỏi</button>
-            </form>
-          </section>
+    <!-- Tạo đợt tuyển -->
+    <section id="v-new" class="narrow" hidden>
+      <div class="head"><h1>Tạo đợt tuyển</h1></div>
+      <form id="new" novalidate>
+        <label class="field"><span>Tên đợt tuyển</span><input name="name" maxlength="80" placeholder="Ví dụ: Tuyển phòng kế toán, quý 1"></label>
+        <div id="new-jds">
+          <fieldset class="jd-form">
+            <legend>Vị trí 1</legend>
+            <label class="field"><span>Tên vị trí</span><input maxlength="120"></label>
+            <label class="field"><span>Mô tả công việc</span><textarea rows="9" maxlength="6000" placeholder="Dán nguyên văn tin tuyển dụng"></textarea></label>
+          </fieldset>
         </div>
+        <p class="form-error" id="err" role="alert" hidden></p>
+        <div class="acts"><button type="submit" class="primary" id="new-btn">Tạo và trích yêu cầu</button><button type="button" class="toggle" id="more-jd">Thêm vị trí</button></div>
+      </form>
+    </section>
+
+    <!-- Một đợt tuyển -->
+    <section id="v-sess" hidden>
+      <div class="head">
+        <h1 id="title"></h1>
+        <form id="rename" class="acts" hidden><input name="name" maxlength="80" aria-label="Tên đợt tuyển" required><button type="submit" class="toggle">Lưu</button></form>
+        <div class="acts">
+          <button id="up-btn" type="button" class="primary" aria-expanded="false" aria-controls="upload">Nộp CV</button>
+          <button id="edit" type="button" class="toggle">Đổi tên</button>
+          <button id="del" type="button" class="toggle">Xoá</button>
+        </div>
+      </div>
+
+      <form id="upload" hidden>
+        <input id="files" name="files" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="visually-hidden" multiple>
+        <label for="files" class="drop-target">
+          <span class="drop-main" id="files-label">Chọn hoặc thả CV vào đây</span>
+          <span class="drop-sub">PDF, DOCX hoặc ảnh, tối đa 100 CV mỗi lần, 10 MB mỗi CV. Nộp được nhiều lần.</span>
+        </label>
+        <button type="submit" class="primary" id="send" hidden>Nộp CV</button>
+      </form>
+      <p id="note" class="hint" role="status"></p>
+
+      <div class="jds">
+        <div id="jd-tabs" role="group" aria-label="Vị trí của đợt tuyển"></div>
+        <button id="jd-new-btn" type="button" class="toggle" aria-expanded="false" aria-controls="jd-new">Thêm vị trí</button>
+        <button id="jd-review-btn" type="button" class="toggle" aria-expanded="false" aria-controls="jd-wrap" hidden>Sửa yêu cầu</button>
+      </div>
+
+      <form id="jd-new" class="panel" hidden>
+        <label class="field"><span>Tên vị trí</span><input name="title" maxlength="120"></label>
+        <label class="field"><span>Mô tả công việc</span><textarea name="text" rows="8" maxlength="6000" required></textarea></label>
+        <div class="acts"><button type="submit" class="primary" id="jd-new-send">Thêm và trích yêu cầu</button></div>
+      </form>
+
+      <section id="jd-wrap" class="panel review" hidden aria-labelledby="jd-sum">
+        <div>
+          <h2 id="jd-sum"></h2>
+          <p id="jd-hint" class="hint"></p>
+          <ul id="jd-skills" class="tags editable" aria-label="Yêu cầu của vị trí"></ul>
+          <div class="add-skill">
+            <input id="jd-add" type="text" maxlength="60" aria-label="Thêm yêu cầu" placeholder="Thêm yêu cầu, ví dụ: Excel">
+            <button id="jd-add-btn" type="button">Thêm</button>
+          </div>
+          <div class="acts"><button id="jd-ok" type="button" class="primary"></button><button id="jd-redo" type="button" class="toggle" hidden>Trích lại</button></div>
+        </div>
+        <form id="jd-edit">
+          <label class="field"><span>Tên vị trí</span><input name="title" maxlength="120"></label>
+          <label class="field"><span>Mô tả công việc</span><textarea name="text" rows="12" maxlength="6000" required></textarea></label>
+          <p class="hint">Sửa mô tả thì máy trích lại yêu cầu, bạn duyệt lại, rồi mọi CV được chấm lại.</p>
+          <div class="acts"><button type="submit" class="toggle" id="jd-save">Lưu mô tả</button></div>
+        </form>
       </section>
-    </main>
-  </div>
-  <script src="/static/sessions.js?v=hocba34"></script>
+
+      <div id="prog" class="prog" hidden><span class="prog-bar"><i id="prog-fill"></i></span><span id="msg"></span></div>
+
+      <div id="desk" class="desk">
+        <div class="queue">
+          <form id="filters" class="filters-row" hidden>
+            <label class="field"><span>Quyết định</span><select name="decision"><option value="">Tất cả</option><option value="none">Chưa quyết định</option><option value="pick">Chọn</option><option value="maybe">Xem lại</option><option value="reject">Loại</option></select></label>
+            <label class="field"><span>Nhóm</span><select name="band"><option value="">Tất cả</option><option value="2">Nên đọc trước</option><option value="1">Cần xem</option><option value="0">Ít khả năng</option></select></label>
+            <label class="field"><span>Có kỹ năng</span><select name="skill"><option value="">Tất cả</option></select></label>
+            <label class="field"><span>Số năm từ</span><input name="years" type="number" min="0" max="60" step="0.5"></label>
+          </form>
+          <p id="shown" class="hint" role="status"></p>
+          <div id="rows"></div>
+          <p id="rows-note" class="hint" hidden>Máy chỉ sắp thứ tự đọc, không loại CV nào. Trên dữ liệu thử công khai, khoảng một phần tư CV ở nhóm Ít khả năng thật ra vẫn hợp.</p>
+          <section id="bad-wrap" hidden><h2 class="group">Cần xử lý</h2><p class="hint">Các file này chưa đọc được nên chưa có trong bảng.</p><ul id="bad" class="plain-list"></ul></section>
+          <details id="wait-wrap" hidden><summary id="wait-title" class="group"></summary><ul id="wait" class="plain-list"></ul></details>
+        </div>
+        <article id="card" class="card" aria-live="off" tabindex="-1" hidden></article>
+      </div>
+
+      <section id="chat" class="chat" hidden aria-labelledby="chat-title">
+        <h2 id="chat-title">Hỏi về bảng này</h2>
+        <p class="career-lede">Trả lời từ bảng của vị trí đang mở. Trước khi quyết định, hãy đối chiếu lại với bằng chứng ở trên.</p>
+        <ul class="tags related-list chat-suggest" id="chat-suggest"></ul>
+        <ol class="chat-log" id="chat-log"></ol>
+        <p class="visually-hidden" id="chat-status" aria-live="polite"></p>
+        <form class="chat-form" id="chat-form" autocomplete="off">
+          <label class="visually-hidden" for="chat-q">Câu hỏi</label>
+          <input type="text" id="chat-q" maxlength="500" placeholder="Ví dụ: CV nào hợp nhất?">
+          <button type="submit" class="primary" id="chat-send">Hỏi</button>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="del-ask" aria-labelledby="del-title">
+    <h2 id="del-title">Xoá đợt tuyển này?</h2>
+    <p>Nội dung CV đã lưu, các quyết định và CV còn chờ sẽ mất, không khôi phục được. Hồ sơ máy đã đọc vẫn mở được bằng liên kết riêng của từng CV.</p>
+    <form method="dialog" class="acts"><button class="toggle" value="no" autofocus>Giữ lại</button><button class="primary" value="yes">Xoá đợt tuyển</button></form>
+  </dialog>
+  <script src="/static/sessions.js?v=3"></script>
 </body>
 </html>

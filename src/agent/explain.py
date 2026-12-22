@@ -152,7 +152,7 @@ _FULL_BY_ABBR = {v.lower(): k for k, v in _ABBR.items()}
 _SYNONYMS = [
     (r"^(?:microsoft |ms )?office(?: suite| applications| programs)?$|^microsoft office suite$|^computer(?: skills| literacy)?$",
      ["microsoft office", "ms office", "office suite", "microsoft word", "ms word", "excel", "outlook", "powerpoint"]),
-    (r"^(?:microsoft |ms )?excel$", ["microsoft office", "ms office", "office suite"]),
+    (r"^(?:microsoft |ms )?excel$", ["excel", "microsoft office", "ms office", "office suite"]),
     (r"^(?:microsoft |ms )?(?:word|outlook|powerpoint)$", ["microsoft office", "ms office", "office suite"]),
     (r"^cash(?:ier)?(?: handling)?$|^cashiering$|^money handling$|^pos(?: system| operation)?s?$",
      ["cash handling", "cashier", "cash register", "cash drawer", "handled cash", "money handling", "point of sale", "pos"]),
@@ -166,6 +166,10 @@ _SYNONYMS = [
      ["client relation", "client management", "account management", "crm"]),
     (r"^price (?:negotiation|negotiations?)$|^pricing negotiation$",
      ["negotiate pricing", "pricing negotiation", "price negotiation", "negotiated price", "negotiate prices", "negotiation"]),
+    # cùng một thứ, viết khác: trước 2026-12-22 trang tuyển dụng phải nhờ so nghĩa bge-m3 mới nhận ra
+    (r"^rest(?:ful)?(?: apis?| (?:web )?services?)$", ["restful", "rest api"]),
+    (r"^sql$", ["mysql", "postgresql", "mssql", "sqlite"]),
+    (r"^accounting$|^kế toán$", ["accounting", "accountant", "kế toán"]),
 ]
 
 

@@ -18,11 +18,19 @@ const CV_SOURCE = { text_layer: "đọc chữ trong file", ocr: "nhận dạng c
 
 function setFile(files) {
   if (!files || !files.length) return;
+  if (files.length > 1) {  // nhiều CV là việc của bên tuyển: xếp hạng CV theo JD ở trang riêng
+    fileInput.value = "";
+    $("file-name").hidden = true;
+    submit.disabled = true;
+    $("form-error").replaceChildren("Trang này tìm việc cho một CV. Có nhiều CV cần xếp hạng theo JD thì dùng ",
+      Object.assign(document.createElement("a"), { href: "/sessions", textContent: "trang tuyển dụng" }), ".");
+    $("form-error").hidden = false;
+    return;
+  }
   const dt = new DataTransfer();
   [...files].forEach((f) => dt.items.add(f));
   fileInput.files = dt.files;
-  $("file-name").textContent = files.length === 1 ? files[0].name
-    : `${files.length} CV, xử lý theo lô: ${[...files].map((f) => f.name).join(", ")}`;
+  $("file-name").textContent = files[0].name;
   $("file-name").hidden = false;
   $("form-error").hidden = true;
   submit.disabled = false;
@@ -49,7 +57,6 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const file = fileInput.files[0];
   if (!file) return;
-  if (fileInput.files.length > 1) return submitBatch();
   submit.disabled = true;
   submit.textContent = "Đang gửi CV…";
   const body = new FormData();
@@ -76,7 +83,6 @@ function follow(runId) {
   shownJobs = null;
   $("results-title").textContent = "Đang xử lý CV";
   $("waiting").hidden = false;
-  $("batch").hidden = true;
   $("empty").hidden = true;
   $("jobs").hidden = true;
   $("tabs").hidden = true;
@@ -428,7 +434,7 @@ function showError(msg) {
 function renderResult(run, partial = false) {
   const r = run.result;
   $("waiting").hidden = true;
-  const profileOnly = !r.jobs.length && !!run.session_fit;  // CV của phiên có JD: chỉ đọc hồ sơ, không tìm việc
+  const profileOnly = !r.jobs.length && !!run.session;  // CV của phiên tuyển dụng: chỉ đọc hồ sơ, không tìm việc
   $("results-title").textContent = r.jobs.length ? `${r.jobs.length} việc hợp nhất với CV này` : profileOnly ? "Hồ sơ ứng viên" : "Không tìm thấy việc nào";
   if (!partial) {
     document.querySelector(".progress-note")?.remove();
@@ -791,61 +797,6 @@ function renderCareer(r) {
   }));
 }
 
-// ---------- Xử lý theo lô: nhiều CV một lần, chạy lần lượt, không dừng kiểm tra hồ sơ ----------
-async function submitBatch() {
-  submit.disabled = true;
-  submit.textContent = "Đang gửi CV…";
-  const body = new FormData();
-  [...fileInput.files].forEach((f) => body.append("files", f));
-  for (const name of ["market", "lang", "level"]) body.append(name, form.elements[name].value);
-  try {
-    const res = await fetch("/api/batches", { method: "POST", body });
-    const data = await res.json();
-    if (!res.ok) throw new Error(detailMsg(data.detail) || "Không gửi được CV.");
-    history.replaceState(null, "", `?batch=${data.batch_id}`);
-    followBatch(data.batch_id);
-  } catch (err) {
-    $("form-error").textContent = err.message;
-    $("form-error").hidden = false;
-    submit.disabled = false;
-    submit.textContent = "Tìm việc phù hợp";
-  }
-}
-
-const STATUS_VN = { queued: "Đang chờ", running: "Đang chạy", done: "Xong", error: "Lỗi" };
-function followBatch(batchId) {
-  clearInterval(pollTimer);
-  for (const id of ["empty", "waiting", "jobs", "tabs", "career", "chat", "agent-notes", "review", "cv", "run-error", "run-meta", "progress", "progress-total"]) $(id).hidden = true;
-  $("results-title").textContent = "Kết quả theo lô";
-  $("batch").hidden = false;
-  const poll = async () => {
-    const res = await fetch(`/api/batches/${batchId}`);
-    if (!res.ok) { clearInterval(pollTimer); showError("Không tìm thấy lô này."); return; }
-    const b = await res.json();
-    $("batch-sum").textContent = `Đã xử lý ${b.finished}/${b.total} CV. Mỗi CV chạy lần lượt; bấm “Xem chi tiết” để mở đầy đủ kết quả của CV đó.`;
-    $("batch-rows").replaceChildren(...b.runs.map((r, i) => {
-      const tr = document.createElement("tr");
-      const top = r.jobs[0];
-      const cells = [i + 1, r.filename, [r.cv.name, r.cv.title].filter(Boolean).join(" · "),
-        top ? `${top.name}${top.company ? ` (${top.company})` : ""}, khớp ${top.matched} yêu cầu` : "",
-        (STATUS_VN[r.status] || r.status) + (r.seconds != null ? `, ${vn(r.seconds)} giây` : "") + (r.error ? `: ${r.error_code ? (CODE_VN[r.error_code] || r.error_code) + ". " : ""}${r.error}` : "")];
-      cells.forEach((c) => tr.append(Object.assign(document.createElement("td"), { textContent: c })));
-      const link = document.createElement("td");
-      if (r.status === "done") link.append(Object.assign(document.createElement("a"), { href: `?run=${r.id}`, textContent: "Xem chi tiết" }));
-      tr.append(link);
-      return tr;
-    }));
-    if (b.finished === b.total) {
-      clearInterval(pollTimer);
-      submit.disabled = !fileInput.files[0];
-      submit.textContent = "Tìm việc phù hợp";
-    }
-  };
-  poll();
-  pollTimer = setInterval(poll, 2000);
-}
-
-// Mở lại kết quả cũ qua ?run=<id> / ?batch=<id>
+// Mở lại kết quả cũ qua ?run=<id>
 const params = new URLSearchParams(location.search);
 if (params.get("run")) follow(params.get("run"));
-else if (params.get("batch")) followBatch(params.get("batch"));

@@ -168,9 +168,9 @@ def main():
     ap.add_argument("--model", default=None, help="LLM lõi chấm fit / đọc CV (mặc định CV2JOB_LLM)")
     ap.add_argument("--max-jds", type=int, default=None, help="chạy thử trên vài JD đầu")
     a = ap.parse_args()
-    from agent.explain import DEFAULT_MODEL, SkillMatcher, cv_phrases
+    from agent.explain import DEFAULT_MODEL
     from agent.fit import BANDS, fit_band, p_fit
-    from web.sessions import _match, coverage
+    from web.sessions import _match
 
     model = a.model or DEFAULT_MODEL
     tag = model.replace(":", "-").replace("/", "-")
@@ -187,17 +187,17 @@ def main():
     fit = fits(list(zip(df.resume_text, df.job_description_text)), model, out)
     vec = cosines(list(df.resume_text.unique()), list(jds.values()), out)
 
-    matcher, per_jd, match_sec = SkillMatcher(), {m: [] for m in ("random", "bge_cos", "coverage", "fit", "fit+coverage", "p_fit")}, []
+    per_jd, match_sec = {m: [] for m in ("random", "bge_cos", "coverage", "fit", "fit+coverage", "p_fit")}, []
     for jd_id, g in df.groupby("jd_id"):
         jd_text, sk = jds[int(jd_id)], skills[_h(jds[int(jd_id)])]["skills"]
         gold, cov, fl, cos, pf = [], [], [], [], []
         for r in g.itertuples():
             c = cvs[_h(r.resume_text)]
             t0 = time.perf_counter()
-            m = _match(matcher, sk, cv_phrases(c["cv"]), c["text"])
+            m = _match(sk, c["text"])
             match_sec.append(time.perf_counter() - t0)
             gold.append(LABELS.index(r.label))
-            cov.append(coverage(m, len(sk))[2] or 0.0)
+            cov.append(len(m["matched"]) / len(sk) if sk else 0.0)
             f = fit[_h(jd_text) + _h(r.resume_text)]
             fl.append(LABELS.index(f["label"]) if f["label"] in LABELS else None)
             pf.append(p_fit(f["p"]))

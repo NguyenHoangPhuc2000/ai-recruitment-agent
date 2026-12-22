@@ -28,6 +28,20 @@ def pick() -> list:
     return [(f, e) for f, e in out if f.exists()]
 
 
+def run_cv(B: str, f: Path) -> dict:
+    """Một lượt tìm việc như người dùng bấm tiếp mà không sửa hồ sơ (lô ở /api/batches chỉ chấm với JD, không tìm việc)."""
+    r = requests.post(f"{B}/api/runs", data={"market": "vn", "top_k": 5}, files={"file": (f.name, f.read_bytes(), MIME[f.suffix])}, timeout=60)
+    r.raise_for_status()
+    url, t = f"{B}/api/runs/{r.json()['run_id']}", time.time()
+    while True:
+        run = requests.get(url, timeout=30).json()
+        if run["status"] == "review":
+            requests.post(f"{url}/confirm", json={}, timeout=30)
+        elif run["status"] in ("done", "error") or time.time() - t > 600:
+            return run
+        time.sleep(2)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:8010")
@@ -36,23 +50,12 @@ def main():
     B = a.base
     OUT.mkdir(parents=True, exist_ok=True)
     health = requests.get(f"{B}/api/health", timeout=10).json()
-    sid = requests.post(f"{B}/api/sessions", json={"name": "Đánh giá thật", "jd_title": "Eval tích hợp"}, timeout=10).json()["session_id"]
     files = pick()
     t0 = time.time()
-    r = requests.post(f"{B}/api/batches", data={"session_id": sid, "market": "vn", "top_k": 5},
-                      files=[("files", (f.name, f.read_bytes(), MIME[f.suffix])) for f, _ in files], timeout=60)
-    r.raise_for_status()
-    bid = r.json()["batch_id"]
-    print("batch", bid, len(files), "CV", flush=True)
-    while True:
-        b = requests.get(f"{B}/api/batches/{bid}", timeout=30).json()
-        print(f"  {b['finished']}/{b['total']} sau {time.time() - t0:.0f}s", flush=True)
-        if b["finished"] >= b["total"] or time.time() - t0 > 3000:
-            break
-        time.sleep(20)
     rows = []
-    for (f, exp), br in zip(files, b["runs"]):
-        run = requests.get(f"{B}/api/runs/{br['id']}", timeout=30).json()
+    for f, exp in files:
+        run = run_cv(B, f)
+        print(f"  {f.name}: {run['status']} sau {time.time() - t0:.0f}s", flush=True)
         res = run.get("result") or {}
         integ = res.get("integrity") or {}
         rules = sorted({x.get("rule") for x in integ.get("inconsistencies") or []})
@@ -61,8 +64,7 @@ def main():
         rows.append({"file": f.name, "status": run["status"], "error": run.get("error"), "seconds": run.get("seconds"),
                      "top_job": ((res.get("jobs") or [{}])[0].get("name")), "n_jobs": len(res.get("jobs") or []),
                      "level": integ.get("level"), "rules": rules, "guard": types, "expected": exp, "flag_ok": got,
-                     "run_id": br["id"], "name": (res.get("cv") or {}).get("name")})
-    sess = requests.get(f"{B}/api/sessions/{sid}", timeout=10).json()
+                     "run_id": run["id"], "name": (res.get("cv") or {}).get("name")})
 
     chat = None
     ok_run = next((x for x in rows if x["status"] == "done"), None)
@@ -79,12 +81,12 @@ def main():
             neg.append({"file": f.name, "http": v.status_code, "code": (v.json() or {}).get("code") if v.ok else v.json().get("detail"),
                         "seconds": round(time.time() - t, 1)})
 
-    data = {"health": health, "session": sid, "batch_seconds": round(time.time() - t0), "runs": rows, "session_runs": len(sess["runs"]),
+    data = {"health": health, "total_seconds": round(time.time() - t0), "runs": rows,
             "chat": chat, "validate": neg}
     (OUT / "live_eval.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     secs = [r["seconds"] for r in rows if r["seconds"]]
     md = ["# Đánh giá thật qua API (stack Docker + server bản mới)", "",
-          f"{len(rows)} CV trong một lô, phiên {sid} ({data['session_runs']} lượt ghi trong phiên). Tổng {data['batch_seconds']}s.", "",
+          f"{len(rows)} CV, chạy lần lượt. Tổng {data['total_seconds']}s.", "",
           "| File | Trạng thái | Giây | Việc đứng đầu | Mức CV | Cờ mâu thuẫn | Cờ thao túng | Mong đợi | Đúng |", "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         md.append(f"| {r['file']} | {r['status']}{' ' + str(r['error'])[:60] if r['error'] else ''} | {r['seconds']} | {r['top_job']} | {r['level']} | "
