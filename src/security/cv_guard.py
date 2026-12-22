@@ -224,7 +224,8 @@ def in_region(x0: float, y0: float, x1: float, y1: float, r: Box) -> bool:
 
 def _split_chips(page, words, text: str) -> str:
     """Ky nang trinh bay thanh tung o nhan canh nhau: extract_text noi chung thanh "Facebook Ads Google Ads".
-    Dong co >= 2 khung nho chua chu -> dat lai dau phay giua cac khung."""
+    Dong co >= 2 khung nho chua chu -> dat lai dau phay giua cac khung. Dong ngan khong khung ngay tren hang o la
+    ten nhom ("Digital & Performance") -> them dau hai cham de cv_skills khong tinh la ky nang."""
     rows: Dict[int, Dict[float, str]] = {}
     for b in page.rects + page.curves:
         if not (6 < b["bottom"] - b["top"] < 30 and b["x1"] - b["x0"] < 0.45 * float(page.width)):
@@ -233,11 +234,17 @@ def _split_chips(page, words, text: str) -> str:
                   and w["top"] >= b["top"] - 2 and w["bottom"] <= b["bottom"] + 2]
         if 0 < len(inside) <= 4:
             rows.setdefault(round(b["top"]), {})[round(b["x0"])] = " ".join(inside)
-    for row in rows.values():
-        chips = [row[x] for x in sorted(row)]
+    chip_rows = [[row[x] for x in sorted(row)] for row in rows.values()]
+    for chips in chip_rows:
         if len(chips) > 1:
             text = text.replace(" ".join(chips), ", ".join(chips), 1)
-    return text
+    joined = {", ".join(chips) for chips in chip_rows}
+    lines = text.split("\n")
+    for i, (title, below) in enumerate(zip(lines, lines[1:])):
+        if ("," in below and below in joined and title not in joined and title[:1].isupper()
+                and len(title.split()) <= 6 and title[-1].isalnum()):
+            lines[i] += ":"
+    return "\n".join(lines)
 
 
 def _page_text(page) -> str:

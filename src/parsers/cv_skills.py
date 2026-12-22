@@ -105,9 +105,19 @@ def section_skills(text: str, headings: set) -> List[str]:
     return out
 
 
+def _key(s: str) -> str:
+    return re.sub(r"[^\w+#]", "", s.lower())
+
+
+def _group_titles(text: str) -> set:
+    """Dòng "Digital & Performance:" ngay trên một danh sách là tên nhóm. Một từ ("Java:") thì có thể là kỹ năng thật nên giữ."""
+    lines = [x.strip() for x in html.unescape(text).splitlines() if x.strip()]
+    return {_key(a) for a, b in zip(lines, lines[1:]) if a.endswith(":") and " " in a and "," in b and len(_items(b)) > 1}
+
+
 def merge_skills(llm: List[str], text: str, headings: set) -> List[str]:
     """Kỹ năng LLM đọc (đã làm sạch) trước, rồi phần luật tìm thêm; bỏ trùng không phân biệt hoa thường."""
-    seen, out = set(), []
+    seen, out = _group_titles(text), []
     joined: List[str] = []
     for x in llm:   # LLM chép "(Data-" và "driven)" thành hai mục
         if joined and joined[-1].endswith("-") and joined[-1].count("(") > joined[-1].count(")"):
@@ -115,7 +125,7 @@ def merge_skills(llm: List[str], text: str, headings: set) -> List[str]:
         else:
             joined.append(x)
     for s in [clean_skill(x) for x in joined] + section_skills(text, headings):
-        k = re.sub(r"[^\w+#]", "", s.lower())
+        k = _key(s)
         if k and k not in seen:
             seen.add(k)
             out.append(s)

@@ -75,3 +75,28 @@ def test_skill_chips_side_by_side_in_pdf_stay_separate(tmp_path):
     c.save()
     text = inspect_cv(str(f)).clean_text
     assert "Facebook Ads, Google Ads, SEO" in text and "Ran Facebook Ads Google Ads campaigns" in text
+
+
+def test_group_title_above_chips_is_not_a_skill(tmp_path):
+    from reportlab.pdfgen.canvas import Canvas
+
+    from security.cv_guard import inspect_cv
+
+    f = tmp_path / "groups.pdf"
+    c = Canvas(str(f))
+    c.drawString(60, 760, "SKILLS")
+    for y, title, chips in ((735, "Digital & Performance", ("SEO", "GA4")), (680, "Content & Creative", ("Copywriting", "Canva"))):
+        c.drawString(60, y, title)
+        for x, s in zip((60, 160), chips):
+            c.roundRect(x, y - 27, 90, 18, 6)
+            c.drawString(x + 6, y - 22, s)
+    c.drawString(60, 630, "Docker & Kubernetes")
+    c.save()
+    text = inspect_cv(str(f)).clean_text
+    want = ["SEO", "GA4", "Copywriting", "Canva", "Docker & Kubernetes"]
+    assert merge_skills([], text, _SECTION_HEADINGS) == want
+    assert merge_skills(["Digital & Performance", "SEO"], text, _SECTION_HEADINGS) == want   # LLM chép cả tên nhóm
+
+
+def test_single_word_before_colon_stays_a_skill():
+    assert merge_skills(["Java"], "SKILLS\nJava:\nSpring, Hibernate", _SECTION_HEADINGS) == ["Java", "Spring", "Hibernate"]
