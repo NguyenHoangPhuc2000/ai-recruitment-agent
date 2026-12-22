@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from parsers.cv_ocr.baselines import CV_FIELDS, RapidOCREngine, load_image, split_skills, to_fields
+from parsers.cv_skills import merge_skills, section_skills
 from parsers.cv_validate import MESSAGES, CVRejected, check_signature, check_text
 from parsers.jd_parser import LLM_TIMEOUT_SECONDS, LOCAL_LLM_MODEL, _KNOWN_SKILLS, _extract_json
 
@@ -161,7 +162,6 @@ _SELF_PRAISE = re.compile(
     r"|(?:(?:a|good|great|excellent) )*(?:team[ -]?(?:worker|player)|hard[ -]?work(?:er|ing)\b.*|(?:quick|fast)[ -]learn(?:er|ing))"
     r"|patient|responsible|punctual|honest|sincere|dedicated|confident|optimistic|flexible(?: and\b.*)?"
     r"|self[ -](?:motivated|confiden(?:t|ce)|starter))\W*", re.I)
-_SKILL_HEADINGS = {"skills", "technical skills", "key skills", "kỹ năng"}
 _TITLE_WORD = re.compile(
     r"\b(?:manager|engineer|developer|analyst|associate|assistant|specialist|officer|director|coordinator|"
     r"representative|administrator|consultant|executive|supervisor|technician|teacher|instructor|nurse|chef|cook|"
@@ -193,24 +193,6 @@ def _head_lines(lines: List[str]) -> List[str]:
     return head
 
 
-def _skills_from_sections(lines: List[str]) -> List[str]:
-    """Kỹ năng liệt kê trong mục Skills / Kỹ năng (tới tiêu đề kế tiếp), bỏ câu dài; không trùng, tối đa 30."""
-    out, in_skills = [], False
-    for l in lines:
-        key = re.sub(r"[\s:]+$", "", l).strip().lower()
-        if key in _SECTION_HEADINGS:
-            in_skills = key in _SKILL_HEADINGS
-            continue
-        if in_skills:
-            out += [p for p in split_skills(l) if len(p) <= 40 and len(p.split()) <= 5]
-    seen, uniq = set(), []
-    for p in out:
-        if p.lower() not in seen:
-            seen.add(p.lower())
-            uniq.append(p)
-    return uniq[:30]
-
-
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+/\S+", re.I)
 _PHONE = re.compile(r"(?<!\w)\+?\(?\d[\d \t\xa0().-]{7,}\d(?!\w)")
 _DATE_START = re.compile(r"\d{1,2}[.-](?:\d{1,2}[.-])?(?:19|20)\d{2}(?!\d)")  # "07.2002 - 08.2005"
@@ -235,7 +217,7 @@ def _fallback_fields(text: str) -> Dict[str, Any]:
     name = next((l for l in head if _looks_like_name(l)), "")
     rest = [l for l in head if l != name]
     title = next((l for l in rest if _TITLE_WORD.search(l)), rest[0] if rest else "")
-    skills = _skills_from_sections(lines)
+    skills = section_skills(text, _SECTION_HEADINGS)
     have = {s.lower() for s in skills}
     skills += [s for s in _KNOWN_SKILLS if s.lower() not in have
                and re.search(rf"(?<!\w){re.escape(s.lower())}(?!\w)", low)]
@@ -340,6 +322,9 @@ def _llm_or_fallback(text: str) -> Dict[str, Any]:
         body = generate({"model": CV_PARSER_MODEL, "stream": False, "format": "json", "options": {"temperature": 0},
                          "prompt": cv_prompt(text)}, LLM_TIMEOUT_SECONDS)
         fields = _normalize_llm({**_extract_json(body.get("response", "")), **_contacts(text)})  # số năm: extract_fields tính bằng code
+        # LLM hay sót khối kỹ năng: luật đọc thêm (parsers/cv_skills.py). DataTurks val: tìm lại được 0,63 -> 0,86
+        fields["skills"] = [k for k in merge_skills(fields["skills"], text, _SECTION_HEADINGS)
+                            if k.lower() not in _NOT_SKILLS and not _SELF_PRAISE.fullmatch(k)]
         return {"fields": fields, "method": "llm", "llm_s": time.perf_counter() - t0,
                 "tokens": {"prompt_tokens": int(body.get("prompt_eval_count", 0)),
                            "completion_tokens": int(body.get("eval_count", 0))}}
