@@ -49,6 +49,10 @@ function setHead(ranked) {
   $("detail").classList.toggle("plain", !ranked);
 }
 
+const BANDS = ["Ít khả năng", "Cần xem", "Nên đọc trước"];  // cùng thứ tự với agent/fit.py BANDS
+
+const sameRank = (a, b) => a.band === b.band && a.p_fit === b.p_fit && a.score === b.score;
+
 function row(i, x, ranked) {
   const r = el("div", "job");
   const main = el("div", "job-main");
@@ -65,17 +69,18 @@ function row(i, x, ranked) {
   }
   main.append(el("p", "job-title", cv.name || x.filename || "CV"), org);
   const similar = x.similar || [];
+  const total = ranked ? x.matched.length + similar.length + x.not_seen.length : 0;
+  if (total) main.append(el("p", "job-org", `Đã có ${x.matched.length}/${total} kỹ năng JD`));
   if (ranked && similar.length) {  // máy chỉ thấy cụm gần nghĩa, không thấy đúng kỹ năng: nêu cả cụm của CV để người duyệt tự quyết
     main.append(el("p", "job-org", `Gần giống, cần xem lại: ${similar.map(([t, like]) => `${t} (CV ghi "${like}")`).join("; ")}`));
   }
   if (ranked && x.not_seen.length) main.append(el("p", "job-org", `Chưa thấy trong CV: ${x.not_seen.join(", ")}`));  // tên kỹ năng không chỉ nằm trong tooltip
   const open = el("a", "toggle", "Xem");
   open.href = `/?run=${x.id}`;
-  const total = ranked ? x.matched.length + similar.length + x.not_seen.length : 0;  // "9/11" như trang gốc: số yêu cầu đã có, không phải điểm
   const act = x.status === "done" ? open : el("span");
   if (!ranked) { r.append(el("span", "rank", i + 1), main, act); return r; }  // chưa xếp hạng: không có dải ô / điểm để hiện
-  r.append(el("span", "rank", i >= 0 ? i + 1 : ""), main, strip(x.matched, x.not_seen, similar),
-    el("span", "fit-text" + (total ? "" : " none"), total ? `${x.matched.length}/${total}` : "–"), act);
+  r.append(el("span", "rank", i >= 0 ? i + 1 : ""), main, strip(x.matched, x.not_seen, similar), 
+    el("span", "fit-text band", BANDS[x.band] ?? (x.basis ? "Chưa chấm" : "–")), act);
   return r;
 }
 
@@ -104,13 +109,13 @@ async function open(id) {
       rankedDone = done;
       jdSkills = r.jd.skills;
       lastRanking = r.ranking;
-      base = r.ranking.length ? `Xếp theo số trong ${jdSkills.length} kỹ năng của JD mà CV đã có.` : "Chưa có CV nào chạy xong.";
+      base = r.ranking.length ? "Máy sắp thứ tự đọc, không loại CV nào. Thử trên dữ liệu công khai: khoảng 1/4 CV ở nhóm Ít khả năng thật ra vẫn hợp." : "Chưa có CV nào chạy xong.";
     } catch (x) { ranked = false; fail(x); }  // JD không trích được kỹ năng...: lùi về danh sách
   }
   if (ranked) {  // CV đã xong xếp theo điểm, CV chưa xong (đang chạy, lỗi...) nằm dưới, không có dải ô
     setHead(true);
     // CV hòa điểm mang cùng số hạng (1, 1, 3): thứ tự giữa chúng không có nghĩa
-    $("rows").replaceChildren(...lastRanking.map((x) => row(lastRanking.findIndex((y) => y.score === x.score), x, true)),
+    $("rows").replaceChildren(...lastRanking.map((x) => row(lastRanking.findIndex((y) => sameRank(x, y)), x, true)),
       ...s.runs.filter((x) => x.status !== "done").map((x) => row(-1, { ...x, matched: [], not_seen: [] }, true)));
   } else {
     setHead(false);

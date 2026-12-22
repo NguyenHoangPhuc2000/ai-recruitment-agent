@@ -257,10 +257,17 @@ def _fit(r: Dict[str, Any], n: int = 10) -> str:
             f"Chưa thấy trong CV: {_skills(miss, n)}.")
 
 
+def _verdict(r: Dict[str, Any]) -> str:
+    """"Máy xếp nhóm: Cần xem. " cho một CV của phiên; "" nếu chưa chấm."""
+    from agent.fit import BANDS
+
+    return f"Máy xếp nhóm: {BANDS[r['band']]}. " if r.get("band") is not None else ""
+
+
 def _cv_line(i: int, r: Dict[str, Any], has_jd: bool) -> str:
     cv = r.get("cv") or {}
     flags = "; ".join(f"{f.get('rule')} ({f.get('severity')}): {f.get('detail')}" for f in r.get("flags") or []) or "không"
-    fit = f"CV {_fit(r)}" if has_jd else f"Kỹ năng: {_skills(cv.get('skills'), 12)}."
+    fit = f"{_verdict(r)}CV {_fit(r)}" if has_jd else f"Kỹ năng: {_skills(cv.get('skills'), 12)}."
     years = cv.get("years_experience") if cv.get("years_experience") is not None else "chưa rõ"
     return (f"CV {i} ({_field(r.get('filename'), 60)}): {_field(cv.get('name'), 60) or 'chưa rõ tên'}; chức danh {_field(cv.get('title')) or 'chưa rõ'}; "
             f"{years} năm kinh nghiệm. {fit} Mâu thuẫn: {flags}.")
@@ -323,7 +330,7 @@ def direct_best_session(jd_skills: List[str], rows: List[Dict[str, Any]], questi
     if not jd_skills or not rows or not _BEST.search(question):
         return None
     r = rows[0]
-    return f"CV hợp JD nhất là {(r.get('cv') or {}).get('name') or r.get('filename')} ({r.get('filename')}): {_fit(r, 8)}"
+    return f"CV hợp JD nhất là {(r.get('cv') or {}).get('name') or r.get('filename')} ({r.get('filename')}): {_verdict(r)}{_fit(r, 8)}"
 
 
 _FLAGS = re.compile(r"xem lại|mâu thuẫn|bất thường|\bcờ\b", re.I)

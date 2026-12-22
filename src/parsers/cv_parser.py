@@ -152,6 +152,15 @@ _SECTION_HEADINGS = {
     "tóm tắt", "mục tiêu nghề nghiệp", "kỹ năng", "kinh nghiệm", "kinh nghiệm làm việc", "học vấn",
     "trình độ học vấn", "đào tạo", "chứng chỉ", "ngoại ngữ", "sở thích", "hoạt động",
 }
+# LLM lõi hay chép cả tiêu đề mục vào danh sách kỹ năng; "training" có thể là kỹ năng thật nên giữ.
+_NOT_SKILLS = (_SECTION_HEADINGS - {"training"}) | {"skill set", "technical expertise", "computer skills",
+                                                    "areas of interest", "strengths"}
+# Câu tự giới thiệu ("Good team worker", "Quick learner", "Ability to work under pressure") không phải kỹ năng.
+_SELF_PRAISE = re.compile(
+    r"\W*(?:(?:ability|able|willing(?:ness)?|eager|always|ready) to\b.*|(?:always|quickly)\b.*|works? (?:well|under|with|in|independently)\b.*"
+    r"|(?:(?:a|good|great|excellent) )*(?:team[ -]?(?:worker|player)|hard[ -]?work(?:er|ing)\b.*|(?:quick|fast)[ -]learn(?:er|ing))"
+    r"|patient|responsible|punctual|honest|sincere|dedicated|confident|optimistic|flexible(?: and\b.*)?"
+    r"|self[ -](?:motivated|confiden(?:t|ce)|starter))\W*", re.I)
 _SKILL_HEADINGS = {"skills", "technical skills", "key skills", "kỹ năng"}
 _TITLE_WORD = re.compile(
     r"\b(?:manager|engineer|developer|analyst|associate|assistant|specialist|officer|director|coordinator|"
@@ -202,11 +211,18 @@ def _skills_from_sections(lines: List[str]) -> List[str]:
     return uniq[:30]
 
 
+_URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+/\S+", re.I)
+_PHONE = re.compile(r"(?<!\w)\+?\(?\d[\d \t\xa0().-]{7,}\d(?!\w)")
+_DATE_START = re.compile(r"\d{1,2}[.-](?:\d{1,2}[.-])?(?:19|20)\d{2}(?!\d)")  # "07.2002 - 08.2005"
+
+
 def _contacts(text: str) -> Dict[str, str]:
     """Email / số điện thoại bằng regex (LLM lõi bản làm lại không trích hai trường này)."""
     email = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text)
-    phone = re.search(r"\+?\(?\d[\d\s().-]{7,}\d", text)
-    return {"email": email.group() if email else "", "phone": phone.group() if phone else ""}
+    # bỏ link trước: mã hồ sơ Indeed / LinkedIn toàn chữ số trông như số điện thoại; số phải nằm trọn trên một dòng
+    phones = (m.group() for m in _PHONE.finditer(_URL.sub(" ", text)))
+    phone = next((p for p in phones if 9 <= len(re.sub(r"\D", "", p)) <= 15 and not _DATE_START.match(p)), "")
+    return {"email": email.group() if email else "", "phone": phone}
 
 
 def _fallback_fields(text: str) -> Dict[str, Any]:
@@ -234,7 +250,8 @@ def _normalize_llm(data: Dict[str, Any]) -> Dict[str, Any]:
     ans["skills"] = ", ".join(map(str, skills)) if isinstance(skills, list) else str(skills)
     ans["years_experience"] = "" if ans.get("years_experience") is None else str(ans["years_experience"])
     out = to_fields({k: "" if v is None else str(v) for k, v in ans.items()})
-    out["skills"] = [s for s in (map(str, skills) if isinstance(skills, list) else split_skills(str(skills))) if s.strip()]
+    out["skills"] = [s for s in (map(str, skills) if isinstance(skills, list) else split_skills(str(skills)))
+                     if s.strip() and s.strip(" :").lower() not in _NOT_SKILLS and not _SELF_PRAISE.fullmatch(s)]
     return out
 
 

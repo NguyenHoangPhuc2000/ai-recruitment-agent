@@ -50,6 +50,8 @@ def test_cache_hit_and_clear(monkeypatch):
 
 
 class _Resp:
+    status_code = 200
+
     def __init__(self, body):
         self.body = body
 
@@ -58,6 +60,15 @@ class _Resp:
 
     def json(self):
         return self.body
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
 
 
 def test_llm_client_openai_mapping(monkeypatch):
@@ -83,7 +94,7 @@ def test_llm_client_openai_mapping(monkeypatch):
 def test_llm_client_ollama_default(monkeypatch):
     sent = {}
 
-    def fake_post(url, json=None, timeout=None):
+    def fake_post(url, json=None, timeout=None, stream=False):
         sent.update(url=url, body=json)
         return _Resp({"response": "{}", "prompt_eval_count": 1, "eval_count": 1})
 
@@ -92,7 +103,42 @@ def test_llm_client_ollama_default(monkeypatch):
     monkeypatch.setattr(llm_client.requests, "post", fake_post)
     payload = {"model": "m", "prompt": "p", "format": "json"}
     assert llm_client.generate(payload, 5)["response"] == "{}"
-    assert sent == {"url": "http://ollama:11434/api/generate", "body": payload}
+    assert sent == {"url": "http://ollama:11434/api/generate", "body": {**payload, "options": {"num_predict": llm_client.MAX_JSON_TOKENS}}}
+
+
+def test_llm_client_retries_crash_and_closes_cut_json(monkeypatch):
+    calls = []
+
+    def fake_post(url, json=None, timeout=None, stream=False):
+        calls.append(json)
+        r = _Resp({"response": '{"name": "A", "skills": ["SQL", "SAP", "SA', "done_reason": "length"})
+        r.status_code = 500 if len(calls) == 1 else 200
+        return r
+
+    monkeypatch.delenv("LLM_BACKEND", raising=False)
+    monkeypatch.setattr(llm_client.requests, "post", fake_post)
+    monkeypatch.setattr(llm_client.time, "sleep", lambda s: None)
+    out = llm_client.generate({"model": "m", "prompt": "p", "format": "json", "options": {"num_predict": 50}}, 5)
+    assert len(calls) == 2 and calls[0]["options"]["num_predict"] == 50  # nơi gọi tự đặt thì giữ
+    assert out["response"] == '{"name": "A", "skills": ["SQL", "SAP"]}'
+    assert llm_client._close_list('{"title": "Data An') == '{"title": "Data An'  # không cắt giữa danh sách: để nơi gọi xử lý
+
+
+def test_llm_client_stream_retries_crash(monkeypatch):
+    calls = []
+
+    def fake_post(url, json=None, timeout=None, stream=False):
+        calls.append(stream)
+        r = _Resp(None)
+        r.status_code = 500 if len(calls) == 1 else 200
+        r.iter_lines = lambda: iter([b'{"response": "Xin "}', b'{"response": "ch\\u00e0o"}', b'{"response": "", "done": true}'])
+        return r
+
+    monkeypatch.delenv("LLM_BACKEND", raising=False)
+    monkeypatch.setattr(llm_client.requests, "post", fake_post)
+    monkeypatch.setattr(llm_client.time, "sleep", lambda s: None)
+    assert list(llm_client.generate_stream({"model": "m", "prompt": "p"}, 5)) == ["Xin ", "chào"]
+    assert calls == [True, True]
 
 
 def test_refresh_metadata_sets_and_deletes(monkeypatch):

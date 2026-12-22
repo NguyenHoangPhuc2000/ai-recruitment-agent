@@ -389,9 +389,12 @@ if not os.path.exists("/content/llama.cpp"):
 %pip install -q -r /content/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
 !python /content/llama.cpp/convert_hf_to_gguf.py /content/merged --outfile /content/model-f16.gguf --outtype f16
 !cd /content/llama.cpp && cmake -B build -DGGML_CUDA=OFF > /dev/null && cmake --build build --target llama-quantize -j 4 > /dev/null
-GGUF = f"{SAVE_DIR}/qwen2.5-3b-{TAG}-q4_k_m.gguf"
-!/content/llama.cpp/build/bin/llama-quantize /content/model-f16.gguf "{GGUF}" Q4_K_M
-!ls -lh "{GGUF}"''')
+# đủ 3 bản để đo trước / sau quantization (ms/token, VRAM, điểm)
+shutil.copy("/content/model-f16.gguf", f"{SAVE_DIR}/qwen2.5-3b-{TAG}-f16.gguf")
+for q in ("Q8_0", "Q4_K_M"):
+    out = f"{SAVE_DIR}/qwen2.5-3b-{TAG}-{q.lower()}.gguf"
+    !/content/llama.cpp/build/bin/llama-quantize /content/model-f16.gguf "{out}" {q}
+!ls -lh {SAVE_DIR}/*.gguf''')
 
 md("## 9. Mang kết quả về (nhỏ: summary, loss, câu trả lời thô, train_info)")
 code(r'''pack = "/content/result_small"; os.makedirs(pack, exist_ok=True)

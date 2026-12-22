@@ -137,26 +137,26 @@ def match_run(sid: str, cv: Dict[str, Any], text: str) -> Optional[Dict[str, Any
     skills, ph = _jd_skills(s), cv_phrases(cv)
     m = _match(SkillMatcher(), skills, ph, text or "\n".join(ph))
     return {"skills": skills, "matched": [list(x) for x in m["matched"]], "missing": m["missing"],
-            "fit": _fit(s, text or "\n".join(ph))}
+            **_fit(s, text or "\n".join(ph))}
 
 
-def _fit(s: Dict[str, Any], text: str) -> Optional[int]:
-    """Nhãn phù hợp của LLM lõi (0 No / 1 Potential / 2 Good Fit, nhiệm vụ fit đã fine-tune trên benchmark).
-    None nếu LLM lỗi hoặc trả nhãn lạ: xếp hạng lùi về độ phủ kỹ năng."""
-    from agent.fit import predict_fit
+def _fit(s: Dict[str, Any], text: str) -> Dict[str, Any]:
+    """LLM lõi chấm CV với JD: {"fit": nhãn 0 No / 1 Potential / 2 Good Fit, "p_fit": P(Fit) = 1 - P(No Fit)}.
+    Phần nào không có (LLM lỗi, nhãn lạ, server không trả logprobs) là None."""
+    from agent.fit import p_fit, predict_fit_probs
 
     try:
-        label, _ = predict_fit(text, f"{s['jd_title']}\n{s['jd_text']}".strip())
+        probs, label, _ = predict_fit_probs(text, f"{s['jd_title']}\n{s['jd_text']}".strip())
     except Exception as e:
         print(f"[web] chấm fit lỗi ({type(e).__name__}: {e})")
-        return None
-    return label if label >= 0 else None
+        return {"fit": None, "p_fit": None}
+    return {"fit": label if label >= 0 else None, "p_fit": p_fit(probs)}
 
 
-def order_key(fit: Optional[int], coverage: Optional[float]) -> tuple:
-    """Thứ tự xếp CV của phiên: nhãn fit trước, độ phủ kỹ năng JD sau (phân hạng trong cùng nhãn).
-    CV chưa có nhãn fit (lượt cũ / LLM lỗi) đứng sau mọi CV có nhãn."""
-    return (fit if fit is not None else -1, coverage or 0.0)
+def order_key(band: Optional[int], p: Optional[float], coverage: Optional[float]) -> tuple:
+    """Thứ tự xếp CV của phiên: nhóm (agent.fit.BANDS) trước, rồi P(Fit); độ phủ kỹ năng JD chỉ phân hạng khi hoà.
+    CV chưa chấm được fit đứng cuối."""
+    return (band if band is not None else -1, p if p is not None else -1, coverage or 0.0)
 
 
 def _match(matcher, skills: List[str], phrases: List[str], text: str) -> Dict[str, Any]:
@@ -180,13 +180,14 @@ def coverage(m: Dict[str, Any], n: int) -> tuple:
 
 
 def rank(sid: str) -> Optional[Dict[str, Any]]:
-    """CV đã xong của phiên xếp theo độ phủ kỹ năng của JD phiên. None nếu không có phiên; ValueError nếu phiên không có JD."""
+    """CV đã xong của phiên xếp theo khả năng hợp JD (order_key). None nếu không có phiên; ValueError nếu phiên không có JD."""
     s = _load(sid)
     if s is None:
         return None
     if not s["jd_text"]:
         raise ValueError("Phiên này chưa có JD để xếp hạng.")
     from agent.explain import SkillMatcher, cv_phrases
+    from agent.fit import fit_band
 
     skills, matcher, rows = _jd_skills(s), SkillMatcher(), []
     done = [r for r in get(sid)["runs"] if r["status"] == "done"]
@@ -204,11 +205,12 @@ def rank(sid: str) -> Optional[Dict[str, Any]]:
             ph = cv_phrases(r["cv"])
             m = _match(matcher, skills, ph, "\n".join(ph))
         matched, similar, score = coverage(m, len(skills))
-        rows.append({"id": r["id"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
-                     "score": score, "fit": m.get("fit") if full else None,
+        p = m.get("p_fit") if full else None
+        rows.append({"id": r["id"], "status": r["status"], "filename": r["filename"], "cv": r["cv"], "integrity_level": r["integrity_level"],
+                     "score": score, "band": fit_band(m.get("fit") if full else None, p), "p_fit": p,
                      "matched": matched, "similar": similar,
                      "not_seen": m["missing"], "flags": r["inconsistencies"], "basis": "cv_text" if full else "parsed"})
-    rows.sort(key=lambda x: order_key(x["fit"], x["score"]), reverse=True)
+    rows.sort(key=lambda x: order_key(x["band"], x["p_fit"], x["score"]), reverse=True)
     out = {"jd": s["jd"], "ranking": rows}
     _rank_cache[sid] = (key, out)
     return out

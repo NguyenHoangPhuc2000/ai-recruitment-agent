@@ -16,7 +16,7 @@ import numpy as np
 # 0,669 (Δ −0,015 [−0,08; +0,06]) — eval_search_speed --skill-models qwen3:4b qwen2.5:3b.
 DEFAULT_MODEL = os.getenv("CV2JOB_LLM", "qwen2.5:3b")
 MATCH_THRESHOLD = 0.72      # cosine bge-m3; quét 0,65–0,85 + nguyên văn trên nhãn fit (Eval/tune_skill_match.py): 0,72 tốt nhất
-MAX_JOB_CHARS = 2500
+MAX_JOB_CHARS = 8000  # phủ ~95% tin của SkillSpan dev; 2500 cũ làm sót phần yêu cầu ở cuối tin
 # Kỹ năng của 1 job không đổi -> cache theo (model, job_id): job đã gặp không phải gọi LLM lại.
 JOB_SKILLS_CACHE = Path(__file__).resolve().parents[2] / "data" / "cache" / "job_skills.jsonl"
 _cache_lock = threading.Lock()
@@ -65,9 +65,9 @@ JSON:"""
 
 def skills_label(model: str = DEFAULT_MODEL) -> str:
     """Nhãn lưu kỹ năng job (khoá cache + cột job_skills_model): model + phiên bản prompt.
-    "@spans" = prompt trích cụm kỹ năng theo đoạn (agent/span_tasks.py, LLM lõi học trên SkillSpan); kết quả của
+    "@spans8k" = đọc 8.000 ký tự đầu của tin, prompt trích cụm kỹ năng theo đoạn (agent/span_tasks.py, LLM lõi học trên SkillSpan); kết quả của
     prompt cũ (nhãn "<model>@v2" / tên qwen3) không dùng lại."""
-    return f"{model}@spans"
+    return f"{model}@spans8k"
 
 
 _VERBALIZE_PROMPT = """Bạn là cố vấn nghề nghiệp. Viết MỘT câu tiếng Việt (tối đa 40 từ) giải thích vì sao công việc này

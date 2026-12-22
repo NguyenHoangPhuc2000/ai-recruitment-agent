@@ -52,7 +52,7 @@ def test_ranking(client, fake_agent, monkeypatch):
     monkeypatch.setattr(explain, "SkillMatcher", M)
     skills = [["Excel", "Kế toán"]]
     monkeypatch.setattr(explain, "extract_job_skills", lambda job: (skills[0], {}, 0.0))
-    monkeypatch.setattr("agent.fit.predict_fit", lambda cv, jd: (2, 0.0))  # nhãn fit của LLM lõi
+    monkeypatch.setattr("agent.fit.predict_fit_probs", lambda cv, jd: ([.2, .5, .3], 1, 0.0))  # LLM lõi chấm fit
     assert client.get("/api/sessions/nope/ranking").status_code == 404
     assert client.get(f"/api/sessions/{make(client)}/ranking").status_code == 400  # không có JD
     sid = make(client, jd_text="Cần Excel, Kế toán")
@@ -64,12 +64,13 @@ def test_ranking(client, fake_agent, monkeypatch):
     client.settle()
     r = client.get(f"/api/sessions/{sid}/ranking").json()
     assert r["jd"]["skills"] == ["Excel", "Kế toán"] and len(r["ranking"]) == 1
+    assert r["ranking"][0]["status"] == "done"  # trang phiên chỉ hiện nút "Xem" cho CV đã xong
     assert r["ranking"][0]["score"] == len(r["ranking"][0]["matched"]) / 2
     # lượt xong trong phiên có JD: đã so với toàn văn CV, chỉ lưu kết quả so (không lưu text)
     rid = r["ranking"][0]["id"]
     fit = client.get(f"/api/runs/{rid}").json()["session_fit"]
-    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing", "fit"}
-    assert fit["fit"] == 2 and r["ranking"][0]["fit"] == 2
+    assert r["ranking"][0]["basis"] == "cv_text" and fit["skills"] == ["Excel", "Kế toán"] and set(fit) == {"skills", "matched", "missing", "fit", "p_fit"}
+    assert fit["fit"] == 1 and fit["p_fit"] == 0.8 and r["ranking"][0]["band"] == 2 and r["ranking"][0]["p_fit"] == 0.8
     # lô của phiên có JD chỉ đọc hồ sơ: không tìm việc cho ứng viên
     run = client.get(f"/api/runs/{rid}").json()
     assert run["status"] == "done" and not run["result"]["jobs"] and all(x["status"] == "done" for x in run["steps"])
@@ -248,8 +249,19 @@ def test_session_chat_without_jd_lists_cvs(client, monkeypatch):
     assert r["source"] == "llm" and "không có JD" in prompts[0] and "years_mismatch (medium): khai 9 năm" in prompts[0]
 
 def test_order_key():
-    """Fit trước, độ phủ kỹ năng sau; CV chưa có nhãn fit đứng sau CV có nhãn."""
+    """Theo nhóm, trong nhóm theo P(Fit), hoà mới tới độ phủ; lượt cũ chỉ có nhãn vẫn xếp được; chưa chấm đứng cuối."""
+    from agent.fit import fit_band
     from web.sessions import order_key
 
-    rows = [(None, 1.0), (0, 0.9), (2, 0.1), (1, 0.5), (2, 0.6)]
-    assert sorted(rows, key=lambda r: order_key(*r), reverse=True) == [(2, 0.6), (2, 0.1), (1, 0.5), (0, 0.9), (None, 1.0)]
+    assert [fit_band(0, .8), fit_band(2, .79), fit_band(0, .2), fit_band(1, .19)] == [2, 1, 1, 0]
+    assert [fit_band(2, None), fit_band(1, None), fit_band(0, None), fit_band(None, None)] == [2, 1, 0, None]
+    best = [(2, .9, .1), (2, None, 1.0), (1, .6, .8), (1, .6, .2), (1, .3, .9), (0, .1, .9), (0, None, .9), (None, None, 1.0)]
+    assert sorted(best[::-1], key=lambda r: order_key(*r), reverse=True) == best
+
+
+def test_session_facts_show_band():
+    from agent.chat import session_facts
+
+    rows = [{**ROWS[0], "band": 2}, {**ROWS[1], "band": 0}, ROWS[1]]
+    a, b, c = session_facts(["Excel", "GAAP", "SAP"], rows).splitlines()[1:]
+    assert "Máy xếp nhóm: Nên đọc trước." in a and "Máy xếp nhóm: Ít khả năng." in b and "Máy xếp" not in c

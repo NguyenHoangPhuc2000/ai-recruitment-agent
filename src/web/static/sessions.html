@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phiên tuyển dụng</title>
   <link rel="stylesheet" href="/static/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/styles.css?v=hocba28">
+  <link rel="stylesheet" href="/static/styles.css?v=hocba30">
 </head>
 <body class="candidate">
   <div class="shell">
@@ -21,7 +21,7 @@
           <label class="field"><span>Vị trí đang tuyển</span><input name="name" maxlength="80" required></label>
           <label class="field"><span>Tên JD (tuỳ chọn)</span><input name="jd_title" maxlength="120"></label>
           <label class="field"><span>Nội dung JD (tuỳ chọn)</span><textarea name="jd_text" rows="6" maxlength="6000"></textarea></label>
-          <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo kỹ năng JD yêu cầu.</p>
+          <p class="field-hint">Có JD thì xếp hạng được các CV của phiên theo mức hợp với JD.</p>
           <button type="submit" class="primary" id="new-btn">Tạo phiên</button>
         </form>
       </details>
@@ -58,7 +58,7 @@
             <button id="del" type="button" class="toggle">Xoá phiên</button>
           </div>
 
-          <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Đáp ứng</span><span></span></div>
+          <div class="jobs-head" aria-hidden="true"><span></span><span>CV</span><span>Yêu cầu JD, ô đặc là CV đã có</span><span>Nhóm</span><span></span></div>
           <div id="rows" class="jobs"></div>
 
           <section id="chat" class="chat" hidden aria-labelledby="chat-title">
@@ -77,6 +77,6 @@
       </section>
     </main>
   </div>
-  <script src="/static/sessions.js?v=hocba31"></script>
+  <script src="/static/sessions.js?v=hocba34"></script>
 </body>
 </html>

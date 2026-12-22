@@ -3,9 +3,11 @@
 Mỗi JD của split (test: 71 JD / 1.759 cặp, val: 28 JD / 683 cặp — tách như finetune/build_sft_data.py) là một phiên:
 xếp các CV đã gán nhãn của nó (No / Potential / Good Fit, nhãn người) bằng
   random · bge_cos (cosine BGE-M3 CV–JD) · coverage (độ phủ kỹ năng JD, như sessions.rank trước khi có fit)
-  · fit (nhãn của LLM lõi) · fit+coverage (sessions.order_key, cấu hình đang chạy)
+  · fit (nhãn của LLM lõi) · fit+coverage (cách xếp của app trước 2026-12-22)
+  · p_fit (1 - P(No Fit) từ logprobs của LLM lõi, cách app đang xếp, chốt trên val 2026-12-22)
 rồi tính nDCG@5/@10, P@5 (nhãn ≥ 1), P@5 chặt (nhãn 2), MRR (CV Good Fit đầu tiên), AUC (≥1 vs 0) cho từng JD và lấy
-trung bình. Điểm hoà được phá ngẫu nhiên, lấy trung bình 20 thứ tự. Chênh lệch so với coverage: bootstrap theo JD.
+trung bình. Điểm hoà được phá ngẫu nhiên, lấy trung bình 20 thứ tự. Chênh lệch so với coverage
+và của p_fit so với từng cách khác: bootstrap theo JD.
 
 Đọc CV / trích kỹ năng JD / chấm fit gọi LLM nên được lưu dần vào results/batch_ranking/<split>/<model>/ (chạy lại không gọi lại).
   python -m agent.Eval.eval_batch_ranking --split val
@@ -88,16 +90,16 @@ def jd_skills(jds: dict, out: Path) -> dict:
 
 
 def fits(pairs: list, model: str, out: Path) -> dict:
-    """pairs = [(cv text, jd text)] -> {key: nhãn 0/1/2 hoặc -1}."""
-    from agent.fit import predict_fit
+    """pairs = [(cv text, jd text)] -> {key: {"p": [P(No), P(Potential), P(Good)] hoặc None, "label": tên nhãn hoặc None}}."""
+    from agent.fit import predict_fit_probs
 
-    path = out / "fit.jsonl"
+    path = out / "fit_probs.jsonl"
     done = _cache(path)
     for i, (cv, jd) in enumerate(pairs):
         k = _h(jd) + _h(cv)
         if k not in done:
-            label, sec = predict_fit(cv, jd, model)
-            row = {"key": k, "fit": label, "sec": sec}
+            p, label, sec = predict_fit_probs(cv, jd, model)
+            row = {"key": k, "p": p, "label": LABELS[label] if label >= 0 else None, "sec": sec}
             _append(path, row)
             done[k] = row
             if (i + 1) % 25 == 0:
@@ -167,7 +169,8 @@ def main():
     ap.add_argument("--max-jds", type=int, default=None, help="chạy thử trên vài JD đầu")
     a = ap.parse_args()
     from agent.explain import DEFAULT_MODEL, SkillMatcher, cv_phrases
-    from web.sessions import _match, coverage, order_key
+    from agent.fit import BANDS, fit_band, p_fit
+    from web.sessions import _match, coverage
 
     model = a.model or DEFAULT_MODEL
     tag = model.replace(":", "-").replace("/", "-")
@@ -184,10 +187,10 @@ def main():
     fit = fits(list(zip(df.resume_text, df.job_description_text)), model, out)
     vec = cosines(list(df.resume_text.unique()), list(jds.values()), out)
 
-    matcher, per_jd, match_sec = SkillMatcher(), {m: [] for m in ("random", "bge_cos", "coverage", "fit", "fit+coverage")}, []
+    matcher, per_jd, match_sec = SkillMatcher(), {m: [] for m in ("random", "bge_cos", "coverage", "fit", "fit+coverage", "p_fit")}, []
     for jd_id, g in df.groupby("jd_id"):
         jd_text, sk = jds[int(jd_id)], skills[_h(jds[int(jd_id)])]["skills"]
-        gold, cov, fl, cos = [], [], [], []
+        gold, cov, fl, cos, pf = [], [], [], [], []
         for r in g.itertuples():
             c = cvs[_h(r.resume_text)]
             t0 = time.perf_counter()
@@ -195,26 +198,37 @@ def main():
             match_sec.append(time.perf_counter() - t0)
             gold.append(LABELS.index(r.label))
             cov.append(coverage(m, len(sk))[2] or 0.0)
-            f = fit[_h(jd_text) + _h(r.resume_text)]["fit"]
-            fl.append(f if f >= 0 else None)
+            f = fit[_h(jd_text) + _h(r.resume_text)]
+            fl.append(LABELS.index(f["label"]) if f["label"] in LABELS else None)
+            pf.append(p_fit(f["p"]))
             cos.append(float(vec[_h(r.resume_text)] @ vec[_h(jd_text)]))
         for name, keys in (("random", [0] * len(gold)), ("bge_cos", cos), ("coverage", cov),
                            ("fit", [f if f is not None else -1 for f in fl]),
-                           ("fit+coverage", [order_key(f, c) for f, c in zip(fl, cov)])):
+                           ("fit+coverage", [(f if f is not None else -1, c) for f, c in zip(fl, cov)]),
+                           ("p_fit", [p if p is not None else -1 for p in pf])):
             per_jd[name].append(jd_metrics(keys, gold))
 
     keys = list(per_jd["random"][0])
     summary = {"split": a.split, "model": model, "n_pairs": len(df), "n_jd": len(jds), "n_cv": int(df.resume_text.nunique()),
-               "label_counts": df.label.value_counts().to_dict(), "methods": {}, "delta_vs_coverage": {}}
+               "label_counts": df.label.value_counts().to_dict(), "methods": {}, "delta_vs_coverage": {}, "delta_p_fit_vs": {}}
     for name, rows in per_jd.items():
         summary["methods"][name] = {k: round(float(np.nanmean([r[k] for r in rows])), 4) for k in keys}
         if name != "coverage":
             summary["delta_vs_coverage"][name] = {k: [round(x, 4) for x in bootstrap([r[k] for r in rows], [r[k] for r in per_jd["coverage"]])]
                                                   for k in ("ndcg10", "p5", "auc")}
+        if name != "p_fit":
+            summary["delta_p_fit_vs"][name] = {k: [round(x, 4) for x in bootstrap([r[k] for r in per_jd["p_fit"]], [r[k] for r in rows])]
+                                               for k in ("ndcg10", "p5", "auc")}
     pairs_fit = [fit[_h(t) + _h(c)] for c, t in zip(df.resume_text, df.job_description_text)]
     gold_all = [LABELS.index(x) for x in df.label]
-    summary["fit_classification"] = {"acc": round(float(np.mean([p["fit"] == y for p, y in zip(pairs_fit, gold_all)])), 4),
-                                     "invalid": round(float(np.mean([p["fit"] < 0 for p in pairs_fit])), 4)}
+    pred = [LABELS.index(p["label"]) if p["label"] in LABELS else -1 for p in pairs_fit]
+    summary["fit_classification"] = {"acc": round(float(np.mean([p == y for p, y in zip(pred, gold_all)])), 4),
+                                     "acc_fit_unfit": round(float(np.mean([(p >= 1) == (y >= 1) for p, y in zip(pred, gold_all)])), 4),
+                                     "invalid": round(float(np.mean([p < 0 for p in pred])), 4)}
+    band = np.array([fit_band(y if y >= 0 else None, p_fit(p["p"])) for y, p in zip(pred, pairs_fit)], dtype=float)  # nan = chưa chấm
+    is_fit = np.array(gold_all) >= 1
+    summary["bands"] = {name: {"n": int((band == i).sum()), "fit_rate": round(float(is_fit[band == i].mean()), 4) if (band == i).any() else None,
+                               "share_of_fit": round(float((is_fit & (band == i)).sum() / is_fit.sum()), 4)} for i, name in enumerate(BANDS)}
     parse_s = [cvs[_h(t)]["sec"] for t in df.resume_text.unique()]
     fit_s = [p["sec"] for p in pairs_fit]
     per_cv = np.mean(parse_s) + np.mean(fit_s) + np.mean(match_sec)

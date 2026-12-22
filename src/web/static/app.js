@@ -428,7 +428,8 @@ function showError(msg) {
 function renderResult(run, partial = false) {
   const r = run.result;
   $("waiting").hidden = true;
-  $("results-title").textContent = r.jobs.length ? `${r.jobs.length} việc hợp nhất với CV này` : "Không tìm thấy việc nào";
+  const profileOnly = !r.jobs.length && !!run.session_fit;  // CV của phiên có JD: chỉ đọc hồ sơ, không tìm việc
+  $("results-title").textContent = r.jobs.length ? `${r.jobs.length} việc hợp nhất với CV này` : profileOnly ? "Hồ sơ ứng viên" : "Không tìm thấy việc nào";
   if (!partial) {
     document.querySelector(".progress-note")?.remove();
     submit.disabled = !fileInput.files[0];
@@ -439,6 +440,7 @@ function renderResult(run, partial = false) {
 
     // Hồ sơ
     $("cv").hidden = false;
+    $("cv").open = profileOnly;
     $("cv-name").textContent = r.cv.name || "Chưa đọc được tên";
     $("cv-title").textContent = r.cv.title && key(r.cv.title) !== key(r.cv.name || "") ? r.cv.title : "";
     $("cv-years").textContent = r.cv.years_experience != null
