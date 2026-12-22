@@ -13,7 +13,7 @@ agent tìm job ở đây; profile `qdrant`, không bật thì agent tự rơi v�
 
 Cần trên máy host:
 - Docker Desktop (WSL2) có GPU NVIDIA: `docker run --rm --gpus all pgvector/pgvector:pg16 nvidia-smi` thấy GPU.
-- Ollama đang chạy, có model `.env` chỉ tới (`CV2JOB_LLM`, mặc định `cv2job-core` — xem mục "Chuyển sang máy
+- Ollama đang chạy, có model `.env` chỉ tới (`CV2JOB_LLM`, mặc định `cv2job-core-v2` — xem mục "Chuyển sang máy
   khác"). Container gọi Ollama qua `host.docker.internal`.
 - File `.env` ở thư mục gốc repo: `DB_USER`, `DB_PASSWORD`, `EMBEDDING_DEVICE=cpu`, `CV2JOB_LLM`, `ADMIN_TOKEN`, ...
 - Volume Docker `pgdata` (Postgres, DB `cv_matching`: 66.088 job sau gộp trùng + bản sao ở `job_postings_dup`,
@@ -32,21 +32,18 @@ thư mục gốc repo, Python bất kỳ):
 
 ```bash
 P="--platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --platform manylinux_2_27_x86_64 --platform manylinux_2_28_x86_64 --platform linux_x86_64 --platform any --python-version 3.10 --implementation cp --only-binary=:all: -d docker/wheels"
-pip download torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple $P
-# phụ thuộc CUDA của torch có marker "Linux" nên pip trên Windows bỏ qua -> tải riêng
-pip download nvidia-cuda-nvrtc-cu12==12.4.127 nvidia-cuda-runtime-cu12==12.4.127 nvidia-cuda-cupti-cu12==12.4.127 nvidia-cudnn-cu12==9.1.0.70 nvidia-cublas-cu12==12.4.5.8 nvidia-cufft-cu12==11.2.1.3 nvidia-curand-cu12==10.3.5.147 nvidia-cusolver-cu12==11.6.1.9 nvidia-cusparse-cu12==12.3.1.170 nvidia-cusparselt-cu12==0.6.2 nvidia-nccl-cu12==2.21.5 nvidia-nvtx-cu12==12.4.127 nvidia-nvjitlink-cu12==12.4.127 triton==3.2.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple $P
+pip download torch==2.6.0+cpu --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple $P
 grep -v '^#' docker/requirements.lock > /tmp/lock.txt && pip download --no-deps -r /tmp/lock.txt $P
 # image app: EasyOCR + torch CPU (CV scan tiếng Việt) và model nhận dạng của nó
 pip download --no-deps -r docker/requirements.ocr.lock --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple $P
 curl -fsSL -o /tmp/latin_g2.zip https://github.com/JaidedAI/EasyOCR/releases/download/v1.3/latin_g2.zip && unzip -o /tmp/latin_g2.zip -d docker/wheels/easyocr
 ```
 
-Thư mục có cả `torch-2.6.0+cu124` lẫn `+cpu`: `Dockerfile.retrieval` ghi `torch==2.6.0` vẫn lấy bản CUDA vì pip chọn bản
-cao hơn (`cu124` > `cpu`). Không có `docker/wheels/easyocr/latin_g2.pth` thì build image app lỗi.
+Không có `docker/wheels/easyocr/latin_g2.pth` thì build image app lỗi.
 
 `docker/requirements.lock` ghim toàn bộ cây phụ thuộc của `requirements.txt` theo phiên bản trong môi trường
 dev (Python 3.10). Mạng nhanh thì có thể bỏ thư mục wheels: sửa 2 lệnh `pip install` trong Dockerfile thành cài
-từ index (`--index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple`).
+từ index (`--index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple`).
 
 `docker/nltk_data`: stopwords tiếng Anh cho nhánh keyword của search, chép vào image để không phải tải lúc chạy.
 
@@ -64,7 +61,7 @@ Code đi qua git; dữ liệu và model KHÔNG nằm trong git / image -> đóng
 |---|---|---|
 | `cv_matching.dump` | Postgres `cv_matching` (pg_dump -Fc) | 805 MB |
 | `jobs.snapshot` | Qdrant collection `jobs` (đúng luật metadata hiện tại) | 950 MB |
-| `models/` | GGUF LLM lõi `cv2job-core` (fine-tune) + Modelfile | 1,8 GB |
+| `models/` | GGUF LLM lõi `cv2job-core-v2` (fine-tune) + Modelfile | 1,8 GB |
 | `env.example` | `.env` đã bỏ mọi khoá *PASSWORD/TOKEN/KEY/SECRET* | — |
 | `SHA256SUMS` | checksum để phát hiện chép thiếu / hỏng | — |
 
@@ -87,7 +84,7 @@ bash docker/bootstrap.sh            # Ollama trong container; --host-ollama nế
 ```
 
 `bootstrap.sh`: kiểm checksum -> tạo `.env` (mật khẩu DB, mã admin ngẫu nhiên) -> nạp Postgres -> nạp Qdrant ->
-tạo model `cv2job-core` trong container Ollama -> build image nếu chưa có (cần `docker/wheels`, xem mục trên) ->
+tạo model `cv2job-core-v2` trong container Ollama -> build image nếu chưa có (cần `docker/wheels`, xem mục trên) ->
 khởi động -> chờ app sẵn sàng. Chạy lại an toàn: bước đã xong thì bỏ qua.
 
 **Máy đích đã có Qdrant cũ** (cùng job, chỉ lệch luật metadata): `/admin` → Vector DB → "Cập nhật metadata", hoặc
@@ -112,7 +109,7 @@ chạy ngoài Docker thì dùng code từ git.
 **Cách 2 — kết hợp, KHÔNG cần cài Ollama** (Ollama chạy trong container, cổng 11435 trên máy):
 
 ```bash
-bash docker/bootstrap.sh                 # dựng Postgres, Qdrant, Redis, Ollama (container) + tạo model cv2job-core
+bash docker/bootstrap.sh                 # dựng Postgres, Qdrant, Redis, Ollama (container) + tạo model cv2job-core-v2
 docker stop ai_recruitment_agent         # tắt app trong Docker
 pip install -r requirements.txt          # Python 3.10, một lần
 ```
@@ -127,7 +124,7 @@ OLLAMA_URL=http://localhost:11435/api/generate
 ```
 
 Rồi `cd src && python main.py` -> http://localhost:8000. Đã cài Ollama trên máy: bỏ dòng `OLLAMA_URL` (mặc định
-`localhost:11434`) và chạy `ollama create cv2job-core -f bundle/models/Modelfile.cv2job-core` sau khi sửa dòng `FROM`
+`localhost:11434`) và chạy `ollama create cv2job-core-v2 -f bundle/models/Modelfile.cv2job-core-v2` sau khi sửa dòng `FROM`
 tới đường dẫn file `.gguf` trên máy.
 
 **Cách 3 — không Docker:** cài Postgres 16 + extension pgvector, tạo DB `cv_matching`, `pg_restore -d cv_matching

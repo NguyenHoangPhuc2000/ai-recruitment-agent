@@ -57,13 +57,11 @@ jobs:
         with:
           python-version: "3.10"
       # Dockerfile cài offline từ docker/wheels (không commit). api / ingestion không cài torch từ lock chính (Dockerfile lọc).
-      # retrieval dùng torch CUDA 12.4 như image build trên máy nhóm: bản CPU của torch 2.6 + transformers 5.19 lỗi ngay khi
-      # import ("Cannot access accelerator device when none is available", đo 2026-10-17). Image ~10 GB -> dọn đĩa runner.
+      # retrieval: torch CPU (GPU để dành cho LLM). Bản CPU của torch 2.6 + transformers 5.19 lỗi lúc import nếu không có đoạn vá
+      # current_accelerator ở đầu src/retrieval_service.py.
       - if: matrix.wheels == 'torch'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
-      - if: matrix.wheels == 'torch'
-        # kèm phụ thuộc: bước torch trong Dockerfile cài có resolve (sympy, networkx, nvidia-*, ...) chỉ từ /wheels
-        run: pip download -d docker/wheels torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple
+        # kèm phụ thuộc: bước torch trong Dockerfile cài có resolve (sympy, networkx, ...) chỉ từ /wheels
+        run: pip download -d docker/wheels torch==2.6.0+cpu --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
       - if: matrix.wheels != 'none'
         run: |
           grep -vE '^(torch|sentence-transformers|transformers|accelerate|tokenizers|safetensors)==' docker/requirements.lock > /tmp/slim.lock
@@ -126,7 +124,7 @@ jobs:
           mkdir -p "$DOCKER_CONFIG"
           printf '{"cliPluginsExtraDirs":["%s"]}' "$(cygpath -m "$HOME/.docker/cli-plugins")" > "$DOCKER_CONFIG/config.json"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          # retrieval (~10 GB, torch) chỉ kéo khi code / thư viện của nó đổi trong lần push này: 2026-11-11 kéo lại 3,5 giờ
+          # retrieval (torch) chỉ kéo khi code / thư viện của nó đổi trong lần push này: 2026-11-11 kéo lại 3,5 giờ
           # mới được 2,6 GB dù retrieval không đổi. shortcut: so với commit trước lần push; một lần push đổi retrieval mà
           # deploy bị huỷ thì lần sau không kéo lại -> chạy tay "docker compose ... pull retrieval".
           svcs="app ingestion ollama" before="${{ github.event.before }}"
